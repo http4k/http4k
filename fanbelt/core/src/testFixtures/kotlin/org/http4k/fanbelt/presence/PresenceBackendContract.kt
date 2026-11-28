@@ -146,4 +146,17 @@ abstract class PresenceBackendContract {
 
         assertThat(valuesIn(room), equalTo(mapOf("ghost" to null)))
     }
+
+    @Test
+    fun `a value for someone here says it was stored`() {
+        val alex = connection(room, "alex")
+        backend.join(alex)
+
+        assertThat(backend.set(room, alex.member, "B5", now), equalTo(true))
+    }
+
+    @Test
+    fun `a value for someone who isn't here says it was refused`() {
+        assertThat(backend.set(room, PresenceMember.of("ghost"), "B5", now), equalTo(false))
+    }
 }

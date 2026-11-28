@@ -12,5 +12,5 @@ internal interface Presence : Lifecycle {
 
     fun join(topic: Topic, member: PresenceMember): Subscription
 
-    fun set(topic: Topic, member: PresenceMember, value: String)
+    fun set(topic: Topic, member: PresenceMember, value: String): Boolean
 }
