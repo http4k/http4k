@@ -57,9 +57,8 @@ class RedisPresenceBackend internal constructor(
         forget(connection.topic, now)
     }
 
-    override fun set(topic: Topic, member: PresenceMember, value: String, now: Instant) {
-        if (member in live(topic, now)) redis.hset(values(topic), member.value, value)
-    }
+    override fun set(topic: Topic, member: PresenceMember, value: String, now: Instant) =
+        (member in live(topic, now)).also { here -> if (here) redis.hset(values(topic), member.value, value) }
 
     override fun present(topic: Topic, now: Instant) = asking(topic, now)()
 

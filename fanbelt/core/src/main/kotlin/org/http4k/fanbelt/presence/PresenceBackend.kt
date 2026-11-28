@@ -12,7 +12,7 @@ data class PresenceConnection(val topic: Topic, val id: ConnectionId, val member
 interface PresenceBackend : Lifecycle {
     fun join(connections: List<PresenceConnection>, expiresAt: Instant)
     fun leave(connection: PresenceConnection, now: Instant)
-    fun set(topic: Topic, member: PresenceMember, value: String, now: Instant)
+    fun set(topic: Topic, member: PresenceMember, value: String, now: Instant): Boolean
     fun present(topic: Topic, now: Instant): Map<PresenceMember, String?>
     fun present(topics: Set<Topic>, now: Instant): Map<Topic, Map<PresenceMember, String?>> = topics.associateWith { present(it, now) }
     fun sweep(now: Instant): Set<Topic>

@@ -58,9 +58,8 @@ class ExposedPresenceBackend(
         transaction(db) { presence.deleteWhere { (presence.key eq connection.topic.value) and (presence.connection eq connection.id.toString()) } }
     }
 
-    override fun set(topic: Topic, member: PresenceMember, value: String, now: Instant) {
-        transaction(db) { presence.update({ live(topic, now) and (presence.who eq member.value) }) { it[presence.value] = value } }
-    }
+    override fun set(topic: Topic, member: PresenceMember, value: String, now: Instant) =
+        transaction(db) { presence.update({ live(topic, now) and (presence.who eq member.value) }) { it[presence.value] = value } } > 0
 
     override fun present(topic: Topic, now: Instant) = present(setOf(topic), now).getValue(topic)
 

@@ -121,8 +121,9 @@ class Scope internal constructor(
     override fun <Key : Any, Member : Value<Primitive>, Primitive : Any> join(presence: PresenceState<Key, Member, Primitive, *>, actor: Member, key: Key): Subscription =
         presence.join(this, actor, key)
 
-    override fun <Key : Any, Member : Value<Primitive>, Primitive : Any, Carried : Value<*>> carry(presence: PresenceState<Key, Member, Primitive, Carried>, actor: Member, key: Key, value: Carried) =
+    override fun <Key : Any, Member : Value<Primitive>, Primitive : Any, Carried : Value<*>> carry(presence: PresenceState<Key, Member, Primitive, Carried>, actor: Member, key: Key, value: Carried) {
         presence.carry(this, actor, key, value)
+    }
 
     override fun <Actor, Input> open(visit: Visit<Actor, Input>, actor: Actor, input: Input): Subscription = visit.open(this, actor, input)
 

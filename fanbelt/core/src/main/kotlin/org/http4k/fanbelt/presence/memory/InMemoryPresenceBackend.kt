@@ -26,9 +26,10 @@ class InMemoryPresenceBackend : PresenceBackend {
         forget(connection.topic, now)
     }
 
-    override fun set(topic: Topic, member: PresenceMember, value: String, now: Instant) {
-        if (member in live(topic, now)) values.compute(topic) { _, carried -> (carried ?: ConcurrentHashMap()).also { it[member] = value } }
-    }
+    override fun set(topic: Topic, member: PresenceMember, value: String, now: Instant) =
+        (member in live(topic, now)).also { here ->
+            if (here) values.compute(topic) { _, carried -> (carried ?: ConcurrentHashMap()).also { it[member] = value } }
+        }
 
     override fun present(topic: Topic, now: Instant): Map<PresenceMember, String?> {
         val carried = values[topic].orEmpty()

@@ -59,10 +59,8 @@ internal class SharedPresence(
         }
     }
 
-    override fun set(topic: Topic, member: PresenceMember, value: String) {
-        backend.set(topic, member, value, clock.instant())
-        bus.publish(topic)
-    }
+    override fun set(topic: Topic, member: PresenceMember, value: String) =
+        backend.set(topic, member, value, clock.instant()).also { stored -> if (stored) bus.publish(topic) }
 
     override fun close() {
         renewal?.cancel(false)

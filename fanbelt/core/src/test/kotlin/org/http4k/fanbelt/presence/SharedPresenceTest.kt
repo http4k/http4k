@@ -37,7 +37,7 @@ class SharedPresenceTest {
         }
 
         override fun leave(connection: PresenceConnection, now: Instant) {}
-        override fun set(topic: Topic, member: PresenceMember, value: String, now: Instant) {}
+        override fun set(topic: Topic, member: PresenceMember, value: String, now: Instant) = true
         override fun present(topic: Topic, now: Instant) = emptyMap<PresenceMember, String?>()
         override fun sweep(now: Instant): Set<Topic> = emptySet<Topic>().also { sweeps.incrementAndGet() }
     }

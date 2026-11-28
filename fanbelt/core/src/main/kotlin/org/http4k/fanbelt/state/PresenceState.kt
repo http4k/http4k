@@ -53,8 +53,7 @@ class PresenceState<Key : Any, Member : Value<Primitive>, Primitive : Any, Carri
             else -> {
                 val (actor, key, value) = parsed
                 val scope = workspace.scope(request)
-                if (scope.presence.present(setOf(topic(key)))[topic(key)].orEmpty().containsKey(member(actor))) {
-                    carry(scope, actor, key, value)
+                if (carry(scope, actor, key, value)) {
                     Response(NO_CONTENT)
                 } else {
                     scope.events(CarryRefused(name, actor, key.reported()))

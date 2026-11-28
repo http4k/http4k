@@ -13,9 +13,13 @@ import org.http4k.core.Status.Companion.NO_CONTENT
 import org.http4k.events.Event
 import org.http4k.events.MetadataEvent
 import org.http4k.fanbelt.acmeWorkspace
+import org.http4k.fanbelt.bus.LocalTransport
+import org.http4k.fanbelt.bus.Topic
+import org.http4k.fanbelt.bus.Transport
 import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
+import org.http4k.fanbelt.presence.memory.InMemoryPresenceBackend
 import org.http4k.fanbelt.state.StateName
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.lens.Query
@@ -23,6 +27,7 @@ import org.http4k.lens.value
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 
 class PresenceRouteTest {
     private class Who private constructor(value: String) : StringValue(value) {
@@ -39,7 +44,23 @@ class PresenceRouteTest {
 
     private val cell = Query.value(Cell).required("cell")
     private val events = CopyOnWriteArrayList<Event>()
-    private val infra = AppInfra(AppRuntime(scheduler = DeterministicScheduler(Instant.EPOCH), events = { events += if (it is MetadataEvent) it.event else it })).apply { start() }
+    private val reads = AtomicInteger()
+    private val inMemory = InMemoryPresenceBackend()
+    private val backend = object : PresenceBackend by inMemory {
+        override fun present(topic: Topic, now: Instant) = inMemory.present(topic, now).also { reads.incrementAndGet() }
+        override fun present(topics: Set<Topic>, now: Instant) = inMemory.present(topics, now).also { reads.incrementAndGet() }
+    }
+    private val published = CopyOnWriteArrayList<Topic>()
+    private val transport = object : Transport by LocalTransport {
+        override fun send(topics: Set<Topic>) {
+            published += topics
+        }
+    }
+    private val infra = AppInfra(
+        AppRuntime(scheduler = DeterministicScheduler(Instant.EPOCH), events = { events += if (it is MetadataEvent) it.event else it }),
+        transport = transport,
+        presenceBackend = backend,
+    ).apply { start() }
     private val workspace = acmeWorkspace(infra)
     private val scope = infra.scope(TenantId.of("acme"))
     private val alex = Who.of("alex")
@@ -53,6 +74,17 @@ class PresenceRouteTest {
 
         assertThat(response.status, equalTo(NO_CONTENT))
         assertThat(scope.read(Sheet.cursor)[alex], equalTo(Cell.of("B2")))
+    }
+
+    @Test
+    fun `carrying a value doesn't read who is present first`() {
+        scope.join(Sheet.cursor, alex)
+        val route = workspace.carry(Sheet.cursor, { alex }) { cell(it) }
+        reads.set(0)
+
+        route(Request(POST, "/cursor").query("cell", "B2"))
+
+        assertThat(reads.get(), equalTo(0))
     }
 
     @Test
@@ -72,5 +104,14 @@ class PresenceRouteTest {
         assertThat(response.status, equalTo(NOT_FOUND))
         assertThat(scope.read(Sheet.cursor), equalTo(emptyMap()))
         assertThat(events.filterIsInstance<CarryRefused>(), equalTo(listOf(CarryRefused(StateName.of("cursor"), alex, null))))
+    }
+
+    @Test
+    fun `a refused value wakes no one`() {
+        val route = workspace.carry(Sheet.cursor, { alex }) { cell(it) }
+
+        route(Request(POST, "/cursor").query("cell", "B2"))
+
+        assertThat(published, equalTo(emptyList()))
     }
 }
