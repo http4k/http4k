@@ -7,7 +7,7 @@ import dev.forkhandles.values.Problem
 import dev.forkhandles.values.Validator
 import dev.forkhandles.values.causes
 
-fun <IN : Any, OUT> Lens<IN, OUT>.validated(validator: Validator<OUT, Problem>): Lens<IN, OUT> {
+fun <IN : Any, OUT> Lens<IN, OUT>.validated(validator: Validator<OUT>): Lens<IN, OUT> {
     val original = this
     return Lens(original.meta) { target ->
         val value = original(target)
@@ -16,7 +16,7 @@ fun <IN : Any, OUT> Lens<IN, OUT>.validated(validator: Validator<OUT, Problem>):
     }
 }
 
-fun <OUT> BodyLens<OUT>.validated(validator: Validator<OUT, Problem>): BodyLens<OUT> {
+fun <OUT> BodyLens<OUT>.validated(validator: Validator<OUT>): BodyLens<OUT> {
     val original = this
     return BodyLens(original.metas, original.contentType) { target ->
         val value = original(target)
