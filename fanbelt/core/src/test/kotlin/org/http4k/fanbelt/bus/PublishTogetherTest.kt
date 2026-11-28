@@ -3,10 +3,6 @@ package org.http4k.fanbelt.bus
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import dev.forkhandles.time.DeterministicScheduler
-import java.time.Duration
-import java.time.Instant
-import java.util.concurrent.ScheduledExecutorService
-import java.util.concurrent.atomic.AtomicInteger
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.infrastructure.AppInfra
@@ -14,6 +10,10 @@ import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.TenantId
 import org.junit.jupiter.api.Test
+import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.atomic.AtomicInteger
 
 class PublishTogetherTest {
     private val one = Topic.of("one")
@@ -29,7 +29,7 @@ class PublishTogetherTest {
             sent += topics
         }
 
-        override fun start(received: (Topic) -> Unit, reconnected: () -> Unit) {}
+        override fun start(runtime: AppRuntime, received: (Topic) -> Unit, reconnected: () -> Unit) {}
         override fun close() {}
     }
 
@@ -40,7 +40,7 @@ class PublishTogetherTest {
     @Test
     fun `other nodes hear about every topic, sent together`() {
         val transport = Recording()
-        val bus = Backplane(transport, Runs(), {}, Duration.ofMinutes(5)).apply { start() }
+        val bus = Backplane(transport, AppRuntime(scheduler = Runs()).withEvents {}, Duration.ofMinutes(5)).apply { start() }
 
         bus.publish(setOf(one, two))
 

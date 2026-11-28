@@ -12,19 +12,20 @@ import org.http4k.fanbelt.presence.PresenceMember
 import org.http4k.fanbelt.redisUrl
 import org.junit.jupiter.api.Test
 import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 
 class RedisPresenceBackendTest : PresenceBackendContract() {
 
     override fun backend(): RedisPresenceBackend {
-        return RedisPresenceBackend(Uri.of(redisUrl), clock)
+        return RedisPresenceBackend(Uri.of(redisUrl))
     }
 
     @Test
     fun `closing a backend leaves a client it was given open for others`() {
         val client = RedisClient.create(redisUrl)
         try {
-            RedisPresenceBackend(client, clock).apply { start() }.close()
+            RedisPresenceBackend(client).apply { start() }.close()
 
             assertThat(client.connect().use { it.sync().ping() }, equalTo("PONG"))
         } finally {
@@ -42,7 +43,7 @@ class RedisPresenceBackendTest : PresenceBackendContract() {
             val paused = System.nanoTime()
             pauser.connect().use { it.sync().clientPause(PAUSE.toMillis()) }
 
-            val took = listOf<() -> Unit>({ stalled.present(setOf(topic)) }, { stalled.join(listOf(connection), Duration.ofSeconds(30)) }, { stalled.set(topic, connection.member, "x") })
+            val took = listOf<() -> Unit>({ stalled.present(setOf(topic), Instant.now()) }, { stalled.join(listOf(connection), Instant.now() + Duration.ofSeconds(30)) }, { stalled.set(topic, connection.member, "x", Instant.now()) })
                 .map { call -> System.nanoTime().also { runCatching(call) }.let { Duration.ofNanos(System.nanoTime() - it) } }
 
             assertThat(took.filter { it >= Duration.ofMillis(1500) }, equalTo(emptyList()))

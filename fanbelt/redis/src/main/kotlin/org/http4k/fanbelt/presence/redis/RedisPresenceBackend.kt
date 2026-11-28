@@ -17,8 +17,8 @@ import org.http4k.fanbelt.presence.PresenceBackend
 import org.http4k.fanbelt.presence.PresenceConnection
 import org.http4k.fanbelt.presence.PresenceMember
 import org.http4k.fanbelt.redis.RedisSupplier
-import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 import java.util.concurrent.TimeUnit.MILLISECONDS
 
 /**
@@ -26,14 +26,11 @@ import java.util.concurrent.TimeUnit.MILLISECONDS
  */
 class RedisPresenceBackend internal constructor(
     private val supplier: RedisSupplier,
-    private val clock: Clock,
     private val prefix: KeyPrefix,
 ) : PresenceBackend {
-    constructor(uri: Uri, clock: Clock, prefix: KeyPrefix = KeyPrefix.default) :
-        this(RedisSupplier.Owned(uri), clock, prefix)
+    constructor(uri: Uri, prefix: KeyPrefix = KeyPrefix.default) : this(RedisSupplier.Owned(uri), prefix)
 
-    constructor(client: RedisClient, clock: Clock, prefix: KeyPrefix = KeyPrefix.default) :
-        this(RedisSupplier.Borrowed(client), clock, prefix)
+    constructor(client: RedisClient, prefix: KeyPrefix = KeyPrefix.default) : this(RedisSupplier.Borrowed(client), prefix)
 
     private lateinit var connection: StatefulRedisConnection<String, String>
     private lateinit var redis: RedisCommands<String, String>
@@ -46,57 +43,55 @@ class RedisPresenceBackend internal constructor(
         pipelined = connection.async()
     }
 
-    override fun join(connections: List<PresenceConnection>, ttl: Duration) {
+    override fun join(connections: List<PresenceConnection>, expiresAt: Instant) {
         if (connections.isEmpty()) return
-        val expiresAt = (clock.millis() + ttl.toMillis()).toDouble()
         val renewed = connections.groupBy { it.topic }.map { (topic, joined) ->
-            pipelined.zadd(zset(topic), *joined.map { ScoredValue.just(expiresAt, PresenceEntry.of(it.id, it.member).value) }.toTypedArray())
+            pipelined.zadd(zset(topic), *joined.map { ScoredValue.just(expiresAt.toEpochMilli().toDouble(), PresenceEntry.of(it.id, it.member).value) }.toTypedArray())
         }
         val indexed = pipelined.sadd(index, *connections.map { it.topic.value }.distinct().toTypedArray())
         (renewed + indexed).forEach { it.waited() }
     }
 
-    override fun leave(connection: PresenceConnection) {
+    override fun leave(connection: PresenceConnection, now: Instant) {
         redis.zrem(zset(connection.topic), PresenceEntry.of(connection.id, connection.member).value)
-        forget(connection.topic)
+        forget(connection.topic, now)
     }
 
-    override fun set(topic: Topic, member: PresenceMember, value: String) {
-        if (member in live(topic)) redis.hset(values(topic), member.value, value)
+    override fun set(topic: Topic, member: PresenceMember, value: String, now: Instant) {
+        if (member in live(topic, now)) redis.hset(values(topic), member.value, value)
     }
 
-    override fun present(topic: Topic) = asking(topic)()
+    override fun present(topic: Topic, now: Instant) = asking(topic, now)()
 
-    override fun present(topics: Set<Topic>): Map<Topic, Map<PresenceMember, String?>> =
-        topics.associateWith(::asking).mapValues { (_, answer) -> answer() }
+    override fun present(topics: Set<Topic>, now: Instant): Map<Topic, Map<PresenceMember, String?>> =
+        topics.associateWith { asking(it, now) }.mapValues { (_, answer) -> answer() }
 
-    private fun asking(topic: Topic): () -> Map<PresenceMember, String?> {
+    private fun asking(topic: Topic, now: Instant): () -> Map<PresenceMember, String?> {
         val carried = pipelined.hgetall(values(topic))
-        val here = pipelined.zrange(zset(topic), stillLive())
+        val here = pipelined.zrange(zset(topic), stillLive(now))
         return {
             val values = carried.waited()
             here.waited().map { PresenceEntry.of(it).member }.toSet().associateWith { member -> values[member.value] }
         }
     }
 
-    override fun sweep(): Set<Topic> {
-        val now = clock.millis().toDouble()
+    override fun sweep(now: Instant): Set<Topic> {
         val trimmed = redis.smembers(index).map(Topic::of).associateWith { topic ->
-            pipelined.zremrangebyscore(zset(topic), Range.create(Double.NEGATIVE_INFINITY, now)) to pipelined.zcard(zset(topic))
+            pipelined.zremrangebyscore(zset(topic), Range.create(Double.NEGATIVE_INFINITY, now.toEpochMilli().toDouble())) to pipelined.zcard(zset(topic))
         }
         val emptied = trimmed.filterValues { (_, remaining) -> remaining.waited() == 0L }.keys
         if (emptied.isNotEmpty()) redis.srem(index, *emptied.map { it.value }.toTypedArray())
         val swept = trimmed.filterValues { (removed, _) -> removed.waited() > 0 }.keys
-        swept.forEach(::forget)
+        swept.forEach { forget(it, now) }
         return swept
     }
 
-    private fun live(topic: Topic) = redis.zrange(zset(topic), stillLive()).map { PresenceEntry.of(it).member }.toSet()
+    private fun live(topic: Topic, now: Instant) = redis.zrange(zset(topic), stillLive(now)).map { PresenceEntry.of(it).member }.toSet()
 
-    private fun stillLive() = ZRange.byScore(clock.millis().toDouble(), Double.POSITIVE_INFINITY)
+    private fun stillLive(now: Instant) = ZRange.byScore(now.toEpochMilli().toDouble(), Double.POSITIVE_INFINITY)
 
-    private fun forget(topic: Topic) {
-        val here = live(topic).map { it.value }.toSet()
+    private fun forget(topic: Topic, now: Instant) {
+        val here = live(topic, now).map { it.value }.toSet()
         val gone = redis.hkeys(values(topic)).filter { it !in here }
         if (gone.isNotEmpty()) redis.hdel(values(topic), *gone.toTypedArray())
     }

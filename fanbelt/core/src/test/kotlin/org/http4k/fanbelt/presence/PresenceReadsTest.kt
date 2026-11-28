@@ -5,10 +5,6 @@ import com.natpryce.hamkrest.equalTo
 import dev.forkhandles.time.DeterministicScheduler
 import dev.forkhandles.values.NonBlankStringValueFactory
 import dev.forkhandles.values.StringValue
-import java.time.Duration
-import java.time.Instant
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
 import org.http4k.fanbelt.acme
@@ -21,6 +17,9 @@ import org.http4k.fanbelt.state.DerivedState
 import org.http4k.fanbelt.state.reading
 import org.http4k.template.ViewModel
 import org.junit.jupiter.api.Test
+import java.time.Instant
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 class PresenceReadsTest {
     private class Who private constructor(value: String) : StringValue(value) {
@@ -38,12 +37,12 @@ class PresenceReadsTest {
     private val reads = AtomicInteger()
 
     private val presence = object : PresenceBackend {
-        override fun present(topic: Topic): Map<PresenceMember, String?> {
+        override fun present(topic: Topic, now: Instant): Map<PresenceMember, String?> {
             ask()
             return mapOf(PresenceMember.of("alex") to null)
         }
 
-        override fun present(topics: Set<Topic>): Map<Topic, Map<PresenceMember, String?>> {
+        override fun present(topics: Set<Topic>, now: Instant): Map<Topic, Map<PresenceMember, String?>> {
             ask()
             return topics.associateWith { mapOf(PresenceMember.of("alex") to null) }
         }
@@ -53,10 +52,10 @@ class PresenceReadsTest {
             if (reading.get()) askedWhileReading.incrementAndGet()
         }
 
-        override fun join(connections: List<PresenceConnection>, ttl: Duration) {}
-        override fun leave(connection: PresenceConnection) {}
-        override fun set(topic: Topic, member: PresenceMember, value: String) {}
-        override fun sweep() = emptySet<Topic>()
+        override fun join(connections: List<PresenceConnection>, expiresAt: Instant) {}
+        override fun leave(connection: PresenceConnection, now: Instant) {}
+        override fun set(topic: Topic, member: PresenceMember, value: String, now: Instant) {}
+        override fun sweep(now: Instant) = emptySet<Topic>()
     }
 
     private val scheduler = DeterministicScheduler(Instant.EPOCH)

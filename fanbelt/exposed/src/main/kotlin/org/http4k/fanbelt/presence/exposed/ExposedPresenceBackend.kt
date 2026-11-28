@@ -16,28 +16,25 @@ import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
 import java.sql.Connection
-import java.time.Clock
-import java.time.Duration
+import java.time.Instant
 
 /**
  * Presence in a SQL table through Exposed, shared by every node.
  */
 class ExposedPresenceBackend(
     private val db: Database,
-    private val clock: Clock,
     private val presence: PresenceTable = PresenceTable(),
 ) : PresenceBackend {
 
-    override fun join(connections: List<PresenceConnection>, ttl: Duration) {
+    override fun join(connections: List<PresenceConnection>, expiresAt: Instant) {
         if (connections.isEmpty()) return
-        val expiresAt = clock.millis() + ttl.toMillis()
         val ordered = connections.sortedWith(compareBy({ it.topic.value }, { it.id.toString() }))
         transaction(db) {
             presence.batchUpsert(ordered) { connection ->
                 this[presence.key] = connection.topic.value
                 this[presence.connection] = connection.id.toString()
                 this[presence.who] = connection.member.value
-                this[presence.expiresAt] = expiresAt
+                this[presence.expiresAt] = expiresAt.toEpochMilli()
             }
             val table = identity(presence)
             val key = identity(presence.key)
@@ -56,25 +53,25 @@ class ExposedPresenceBackend(
         }
     }
 
-    override fun leave(connection: PresenceConnection) {
+    override fun leave(connection: PresenceConnection, now: Instant) {
         transaction(db) { presence.deleteWhere { (presence.key eq connection.topic.value) and (presence.connection eq connection.id.toString()) } }
     }
 
-    override fun set(topic: Topic, member: PresenceMember, value: String) {
-        transaction(db) { presence.update({ live(topic) and (presence.who eq member.value) }) { it[presence.value] = value } }
+    override fun set(topic: Topic, member: PresenceMember, value: String, now: Instant) {
+        transaction(db) { presence.update({ live(topic, now) and (presence.who eq member.value) }) { it[presence.value] = value } }
     }
 
-    override fun present(topic: Topic) = transaction(db) {
+    override fun present(topic: Topic, now: Instant) = transaction(db) {
         val carried = presence.value.max()
-        presence.select(presence.who, carried).where { live(topic) }.groupBy(presence.who)
+        presence.select(presence.who, carried).where { live(topic, now) }.groupBy(presence.who)
             .associate { PresenceMember.of(it[presence.who]) to it[carried] }
     }
 
-    override fun sweep() = transaction(db) {
-        val now = clock.millis()
-        presence.select(presence.key).where { presence.expiresAt lessEq now }.map { Topic.of(it[presence.key]) }.toSet()
-            .also { presence.deleteWhere { presence.expiresAt lessEq now } }
+    override fun sweep(now: Instant) = transaction(db) {
+        val millis = now.toEpochMilli()
+        presence.select(presence.key).where { presence.expiresAt lessEq millis }.map { Topic.of(it[presence.key]) }.toSet()
+            .also { presence.deleteWhere { presence.expiresAt lessEq millis } }
     }
 
-    private fun live(topic: Topic) = (presence.key eq topic.value) and (presence.expiresAt greater clock.millis())
+    private fun live(topic: Topic, now: Instant) = (presence.key eq topic.value) and (presence.expiresAt greater now.toEpochMilli())
 }

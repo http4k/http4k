@@ -26,11 +26,11 @@ class AppInfra(
     internal val runtime: AppRuntime,
     val storage: DocumentStorage = InMemoryDocumentStorage(),
     transport: Transport = LocalTransport,
-    presenceBackend: PresenceBackend = InMemoryPresenceBackend(runtime.clock),
+    presenceBackend: PresenceBackend = InMemoryPresenceBackend(),
     env: Environment = Environment.EMPTY,
 ) : Lifecycle {
-    internal val bus = Backplane(transport, runtime.scheduler, runtime.events, FANBELT_BACKPLANE_HEAL(env))
-    internal val presence: Presence = SharedPresence(presenceBackend, bus, runtime.scheduler, runtime.random, runtime.events, FANBELT_PRESENCE_TTL(env), FANBELT_PRESENCE_HEARTBEAT(env))
+    internal val bus = Backplane(transport, runtime, FANBELT_BACKPLANE_HEAL(env))
+    internal val presence: Presence = SharedPresence(presenceBackend, bus, runtime.scheduler, runtime.clock, runtime.random, runtime.events, FANBELT_PRESENCE_TTL(env), FANBELT_PRESENCE_HEARTBEAT(env))
 
     internal val keepAlive = FANBELT_STREAM_KEEPALIVE(env)
 

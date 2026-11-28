@@ -25,8 +25,8 @@ fun main(args: Array<String>) {
     val server = App {
         AppInfra(
             it, storage,
-            RedisTransport(redis, it.events),
-            RedisPresenceBackend(redis, it.clock),
+            RedisTransport(redis),
+            RedisPresenceBackend(redis),
             ENV,
         )
     }.asServer(Jetty(args.firstOrNull()?.toInt() ?: 9000)).start()

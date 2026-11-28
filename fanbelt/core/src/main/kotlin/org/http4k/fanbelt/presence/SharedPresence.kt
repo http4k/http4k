@@ -5,6 +5,7 @@ import org.http4k.events.Events
 import org.http4k.fanbelt.bus.Bus
 import org.http4k.fanbelt.bus.Subscription
 import org.http4k.fanbelt.bus.Topic
+import java.time.Clock
 import java.time.Duration
 import java.util.Random
 import java.util.concurrent.ConcurrentHashMap
@@ -16,6 +17,7 @@ internal class SharedPresence(
     private val backend: PresenceBackend,
     private val bus: Bus,
     private val scheduler: ScheduledExecutorService,
+    private val clock: Clock,
     private val random: Random,
     private val events: Events,
     private val ttl: Duration,
@@ -37,14 +39,14 @@ internal class SharedPresence(
         renewal = scheduler.scheduleWithFixedDelay(::renew, heartbeat.toMillis(), heartbeat.toMillis(), MILLISECONDS)
     }
 
-    override fun present(topics: Set<Topic>) = backend.present(topics)
+    override fun present(topics: Set<Topic>) = backend.present(topics, clock.instant())
 
     override fun join(topic: Topic, member: PresenceMember): Subscription {
         check(renewal != null) { "SharedPresence isn't started: add it to the App's Node" }
         val id = ConnectionId.random(random)
         val connection = PresenceConnection(topic, id, member)
         mine[id] = connection
-        runCatching { backend.join(listOf(connection), ttl) }
+        runCatching { backend.join(listOf(connection), expiresAt()) }
             .onSuccess { bus.publish(topic) }
             .onFailure {
                 failing = true
@@ -52,13 +54,13 @@ internal class SharedPresence(
             }
         return Subscription {
             mine.remove(id)
-            backend.leave(connection)
+            backend.leave(connection, clock.instant())
             bus.publish(topic)
         }
     }
 
     override fun set(topic: Topic, member: PresenceMember, value: String) {
-        backend.set(topic, member, value)
+        backend.set(topic, member, value, clock.instant())
         bus.publish(topic)
     }
 
@@ -71,13 +73,15 @@ internal class SharedPresence(
     private var failing = false
 
     private fun renew() {
-        val renewed = attempt { backend.join(mine.values.toList(), ttl) } and attempt { bus.publish(backend.sweep()) }
+        val renewed = attempt { backend.join(mine.values.toList(), expiresAt()) } and attempt { bus.publish(backend.sweep(clock.instant())) }
         if (renewed && failing) {
             events(PresenceRecovered)
             bus.publish(mine.values.map { it.topic }.toSet())
         }
         failing = !renewed
     }
+
+    private fun expiresAt() = clock.instant() + ttl
 
     private fun attempt(block: () -> Unit) = runCatching(block).onFailure { events(PresenceRenewalFailed(it)) }.isSuccess
 }

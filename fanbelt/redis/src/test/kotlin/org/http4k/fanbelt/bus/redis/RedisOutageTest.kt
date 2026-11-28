@@ -7,6 +7,7 @@ import org.http4k.core.Uri
 import org.http4k.events.Event
 import org.http4k.fanbelt.bus.BackplaneSubscribeDelayed
 import org.http4k.fanbelt.bus.Interest
+import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.junit.jupiter.api.Test
 import org.testcontainers.containers.GenericContainer
 import java.time.Duration
@@ -20,9 +21,9 @@ class RedisOutageTest {
             start()
         }
         val events = CopyOnWriteArrayList<Event>()
-        val transport = RedisTransport(Uri.of("redis://${redis.host}:${redis.getMappedPort(6379)}"), { events += it })
+        val transport = RedisTransport(Uri.of("redis://${redis.host}:${redis.getMappedPort(6379)}"))
         try {
-            transport.start({}, {})
+            transport.start(AppRuntime().withEvents { events += it }, {}, {})
             redis.dockerClient.pauseContainerCmd(redis.containerId).exec()
 
             val started = System.nanoTime()

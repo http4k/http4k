@@ -14,7 +14,7 @@ import java.time.Duration
  * Several in-process nodes sharing storage, presence and a broker, for tests.
  */
 class InMemoryCluster(val runtime: TestRuntime = TestRuntime(), val storage: DocumentStorage = InMemoryDocumentStorage()) {
-    private val presenceBackend = InMemoryPresenceBackend(runtime.clock)
+    private val presenceBackend = InMemoryPresenceBackend()
     private val broker = InMemoryBroker()
 
     fun node(): (AppRuntime) -> AppInfra = { runtime -> AppInfra(runtime, storage, broker.transport(), presenceBackend, Environment.EMPTY) }

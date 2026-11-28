@@ -17,7 +17,7 @@ fun main() {
     val storage = InMemoryDocumentStorage()
     Spaces(storage).create(TenantId.of("demo"), SpaceDetails(Clock.systemUTC().instant()))
     val broker = InMemoryBroker()
-    val presence = InMemoryPresenceBackend(Clock.systemUTC())
+    val presence = InMemoryPresenceBackend()
     val statusService = StandInStatusService().start()
 
     val nodes = listOf(9001, 9002).map { port ->

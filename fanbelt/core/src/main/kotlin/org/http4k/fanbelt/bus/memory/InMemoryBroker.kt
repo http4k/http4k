@@ -3,6 +3,7 @@ package org.http4k.fanbelt.bus.memory
 import org.http4k.fanbelt.bus.Interest
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.bus.Transport
+import org.http4k.fanbelt.infrastructure.AppRuntime
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -18,7 +19,7 @@ class InMemoryBroker {
 
         override fun send(topics: Set<Topic>) = topics.forEach { topic -> connected.forEach { it(topic) } }
 
-        override fun start(received: (Topic) -> Unit, reconnected: () -> Unit) {
+        override fun start(runtime: AppRuntime, received: (Topic) -> Unit, reconnected: () -> Unit) {
             val filtered = { topic: Topic -> if (Interest.of(topic) in interests) received(topic) }
             receiver = filtered
             connected += filtered

@@ -681,7 +681,7 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
 ```kotlin
 val storage = PostgresDocumentStorage(database(), FeaturesJson)
 App(runtime, { runtime ->
-    AppInfra(runtime, storage, RedisTransport(redis, runtime.events), RedisPresenceBackend(redis, runtime.clock), ENV)
+    AppInfra(runtime, storage, RedisTransport(redis), RedisPresenceBackend(redis), ENV)
 }, statusService = statusService.uri())
 ```
 

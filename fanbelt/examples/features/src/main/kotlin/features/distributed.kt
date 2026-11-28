@@ -34,7 +34,7 @@ fun main() {
     Spaces(storage).create(TenantId.of("demo"), SpaceDetails(runtime.clock.instant()))
     val statusService = StandInStatusService().start()
     val server = App(runtime, { runtime ->
-        AppInfra(runtime, storage, RedisTransport(redis, runtime.events), RedisPresenceBackend(redis, runtime.clock), ENV)
+        AppInfra(runtime, storage, RedisTransport(redis), RedisPresenceBackend(redis), ENV)
     }, statusService = statusService.uri()).asServer(Jetty(0)).start()
     val ci = StandInCi(Uri.of("http://localhost:${server.port()}/spaces/demo/"))
     Runtime.getRuntime().addShutdownHook(Thread { ci.close(); server.stop(); statusService.stop(); redis.shutdown() })

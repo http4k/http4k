@@ -7,7 +7,7 @@ import org.http4k.fanbelt.bus.TransportContract
 import org.http4k.fanbelt.redisUrl
 
 class RedisTransportTest : TransportContract() {
-    override fun transport() = RedisTransport(Uri.of(redisUrl), {})
+    override fun transport() = RedisTransport(Uri.of(redisUrl))
 
     override fun dropConnections() {
         val client = RedisClient.create(redisUrl)
