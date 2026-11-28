@@ -1,6 +1,7 @@
 package org.http4k.lens
 
 import com.natpryce.hamkrest.assertion.assertThat
+import com.natpryce.hamkrest.containsSubstring
 import com.natpryce.hamkrest.equalTo
 import dev.forkhandles.values.Problem
 import dev.forkhandles.values.allOf
@@ -20,6 +21,7 @@ import org.http4k.core.Status.Companion.BAD_REQUEST
 import org.http4k.core.Status.Companion.FORBIDDEN
 import org.http4k.core.Status.Companion.OK
 import org.http4k.core.Status.Companion.UNSUPPORTED_MEDIA_TYPE
+import org.http4k.core.Uri
 import org.http4k.core.UriTemplate
 import org.http4k.core.then
 import org.http4k.filter.CatchValidationFailure
@@ -157,9 +159,25 @@ class ValidationExtensionsTest {
         assertThat(
             response.bodyString(),
             equalTo(
-                """{"type":"https://http4k.org/problems/validation-error","title":"Request validation failed","status":400,"instance":"/users","invalidParams":[{"name":"Email","reason":"must be a well-formed email address","value":"not-an-email"}]}"""
+                """{"type":"about:blank","title":"Request validation failed","status":400,"instance":"/users","invalidParams":[{"name":"Email","reason":"must be a well-formed email address","value":"not-an-email"}]}"""
             )
         )
+    }
+
+    @Test
+    fun `filter renders a custom problem type`() {
+        val lens = Query.required("email").validated(email())
+        val handler: HttpHandler = { request -> Response(OK).body(lens(request)) }
+        val app = ServerFilters.CatchValidationFailure(
+            renderer = ProblemRenderer.Rfc9457(
+                Body.auto<ProblemDetails>().toLens(),
+                type = Uri.of("https://api.example.com/problems/validation-error")
+            )
+        ).then(handler)
+
+        val response = app(Request(Method.GET, "/users?email=not-an-email"))
+
+        assertThat(response.bodyString(), containsSubstring("\"type\":\"https://api.example.com/problems/validation-error\""))
     }
 }
 

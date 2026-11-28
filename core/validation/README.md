@@ -53,15 +53,16 @@ messages (`ProblemRenderer.Text`). Override either:
 ```kotlin
 ServerFilters.CatchValidationFailure(
     statusFor = { if (it.constraint == Constraint.Unsupported) UNSUPPORTED_MEDIA_TYPE else BAD_REQUEST },
-    renderer = ProblemRenderer.Rfc9457(Body.auto<ProblemDetails>().toLens())
+    renderer = ProblemRenderer.Rfc9457(Body.auto<ProblemDetails>().toLens(), type = Uri.of("https://api.example.com/problems/validation-error"))
 ).then(handler)
 ```
 
-`ProblemRenderer.Rfc9457` renders an RFC 9457 `application/problem+json` body:
+`ProblemRenderer.Rfc9457` renders an RFC 9457 `application/problem+json` body. The `type` defaults to
+`about:blank`; set it to a URI under your own domain to name the problem type without exposing your stack:
 
 ```json
 {
-  "type": "https://http4k.org/problems/validation-error",
+  "type": "https://api.example.com/problems/validation-error",
   "title": "Request validation failed",
   "status": 400,
   "instance": "/users",
