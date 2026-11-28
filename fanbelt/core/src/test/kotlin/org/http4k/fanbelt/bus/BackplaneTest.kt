@@ -8,6 +8,7 @@ import com.natpryce.hamkrest.throws
 import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.events.Event
 import org.http4k.fanbelt.bus.memory.InMemoryBroker
+import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.tenancy.TenantId
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -25,7 +26,7 @@ class BackplaneTest {
     private val topic = Topic.of("t")
     private val broker = InMemoryBroker()
 
-    private fun node(transport: Transport = broker.transport()) = Backplane(transport, scheduler, { events += it }, Duration.ofMinutes(5))
+    private fun node(transport: Transport = broker.transport()) = Backplane(transport, AppRuntime(scheduler = scheduler).withEvents { events += it }, Duration.ofMinutes(5))
 
     private fun Bus.changes(): AtomicInteger {
         val count = AtomicInteger()
@@ -69,7 +70,7 @@ class BackplaneTest {
         val reconnect = CopyOnWriteArrayList<() -> Unit>()
         val transport = object : Transport {
             override fun send(topics: Set<Topic>) {}
-            override fun start(received: (Topic) -> Unit, reconnected: () -> Unit) {
+            override fun start(runtime: AppRuntime, received: (Topic) -> Unit, reconnected: () -> Unit) {
                 reconnect += reconnected
             }
             override fun close() {}
@@ -88,7 +89,7 @@ class BackplaneTest {
     fun `a failed send is reported, and local subscribers still hear the change`() {
         val transport = object : Transport {
             override fun send(topics: Set<Topic>) = error("down")
-            override fun start(received: (Topic) -> Unit, reconnected: () -> Unit) {}
+            override fun start(runtime: AppRuntime, received: (Topic) -> Unit, reconnected: () -> Unit) {}
             override fun close() {}
         }
         val bus = node(transport).apply { start() }
@@ -127,8 +128,8 @@ class BackplaneTest {
         val heard = CopyOnWriteArrayList<Topic>()
         val inner = broker.transport()
         val counting = object : Transport by inner {
-            override fun start(received: (Topic) -> Unit, reconnected: () -> Unit) =
-                inner.start({ heard += it; received(it) }, reconnected)
+            override fun start(runtime: AppRuntime, received: (Topic) -> Unit, reconnected: () -> Unit) =
+                inner.start(runtime, { heard += it; received(it) }, reconnected)
         }
         val sender = node().apply { start() }
         val listener = node(counting).apply { start() }

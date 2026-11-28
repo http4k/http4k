@@ -12,6 +12,7 @@ import org.http4k.fanbelt.bus.ChannelName
 import org.http4k.fanbelt.bus.Interest
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.bus.Transport
+import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.redis.RedisSupplier
 import java.net.SocketAddress
 import java.time.Duration
@@ -21,15 +22,15 @@ import java.util.concurrent.TimeoutException
 /**
  * A Transport over Redis pub/sub.
  */
-class RedisTransport internal constructor(private val supplier: RedisSupplier, private val events: Events, private val channel: ChannelName) : Transport {
-    constructor(uri: Uri, events: Events, channel: ChannelName = ChannelName.default) : this(RedisSupplier.Owned(uri), events, channel)
+class RedisTransport internal constructor(private val supplier: RedisSupplier, private val channel: ChannelName) : Transport {
+    constructor(uri: Uri, channel: ChannelName = ChannelName.default) : this(RedisSupplier.Owned(uri), channel)
 
-    constructor(client: RedisClient, events: Events, channel: ChannelName = ChannelName.default) : this(RedisSupplier.Borrowed(client), events, channel)
+    constructor(client: RedisClient, channel: ChannelName = ChannelName.default) : this(RedisSupplier.Borrowed(client), channel)
 
     @Volatile
     private var connected: Connected? = null
 
-    private class Connected(client: RedisClient) {
+    private class Connected(client: RedisClient, val events: Events) {
         val publisher = client.connect()
         val subscriber = client.connectPubSub()
     }
@@ -40,11 +41,12 @@ class RedisTransport internal constructor(private val supplier: RedisSupplier, p
     }
 
     override fun interested(interest: Interest) {
-        val subscribing = started().subscriber.async().subscribe(channelFor(interest)).toCompletableFuture()
+        val connection = started()
+        val subscribing = connection.subscriber.async().subscribe(channelFor(interest)).toCompletableFuture()
         try {
             subscribing.get(SUBSCRIBE_WAIT.toMillis(), MILLISECONDS)
         } catch (_: TimeoutException) {
-            events(BackplaneSubscribeDelayed(interest))
+            connection.events(BackplaneSubscribeDelayed(interest))
         }
     }
 
@@ -56,13 +58,13 @@ class RedisTransport internal constructor(private val supplier: RedisSupplier, p
 
     private fun channelFor(interest: Interest) = "${channel.value}:${interest.value}"
 
-    override fun start(received: (Topic) -> Unit, reconnected: () -> Unit) {
+    override fun start(runtime: AppRuntime, received: (Topic) -> Unit, reconnected: () -> Unit) {
         supplier.start()
-        val connection = Connected(supplier.client)
+        val connection = Connected(supplier.client, runtime.events)
         connected = connection
         connection.subscriber.addListener(object : RedisConnectionStateListener {
             override fun onRedisDisconnected(connection: RedisChannelHandler<*, *>) {
-                events(BackplaneDisconnected(IllegalStateException("redis connection lost")))
+                runtime.events(BackplaneDisconnected(IllegalStateException("redis connection lost")))
             }
 
             override fun onRedisConnected(connection: RedisChannelHandler<*, *>, socketAddress: SocketAddress) = reconnected()

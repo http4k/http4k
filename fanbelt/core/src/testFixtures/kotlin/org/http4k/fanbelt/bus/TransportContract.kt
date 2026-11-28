@@ -1,6 +1,7 @@
 package org.http4k.fanbelt.bus
 
 import org.http4k.fanbelt.eventually
+import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.tenancy.TenantId
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -13,13 +14,14 @@ abstract class TransportContract {
 
     abstract fun dropConnections()
 
+    private val runtime = AppRuntime().withEvents {}
     private val opened = CopyOnWriteArrayList<Transport>()
     private val topic = TenantId.of("t-${System.nanoTime()}")(Topic.of("t"))
     private val heard = CopyOnWriteArrayList<Topic>()
     private val reconnects = AtomicInteger()
 
     private fun started(received: (Topic) -> Unit = {}, reconnected: () -> Unit = {}) = transport().apply {
-        start(received, reconnected)
+        start(runtime, received, reconnected)
         opened += this
     }
 
@@ -35,7 +37,10 @@ abstract class TransportContract {
     }
 
     @AfterEach
-    fun close() = opened.forEach(Transport::close)
+    fun close() {
+        opened.forEach(Transport::close)
+        runtime.close()
+    }
 
     @Test
     fun `a message reaches another node interested in it`() {

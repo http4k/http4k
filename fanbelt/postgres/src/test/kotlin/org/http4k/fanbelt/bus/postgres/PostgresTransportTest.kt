@@ -5,6 +5,7 @@ import com.natpryce.hamkrest.equalTo
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.bus.TransportContract
 import org.http4k.fanbelt.eventually
+import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.store.postgres.postgresUrl
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -24,12 +25,12 @@ class PostgresTransportTest : TransportContract() {
     }
 
     override fun transport() =
-        PostgresTransport({ DriverManager.getConnection("$postgresUrl&ApplicationName=transport") }, scheduler, {}, retryDelay = Duration.ofMillis(50))
+        PostgresTransport({ DriverManager.getConnection("$postgresUrl&ApplicationName=transport") }, retryDelay = Duration.ofMillis(50))
 
     @Test
     fun `topics sent together share one connection`() {
         val connects = AtomicInteger()
-        val transport = PostgresTransport({ connects.incrementAndGet(); DriverManager.getConnection(postgresUrl) }, scheduler, {})
+        val transport = PostgresTransport({ connects.incrementAndGet(); DriverManager.getConnection(postgresUrl) })
 
         transport.send((1..5).map { Topic.of("acme/t$it") }.toSet())
 
@@ -40,12 +41,12 @@ class PostgresTransportTest : TransportContract() {
     fun `connections that don't autocommit still deliver`() {
         val heard = CopyOnWriteArrayList<Topic>()
         val connect = { DriverManager.getConnection(postgresUrl).apply { autoCommit = false } }
-        val listener = PostgresTransport(connect, scheduler, {}).apply { start({ heard += it }, {}) }
+        val listener = PostgresTransport(connect).apply { start(AppRuntime(scheduler = scheduler).withEvents {}, { heard += it }, {}) }
         val sent = Topic.of("acme/${UUID.randomUUID()}")
 
         try {
             eventually {
-                PostgresTransport(connect, scheduler, {}).send(setOf(sent))
+                PostgresTransport(connect).send(setOf(sent))
                 Thread.sleep(20)
                 sent in heard
             }

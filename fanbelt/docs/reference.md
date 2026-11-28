@@ -351,9 +351,11 @@ val workspace = Workspace(infra, "/theatres/{theatre}", theatres::exists)
 | Part | Choices |
 |---|---|
 | storage | `InMemoryDocumentStorage()`, `PostgresDocumentStorage(db, json)` (or `PostgresDocumentStorage(db, json, KeyLocking)`); each brings the locks `Jobs` takes |
-| transport | none (one node), `PostgresTransport(connect, scheduler, events)`, `RedisTransport(uri, events)` |
-| presence | `InMemoryPresenceBackend(clock)`, `ExposedPresenceBackend(db, clock)`, `RedisPresenceBackend(uri, clock)` |
+| transport | none (one node), `PostgresTransport(connect)`, `RedisTransport(uri)` |
+| presence | `InMemoryPresenceBackend()`, `ExposedPresenceBackend(db)`, `RedisPresenceBackend(uri)` |
 | env | the `Environment` that `FanbeltSettings` are read from; empty by default |
+
+- **A backend is built from its connection details only.** A transport is handed the node's runtime when it starts; presence is told the time on each call, so one presence backend can be shared by nodes in one process.
 
 - **`main` picks the technology and the starting data;** `App` creates none, so tests start empty.
 - **Gotcha:** every part with background work (the infra, your workers) goes in the `Node`, which starts and stops them. A part left out fails on first use.

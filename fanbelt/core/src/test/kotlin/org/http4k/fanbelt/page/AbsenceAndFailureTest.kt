@@ -6,11 +6,6 @@ import com.natpryce.hamkrest.containsSubstring
 import com.natpryce.hamkrest.equalTo
 import com.natpryce.hamkrest.throws
 import dev.forkhandles.time.DeterministicScheduler
-import java.time.Duration
-import java.time.Instant
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicBoolean
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
 import org.http4k.core.Status.Companion.NOT_FOUND
@@ -28,6 +23,11 @@ import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.state.DerivedState
 import org.http4k.template.ViewModel
 import org.junit.jupiter.api.Test
+import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 
 class AbsenceAndFailureTest {
     private data class Shown(val text: String) : ViewModel
@@ -191,7 +191,7 @@ class AbsenceAndFailureTest {
         val refusing = AtomicBoolean(true)
         val transport = object : Transport {
             override fun send(topics: Set<Topic>) {}
-            override fun start(received: (Topic) -> Unit, reconnected: () -> Unit) {}
+            override fun start(runtime: AppRuntime, received: (Topic) -> Unit, reconnected: () -> Unit) {}
             override fun close() {}
             override fun interested(interest: Interest) {
                 asked += interest

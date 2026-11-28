@@ -4,9 +4,6 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import dev.forkhandles.values.StringValue
 import dev.forkhandles.values.StringValueFactory
-import java.sql.DriverManager
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.Executors
 import org.http4k.fanbelt.bus.postgres.PostgresTransport
 import org.http4k.fanbelt.eventually
 import org.http4k.fanbelt.feature.Changes
@@ -26,6 +23,9 @@ import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import java.sql.DriverManager
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
 
 class PostgresJobsTest {
     class OrderId private constructor(value: String) : StringValue(value) {
@@ -104,7 +104,7 @@ class PostgresJobsTest {
     private fun node() = AppInfra(
         AppRuntime(scheduler = scheduler, events = {}),
         PostgresDocumentStorage(db, JobsJson),
-        PostgresTransport({ DriverManager.getConnection("$postgresUrl&ApplicationName=$app") }, scheduler, {}),
+        PostgresTransport({ DriverManager.getConnection("$postgresUrl&ApplicationName=$app") }),
     ).also(::runs)
 
     private fun runs(lifecycle: Lifecycle) {

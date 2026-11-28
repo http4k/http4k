@@ -1,10 +1,9 @@
 package org.http4k.fanbelt.bus
 
-import org.http4k.events.Events
 import org.http4k.fanbelt.bus.memory.InMemoryBus
+import org.http4k.fanbelt.infrastructure.AppRuntime
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit.MILLISECONDS
 import java.util.concurrent.atomic.AtomicBoolean
@@ -15,10 +14,12 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 internal class Backplane(
     private val transport: Transport,
-    private val scheduler: ScheduledExecutorService,
-    private val events: Events,
+    private val runtime: AppRuntime,
     private val heal: Duration,
 ) : Bus {
+    private val scheduler = runtime.scheduler
+    private val events = runtime.events
+
     private val local = InMemoryBus(scheduler, events)
     private val ticks = AtomicInteger()
     private val slots = ConcurrentHashMap<Interest, Slot>()
@@ -30,7 +31,7 @@ internal class Backplane(
     private var healing: ScheduledFuture<*>? = null
 
     override fun start() {
-        transport.start(::received, ::reconnected)
+        transport.start(runtime, ::received, ::reconnected)
         started = true
         slots.forEach { (interest, slot) -> synchronized(slot) { slot.reconcile(interest) } }
         val step = heal.toMillis() / SLICES

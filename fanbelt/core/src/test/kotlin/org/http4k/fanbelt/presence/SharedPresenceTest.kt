@@ -12,8 +12,10 @@ import org.http4k.fanbelt.bus.memory.InMemoryBus
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.junit.jupiter.api.Test
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneOffset.UTC
 import java.util.Random
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
@@ -29,22 +31,22 @@ class SharedPresenceTest {
     private val sweeps = AtomicInteger()
 
     private val backend = object : PresenceBackend {
-        override fun join(connections: List<PresenceConnection>, ttl: Duration) {
+        override fun join(connections: List<PresenceConnection>, expiresAt: Instant) {
             if (failing.get()) error("can't renew")
             renewals += connections
         }
 
-        override fun leave(connection: PresenceConnection) {}
-        override fun set(topic: Topic, member: PresenceMember, value: String) {}
-        override fun present(topic: Topic) = emptyMap<PresenceMember, String?>()
-        override fun sweep(): Set<Topic> = emptySet<Topic>().also { sweeps.incrementAndGet() }
+        override fun leave(connection: PresenceConnection, now: Instant) {}
+        override fun set(topic: Topic, member: PresenceMember, value: String, now: Instant) {}
+        override fun present(topic: Topic, now: Instant) = emptyMap<PresenceMember, String?>()
+        override fun sweep(now: Instant): Set<Topic> = emptySet<Topic>().also { sweeps.incrementAndGet() }
     }
 
     private val heartbeat = Duration.ofSeconds(10)
 
     private val bus = InMemoryBus(scheduler) {}
 
-    private fun started() = SharedPresence(backend, bus, scheduler, Random(0), { events += it }, ttl = Duration.ofSeconds(30), heartbeat = heartbeat).apply { start() }
+    private fun started() = SharedPresence(backend, bus, scheduler, Clock.fixed(Instant.EPOCH, UTC), Random(0), { events += it }, ttl = Duration.ofSeconds(30), heartbeat = heartbeat).apply { start() }
 
     private fun beats(count: Int) = repeat(count) { scheduler.tick(heartbeat) }
 
@@ -124,7 +126,7 @@ class SharedPresenceTest {
 
     @Test
     fun `joining presence that was never started fails, naming the fix`() {
-        val presence = SharedPresence(backend, InMemoryBus(scheduler) {}, scheduler, Random(0), { events += it }, Duration.ofSeconds(30), Duration.ofSeconds(10))
+        val presence = SharedPresence(backend, InMemoryBus(scheduler) {}, scheduler, Clock.fixed(Instant.EPOCH, UTC), Random(0), { events += it }, Duration.ofSeconds(30), Duration.ofSeconds(10))
 
         assertThat({ presence.join(good, PresenceMember.of("alex")) }, throws<IllegalStateException>(has(Throwable::message, equalTo("SharedPresence isn't started: add it to the App's Node"))))
     }

@@ -1,15 +1,14 @@
 package org.http4k.fanbelt.bus.postgres
 
-import org.http4k.events.Events
 import org.http4k.fanbelt.bus.BackplaneConnectFailed
 import org.http4k.fanbelt.bus.BackplaneDisconnected
 import org.http4k.fanbelt.bus.ChannelName
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.bus.Transport
+import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.postgresql.PGConnection
 import java.sql.Connection
 import java.time.Duration
-import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit.MILLISECONDS
 
 /**
@@ -17,8 +16,6 @@ import java.util.concurrent.TimeUnit.MILLISECONDS
  */
 class PostgresTransport(
     private val connect: () -> Connection,
-    private val scheduler: ScheduledExecutorService,
-    private val events: Events,
     private val channel: ChannelName = ChannelName.default,
     private val retryDelay: Duration = Duration.ofSeconds(1),
 ) : Transport {
@@ -28,6 +25,7 @@ class PostgresTransport(
     @Volatile
     private var listening: Connection? = null
 
+    private lateinit var runtime: AppRuntime
     private lateinit var received: (Topic) -> Unit
     private lateinit var reconnected: () -> Unit
 
@@ -41,11 +39,12 @@ class PostgresTransport(
         }
     }
 
-    override fun start(received: (Topic) -> Unit, reconnected: () -> Unit) {
+    override fun start(runtime: AppRuntime, received: (Topic) -> Unit, reconnected: () -> Unit) {
+        this.runtime = runtime
         this.received = received
         this.reconnected = reconnected
         running = true
-        scheduler.execute(::poll)
+        runtime.scheduler.execute(::poll)
     }
 
     override fun close() {
@@ -65,12 +64,12 @@ class PostgresTransport(
             }
             Duration.ZERO
         }.getOrElse {
-            events(if (listening == null) BackplaneConnectFailed(it) else BackplaneDisconnected(it))
+            runtime.events(if (listening == null) BackplaneConnectFailed(it) else BackplaneDisconnected(it))
             runCatching { listening?.close() }
             listening = null
             retryDelay
         }
-        if (running) scheduler.schedule(::poll, next.toMillis(), MILLISECONDS)
+        if (running) runtime.scheduler.schedule(::poll, next.toMillis(), MILLISECONDS)
     }
 
     private fun listen(): Connection {

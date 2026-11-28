@@ -11,6 +11,6 @@ class ExposedPresenceBackendTest : PresenceBackendContract() {
     override fun backend(): ExposedPresenceBackend {
         val db = Database.connect(postgresUrl)
         transaction(db) { SchemaUtils.create(PresenceTable()) }
-        return ExposedPresenceBackend(db, clock)
+        return ExposedPresenceBackend(db)
     }
 }

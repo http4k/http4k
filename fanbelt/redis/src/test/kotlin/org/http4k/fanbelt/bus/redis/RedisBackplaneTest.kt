@@ -17,7 +17,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 class RedisBackplaneTest {
     private val nodes = mutableListOf<AutoCloseable>()
 
-    private fun node() = AppInfra(AppRuntime(), transport = RedisTransport(Uri.of(redisUrl), {})).apply {
+    private fun node() = AppInfra(AppRuntime(), transport = RedisTransport(Uri.of(redisUrl))).apply {
         start()
         nodes += this
     }
@@ -52,7 +52,7 @@ class RedisBackplaneTest {
     fun `closing a node leaves a client it was given open for others`() {
         val client = RedisClient.create(redisUrl)
         try {
-            AppInfra(AppRuntime(), transport = RedisTransport(client, {})).apply { start() }.close()
+            AppInfra(AppRuntime(), transport = RedisTransport(client)).apply { start() }.close()
 
             assertThat(client.connect().use { it.sync().ping() }, equalTo("PONG"))
         } finally {
