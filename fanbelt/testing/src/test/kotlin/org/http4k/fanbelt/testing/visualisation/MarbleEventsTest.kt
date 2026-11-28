@@ -7,6 +7,7 @@ import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.events.Executed
 import org.http4k.fanbelt.events.Published
 import org.http4k.fanbelt.feature.Changes
+import org.http4k.fanbelt.feature.OperationName
 import org.http4k.tracing.TraceCompletion
 import org.http4k.tracing.TraceCompletion.incomplete
 import org.http4k.tracing.TraceRender
@@ -32,7 +33,7 @@ class MarbleEventsTest {
     fun `after a test, each renderer's marbles are stored under the test's name`() {
         val marbles = marbles()
         marbles.alias("f00d", "Midnight Owls")
-        marbles(Executed("reserve", "ann", null, Changes.of(setOf(Topic.of("bookings:f00d")))))
+        marbles(Executed(OperationName.of("reserve"), "ann", null, Changes.of(setOf(Topic.of("bookings:f00d")))))
         marbles(Published(Topic.of("bookings:f00d")))
 
         marbles.afterTestExecution(test())
@@ -55,10 +56,10 @@ class MarbleEventsTest {
     @Test
     fun `once a test records, only what happened while recording is drawn`() {
         val marbles = marbles()
-        marbles(Executed("watch", "ann", null, Changes.of(emptySet())))
+        marbles(Executed(OperationName.of("watch"), "ann", null, Changes.of(emptySet())))
 
-        marbles.record { marbles(Executed("reserve", "ann", null, Changes.of(emptySet()))) }
-        marbles(Executed("leave", "ann", null, Changes.of(emptySet())))
+        marbles.record { marbles(Executed(OperationName.of("reserve"), "ann", null, Changes.of(emptySet()))) }
+        marbles(Executed(OperationName.of("leave"), "ann", null, Changes.of(emptySet())))
 
         assertThat(marbles.timeline().lanes.map { it.name }, equalTo(listOf("ann reserve")))
     }
@@ -67,7 +68,7 @@ class MarbleEventsTest {
     fun `where a render was stored is reported when the test fails`() {
         val stored = TraceRenderPersistence { Uri.of("file:///marbles.txt") }
         val marbles = marbles(persistence = stored)
-        marbles(Executed("reserve", "ann", null, Changes.of(emptySet())))
+        marbles(Executed(OperationName.of("reserve"), "ann", null, Changes.of(emptySet())))
 
         marbles.afterTestExecution(test())
         marbles.afterTestExecution(test(failed = true))

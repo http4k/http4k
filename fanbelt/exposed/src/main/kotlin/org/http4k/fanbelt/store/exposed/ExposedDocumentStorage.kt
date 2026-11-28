@@ -25,6 +25,8 @@ import org.http4k.fanbelt.store.Tables
 import org.http4k.fanbelt.store.TenantConnection
 import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.store.Where
+import org.http4k.fanbelt.store.checkPage
+import org.http4k.fanbelt.store.pageOf
 import org.http4k.fanbelt.store.sameId
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.format.AutoMarshalling
@@ -171,10 +173,9 @@ private class TenantDocumentTable<ID : Value<*>, T : Identified<ID>>(
     private fun row(id: ID) = ownedRows() and (docs.id eq id.value.toString())
 
     override fun page(where: Where<T>, order: Order<T>, after: Cursor?, limit: Int?): Rows<T> = tx.bound {
-        require(limit == null || limit > 0) { "a page needs a limit of at least 1: $limit" }
+        order.checkPage(after, limit)
         val filtered = filtered(where)
         if (order is Order.By) {
-            require(after == null) { "Pages ordered by a field have no cursor" }
             val sort = if (order.descending) DESC_NULLS_FIRST else ASC_NULLS_LAST
             val query = docs.selectAll().where(filtered).orderBy(dialect.sorted(docs.doc, listOf(order.field.name), order.type) to sort, docs.seq to ASC)
             return@bound Rows((if (limit == null) query else query.limit(limit)).map { json.asA(it[docs.doc], rowType) }, null)
@@ -186,9 +187,7 @@ private class TenantDocumentTable<ID : Value<*>, T : Identified<ID>>(
         }
         val query = docs.selectAll().where(bounded).orderBy(docs.seq, if (order == Order.Newest) DESC else ASC)
         val rows = (if (limit == null) query else query.limit(limit + 1)).toList()
-        val taken = if (limit == null) rows else rows.take(limit)
-        val next = if (limit != null && rows.size > limit) Cursor.of(taken.last()[docs.seq]) else null
-        Rows(taken.map { json.asA(it[docs.doc], rowType) }, next)
+        pageOf(rows, limit, { it[docs.seq] }) { json.asA(it[docs.doc], rowType) }
     }
 
     override fun count(where: Where<T>) = tx.bound { docs.selectAll().where(filtered(where)).count().toInt() }

@@ -6,7 +6,7 @@ import com.natpryce.hamkrest.equalTo
 import org.http4k.core.Method.POST
 import org.http4k.core.Request
 import org.http4k.core.Uri
-import org.http4k.fanbelt.feature.Outcome.Rejected
+import org.http4k.fanbelt.feature.Rejected
 import org.junit.jupiter.api.Test
 
 class GoToTest {

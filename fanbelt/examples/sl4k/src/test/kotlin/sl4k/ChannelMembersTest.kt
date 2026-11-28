@@ -1,5 +1,8 @@
 package sl4k
 
+import org.http4k.fanbelt.feature.OperationName
+import org.http4k.fanbelt.state.StateName
+import org.http4k.fanbelt.feature.Hidden
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.containsSubstring
 import com.natpryce.hamkrest.equalTo
@@ -11,7 +14,6 @@ import org.http4k.core.Status.Companion.SEE_OTHER
 import org.http4k.core.cookie.cookie
 import org.http4k.events.MetadataEvent
 import org.http4k.fanbelt.feature.OperationRefused
-import org.http4k.fanbelt.feature.Outcome
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.TenantId
@@ -42,7 +44,7 @@ class ChannelMembersTest {
     fun `someone knocking on a private channel they can't see is on the record`() {
         http(datastarPost("c/secret/messages", bob, """{"text":"Hello?"}"""))
 
-        assertThat(runtime.events.map { if (it is MetadataEvent) it.event else it }.filterIsInstance<OperationRefused>(), equalTo(listOf(OperationRefused("post", Viewer(viewerNamed("bob")), ChannelName.of("secret"), "visibleChannel", Outcome.Hidden))))
+        assertThat(runtime.events.map { if (it is MetadataEvent) it.event else it }.filterIsInstance<OperationRefused>(), equalTo(listOf(OperationRefused(OperationName.of("post"), Viewer(viewerNamed("bob")), ChannelName.of("secret"), StateName.of("visibleChannel"), Hidden))))
     }
 
     @Test

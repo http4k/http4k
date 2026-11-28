@@ -7,9 +7,6 @@ import com.natpryce.hamkrest.throws
 import dev.forkhandles.time.DeterministicScheduler
 import dev.forkhandles.values.StringValue
 import dev.forkhandles.values.StringValueFactory
-import java.time.Clock
-import java.time.Instant
-import java.time.ZoneOffset
 import org.http4k.core.Method.POST
 import org.http4k.core.Request
 import org.http4k.core.Status.Companion.FORBIDDEN
@@ -17,12 +14,13 @@ import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.events.Event
 import org.http4k.events.MetadataEvent
 import org.http4k.fanbelt.events.eventTenant
-import org.http4k.fanbelt.feature.Outcome.Denied
-import org.http4k.fanbelt.feature.Outcome.Hidden
-import org.http4k.fanbelt.feature.Outcome.Rejected
+import org.http4k.fanbelt.feature.Denied
+import org.http4k.fanbelt.feature.Hidden
+import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.input.FieldName
+import org.http4k.fanbelt.state.StateName
 import org.http4k.fanbelt.state.reading
 import org.http4k.fanbelt.store.Identified
 import org.http4k.fanbelt.store.RowId
@@ -34,6 +32,9 @@ import org.http4k.fanbelt.tenancy.Workspace
 import org.http4k.routing.bind
 import org.http4k.routing.routes
 import org.junit.jupiter.api.Test
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 
 class RulesTest {
     private data class Room(override val id: RowId, val members: Set<String>, val locked: Boolean = false) : Identified<RowId>
@@ -138,15 +139,15 @@ class RulesTest {
     fun `something you can't know about is hidden, whether it's missing or not yours`() {
         rooms(Room(RowId.of("kitchen"), setOf("ann")))
 
-        assertThat(scope.execute(Rooms.knock, "bob", "kitchen"), equalTo(Outcome.Hidden))
-        assertThat(scope.execute(Rooms.knock, "bob", "nowhere"), equalTo(Outcome.Hidden))
+        assertThat(scope.execute(Rooms.knock, "bob", "kitchen"), equalTo(Hidden))
+        assertThat(scope.execute(Rooms.knock, "bob", "nowhere"), equalTo(Hidden))
     }
 
     @Test
     fun `something you can see but can't do is denied`() {
         rooms(Room(RowId.of("kitchen"), setOf("ann"), locked = true))
 
-        assertThat(scope.execute(Rooms.knock, "ann", "kitchen"), equalTo(Outcome.Denied))
+        assertThat(scope.execute(Rooms.knock, "ann", "kitchen"), equalTo(Denied))
     }
 
     @Test
@@ -160,13 +161,13 @@ class RulesTest {
     @Test
     fun `a rule with no key narrows the actor for the operation`() {
         assertThat((scope.execute(Club.greet, Caller.Member("ann"), "bob") as Changes).result, equalTo("ann greets bob"))
-        assertThat(scope.execute(Club.greet, Caller.Guest, "bob"), equalTo(Outcome.Denied))
+        assertThat(scope.execute(Club.greet, Caller.Guest, "bob"), equalTo(Denied))
     }
 
     @Test
     fun `an operation with no input can still be guarded by a rule on the actor`() {
         assertThat((scope.execute(Club.leave, Caller.Member("ann"), Unit) as Changes).result, equalTo("ann left"))
-        assertThat(scope.execute(Club.leave, Caller.Guest, Unit), equalTo(Outcome.Denied))
+        assertThat(scope.execute(Club.leave, Caller.Guest, Unit), equalTo(Denied))
     }
 
     @Test
@@ -174,14 +175,14 @@ class RulesTest {
         scope.execute(Club.create, Caller.Guest, Room(RowId.of("den"), setOf("ann")))
 
         assertThat((scope.execute(Club.tidy, Caller.Member("ann"), "den") as Changes).result, equalTo("tidied den"))
-        assertThat(scope.execute(Club.tidy, Caller.Member("bob"), "den"), equalTo(Outcome.Hidden))
+        assertThat(scope.execute(Club.tidy, Caller.Member("bob"), "den"), equalTo(Hidden))
     }
 
     @Test
     fun `a rule can say the thing has gone, which is a race and not a refusal`() {
         events.clear()
 
-        assertThat(scope.execute(Club.tidy, Caller.Member("ann"), "den"), equalTo(Outcome.Rejected(FieldName.of("room"), "That room has gone")))
+        assertThat(scope.execute(Club.tidy, Caller.Member("ann"), "den"), equalTo(Rejected(FieldName.of("room"), "That room has gone")))
         assertThat(refusals(), equalTo(emptyList<Pair<TenantId?, OperationRefused>>()))
     }
 
@@ -206,7 +207,7 @@ class RulesTest {
         assertThat(scope.read(desk.agent, "ann"), equalTo(Allowed("ann")))
         assertThat(globex.read(desk.agent, "ann"), equalTo(Denied))
         assertThat((globex.execute(desk.answer, "bob", "t1") as Changes).result, equalTo("bob answered t1"))
-        assertThat(scope.execute(desk.answer, "bob", "t1"), equalTo(Outcome.Denied))
+        assertThat(scope.execute(desk.answer, "bob", "t1"), equalTo(Denied))
     }
 
     @Test
@@ -214,7 +215,7 @@ class RulesTest {
         val claims = Claims("ann", setOf("reports:write"), now.plusSeconds(60))
 
         assertThat(scope.reading { ctx -> ctx.read(reports.publishing, claims, "q3") }.staleAt, equalTo(claims.expires))
-        assertThat(scope.execute(reports.publish, claims.copy(expires = now), "q3"), equalTo(Outcome.Hidden))
+        assertThat(scope.execute(reports.publish, claims.copy(expires = now), "q3"), equalTo(Hidden))
     }
 
     @Test
@@ -227,8 +228,8 @@ class RulesTest {
         scope.execute(Rooms.knock, "ann", "hall")
 
         assertThat(refusals(), equalTo(listOf(
-            TenantId.of("acme") to OperationRefused("knock", "bob", "kitchen", "enterable", Outcome.Hidden),
-            TenantId.of("acme") to OperationRefused("knock", "ann", "kitchen", "enterable", Outcome.Denied),
+            TenantId.of("acme") to OperationRefused(OperationName.of("knock"), "bob", "kitchen", StateName.of("enterable"), Hidden),
+            TenantId.of("acme") to OperationRefused(OperationName.of("knock"), "ann", "kitchen", StateName.of("enterable"), Denied),
         )))
     }
 
@@ -238,7 +239,7 @@ class RulesTest {
 
         scope.execute(Club.leave, Caller.Guest, Unit)
 
-        assertThat(refusals(), equalTo(listOf(TenantId.of("acme") to OperationRefused("leave", Caller.Guest, null, "member", Outcome.Denied))))
+        assertThat(refusals(), equalTo(listOf(TenantId.of("acme") to OperationRefused(OperationName.of("leave"), Caller.Guest, null, StateName.of("member"), Denied))))
     }
 
     @Test

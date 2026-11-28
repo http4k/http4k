@@ -20,6 +20,8 @@ import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.Tables
 import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.store.Where
+import org.http4k.fanbelt.store.checkPage
+import org.http4k.fanbelt.store.pageOf
 import org.http4k.fanbelt.store.sameId
 import org.http4k.fanbelt.tenancy.TenantId
 import java.time.Duration
@@ -75,19 +77,16 @@ private class InMemoryTables(
     override fun <ID : Value<*>, T : Identified<ID>> invoke(name: TableName, type: KClass<T>): Table<ID, T> =
         object : Table<ID, T> {
             override fun page(where: Where<T>, order: Order<T>, after: Cursor?, limit: Int?): Rows<T> {
-                require(limit == null || limit > 0) { "a page needs a limit of at least 1: $limit" }
+                order.checkPage(after, limit)
                 val filtered = matching(where)
                 if (order is Order.By) {
-                    require(after == null) { "Pages ordered by a field have no cursor" }
                     val byField = compareBy<Pair<Stored, Comparable<*>?>>({ it.second == null }, { it.second })
                     val sorted = filtered.map { it to order.key(it.row()) }.sortedWith(if (order.descending) byField.reversed() else byField).map { it.first }
                     return Rows((if (limit == null) sorted else sorted.take(limit)).map { it.row() }, null)
                 }
                 val ordered = if (order == Order.Newest) filtered.reversed() else filtered
                 val matching = ordered.filter { after == null || if (order == Order.Newest) it.seq < after.value else it.seq > after.value }
-                val taken = if (limit == null) matching else matching.take(limit)
-                val next = if (limit != null && matching.size > limit) Cursor.of(taken.last().seq) else null
-                return Rows(taken.map { it.row() }, next)
+                return pageOf(matching, limit, Stored::seq) { it.row() }
             }
 
             override fun count(where: Where<T>) = matching(where).size

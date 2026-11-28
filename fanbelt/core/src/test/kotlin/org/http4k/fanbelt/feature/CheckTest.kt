@@ -8,7 +8,7 @@ import dev.forkhandles.values.StringValue
 import dev.forkhandles.values.ValueFactory
 import dev.forkhandles.values.between
 import dev.forkhandles.values.length
-import org.http4k.fanbelt.feature.Outcome.Rejected
+import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.input.FieldName
 import org.junit.jupiter.api.Test
 

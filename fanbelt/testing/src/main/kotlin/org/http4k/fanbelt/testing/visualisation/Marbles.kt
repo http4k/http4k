@@ -9,9 +9,9 @@ import org.http4k.fanbelt.events.Published
 import org.http4k.fanbelt.events.Redrawn
 import org.http4k.fanbelt.events.eventTenant
 import org.http4k.fanbelt.feature.Changes
-import org.http4k.fanbelt.feature.Outcome.Denied
-import org.http4k.fanbelt.feature.Outcome.Hidden
-import org.http4k.fanbelt.feature.Outcome.Rejected
+import org.http4k.fanbelt.feature.Denied
+import org.http4k.fanbelt.feature.Hidden
+import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.testing.visualisation.Marble.Kind
 
 data class Marble(val column: Int, val kind: Kind) {

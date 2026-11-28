@@ -3,7 +3,6 @@ package org.http4k.fanbelt.events
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import dev.forkhandles.time.DeterministicScheduler
-import java.time.Instant
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
 import org.http4k.events.Event
@@ -14,10 +13,11 @@ import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.connect
 import org.http4k.fanbelt.feature.Allowed
 import org.http4k.fanbelt.feature.Changes
+import org.http4k.fanbelt.feature.Denied
 import org.http4k.fanbelt.feature.Feature
-import org.http4k.fanbelt.feature.Outcome.Denied
-import org.http4k.fanbelt.feature.Outcome.Hidden
-import org.http4k.fanbelt.feature.Outcome.Rejected
+import org.http4k.fanbelt.feature.Hidden
+import org.http4k.fanbelt.feature.OperationName
+import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.input.FieldName
@@ -30,6 +30,7 @@ import org.http4k.fanbelt.state.DerivedState
 import org.http4k.template.ViewModel
 import org.http4k.testing.RecordingEvents
 import org.junit.jupiter.api.Test
+import java.time.Instant
 
 class TraceTest {
     private object Seats : Feature<Unit, String>({ }) {
@@ -58,9 +59,9 @@ class TraceTest {
         scope.execute(Seats.reserve, "nobody", "F12")
 
         assertThat(traced<Executed>(), equalTo(listOf(
-            acme to Executed("reserve", "ann", null, Changes.of(Topic.of("seats"))),
-            acme to Executed("reserve", "late", null, Rejected(FieldName.of("seat"), "Someone just took F12")),
-            acme to Executed("reserve", "nobody", null, Denied),
+            acme to Executed(OperationName.of("reserve"), "ann", null, Changes.of(Topic.of("seats"))),
+            acme to Executed(OperationName.of("reserve"), "late", null, Rejected(FieldName.of("seat"), "Someone just took F12")),
+            acme to Executed(OperationName.of("reserve"), "nobody", null, Denied),
         )))
     }
 
@@ -70,8 +71,8 @@ class TraceTest {
         scope.execute(Seats.sit, "ann", "Z99")
 
         assertThat(traced<Executed>(), equalTo(listOf(
-            acme to Executed("sit", "ann", "F12", Changes.none()),
-            acme to Executed("sit", "ann", "Z99", Hidden),
+            acme to Executed(OperationName.of("sit"), "ann", "F12", Changes.none()),
+            acme to Executed(OperationName.of("sit"), "ann", "Z99", Hidden),
         )))
     }
 

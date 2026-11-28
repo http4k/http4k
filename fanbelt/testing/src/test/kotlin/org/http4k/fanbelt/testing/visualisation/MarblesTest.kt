@@ -10,8 +10,9 @@ import org.http4k.fanbelt.events.Published
 import org.http4k.fanbelt.events.Redrawn
 import org.http4k.fanbelt.events.eventTenant
 import org.http4k.fanbelt.feature.Changes
-import org.http4k.fanbelt.feature.Outcome.Denied
-import org.http4k.fanbelt.feature.Outcome.Rejected
+import org.http4k.fanbelt.feature.Denied
+import org.http4k.fanbelt.feature.OperationName
+import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.page.RedrawWaited
 import org.http4k.fanbelt.page.RegionId
@@ -31,14 +32,14 @@ class MarblesTest {
     @Test
     fun `each actor's operation, topic, region and actor's browser in a tenant gets a lane, and each trace a column, in the order they happened`() {
         val traces = listOf(
-            Executed("reserve", "ann", null, Changes.of(setOf(Topic.of("seats")))),
+            Executed(OperationName.of("reserve"), "ann", null, Changes.of(setOf(Topic.of("seats")))),
             Published(Topic.of("seats")),
             RedrawWaited(RegionId.of("seats"), Duration.ofMillis(1)),
             Redrawn(RegionId.of("seats"), null, true),
             Patched(RegionId.of("seats"), "ann", true),
             Patched(RegionId.of("seats"), "bob", true),
-            Executed("reserve", "bob", null, Rejected(FieldName.of("seat"), "Someone just took F12")),
-            Executed("release", "bob", null, Denied),
+            Executed(OperationName.of("reserve"), "bob", null, Rejected(FieldName.of("seat"), "Someone just took F12")),
+            Executed(OperationName.of("release"), "bob", null, Denied),
             Published(Topic.of("seats")),
             Redrawn(RegionId.of("seats"), null, false),
         ).map { eventTenant(acme, it) }
@@ -71,7 +72,7 @@ class MarblesTest {
     @Test
     fun `browsers whose page doesn't say who they are for share a lane, and aliases name who acted`() {
         val traces = listOf(
-            Executed("reserve", "Fan(id=f00d)", null, Changes.of(emptySet())),
+            Executed(OperationName.of("reserve"), "Fan(id=f00d)", null, Changes.of(emptySet())),
             Patched(RegionId.of("seats"), null, true),
             Patched(RegionId.of("seats"), null, false),
             Patched(RegionId.of("seats"), "Fan(id=f00d)", true),

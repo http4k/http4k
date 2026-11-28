@@ -4,9 +4,9 @@ import dev.forkhandles.values.NonBlankStringValueFactory
 import dev.forkhandles.values.StringValue
 import org.http4k.fanbelt.feature.Allowed
 import org.http4k.fanbelt.feature.Changes
+import org.http4k.fanbelt.feature.Denied
 import org.http4k.fanbelt.feature.Feature
-import org.http4k.fanbelt.feature.Outcome.Denied
-import org.http4k.fanbelt.feature.Outcome.Rejected
+import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.state.topic
 import org.http4k.fanbelt.store.Identified

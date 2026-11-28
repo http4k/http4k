@@ -14,7 +14,7 @@ data class ServiceStatus(val message: String) {
 }
 
 class StatusFeature(private val http: HttpHandler, private val clock: Clock) : Feature<Unit, Unit>({ }) {
-    val current by derived { ctx, _: Unit ->
+    val current by derived { ctx ->
         ctx.stale(at = clock.instant() + ofMinutes(1))
         val response = http(Request(GET, "/status/${ctx.tenant}"))
         if (response.status.successful) ServiceStatus(response.bodyString()) else ServiceStatus.UNKNOWN

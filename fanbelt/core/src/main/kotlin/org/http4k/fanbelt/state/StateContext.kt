@@ -11,17 +11,13 @@ import org.http4k.fanbelt.tenancy.TenantId
 import java.time.Instant
 
 /**
- * What derived states and rules read through.
+ * Anything that reads states: the key-less and rule forms are written once, here.
  */
-class StateContext<Domain> internal constructor(internal val tracker: Tracker, val domain: Domain) {
-    val tenant: TenantId get() = tracker.tenant
-
-    fun watch(vararg topics: Topic) = tracker.watch(*topics)
-
+abstract class Reads {
     /**
      * Reads a state under the key.
      */
-    fun <Key : Any, Model> read(state: State<Key, Model>, key: Key): Model = state.read(tracker, key)
+    abstract fun <Key : Any, Model> read(state: State<Key, Model>, key: Key): Model
 
     /**
      * Reads a state with no key.
@@ -38,6 +34,17 @@ class StateContext<Domain> internal constructor(internal val tracker: Tracker, v
      */
     @JvmName("readForUnitRule")
     fun <Actor : Any, Found> read(rule: Rule<Actor, Unit, Found>, actor: Actor): Access<Found> = read(rule, actor, Unit)
+}
+
+/**
+ * What derived states and rules read through.
+ */
+class StateContext<Domain> internal constructor(internal val tracker: Tracker, val domain: Domain) : Reads() {
+    val tenant: TenantId get() = tracker.tenant
+
+    fun watch(vararg topics: Topic) = tracker.watch(*topics)
+
+    override fun <Key : Any, Model> read(state: State<Key, Model>, key: Key): Model = state.read(tracker, key)
 
     fun stale(at: Instant) = tracker.stale(at)
 }

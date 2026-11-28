@@ -4,6 +4,7 @@ import org.http4k.core.Request
 import org.http4k.events.Events
 import org.http4k.fanbelt.bus.Subscription
 import org.http4k.fanbelt.events.Redrawn
+import org.http4k.fanbelt.events.reported
 import org.http4k.fanbelt.input.lensOrNull
 import org.http4k.fanbelt.state.State
 import org.http4k.fanbelt.state.StateContext
@@ -104,7 +105,7 @@ class Region<in Actor, Key : Any, Model>(
                 }
                 .onSuccess { current ->
                     val changed = viewers.differs(current)
-                    events(Redrawn(id, key.takeIf { it != Unit }, changed))
+                    events(Redrawn(id, key.reported(), changed))
                     if (changed) viewers.show(current, ::present)
                 }
         }

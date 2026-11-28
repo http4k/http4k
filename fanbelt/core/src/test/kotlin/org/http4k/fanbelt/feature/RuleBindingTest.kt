@@ -10,11 +10,12 @@ import org.http4k.core.Status.Companion.BAD_REQUEST
 import org.http4k.core.Status.Companion.FORBIDDEN
 import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Status.Companion.OK
+import org.http4k.events.Event
+import org.http4k.events.MetadataEvent
 import org.http4k.fanbelt.acmeWorkspace
-import org.http4k.fanbelt.feature.Outcome.Denied
-import org.http4k.fanbelt.feature.Outcome.Hidden
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
+import org.http4k.fanbelt.state.StateName
 import org.http4k.lens.Path
 import org.http4k.lens.Query
 import org.http4k.lens.int
@@ -38,7 +39,8 @@ class RuleBindingTest {
         val pinboard by rule { _, reader -> if (reader == "sam") Allowed(notes.values.joinToString()) else Denied }
     }
 
-    private val infra = AppInfra(AppRuntime(scheduler = DeterministicScheduler(Instant.EPOCH))).apply { start() }
+    private val events = mutableListOf<Event>()
+    private val infra = AppInfra(AppRuntime(scheduler = DeterministicScheduler(Instant.EPOCH), events = { events += it })).apply { start() }
     private val workspace = acmeWorkspace(infra)
     private val id = Path.int().of("id")
     private val reader = Query.required("as")
@@ -62,6 +64,25 @@ class RuleBindingTest {
     fun `a route bound to a rule answers a refusal with its status`() {
         assertThat(app(Request(GET, "/notes/2?as=eve")).status, equalTo(FORBIDDEN))
         assertThat(app(Request(GET, "/notes/9?as=sam")).status, equalTo(NOT_FOUND))
+    }
+
+    @Test
+    fun `a route bound to a rule reports who it refused, and what about`() {
+        app(Request(GET, "/notes/2?as=eve"))
+        app(Request(GET, "/notes/9?as=sam"))
+        app(Request(GET, "/pinboard?as=eve"))
+        app(Request(GET, "/notes/1?as=eve"))
+
+        assertThat(
+            events.filterIsInstance<MetadataEvent>().map { it.event }.filterIsInstance<ReadRefused>(),
+            equalTo(
+                listOf(
+                    ReadRefused(StateName.of("yourNote"), "eve", 2, Denied),
+                    ReadRefused(StateName.of("yourNote"), "sam", 9, Hidden),
+                    ReadRefused(StateName.of("pinboard"), "eve", null, Denied),
+                )
+            )
+        )
     }
 
     @Test

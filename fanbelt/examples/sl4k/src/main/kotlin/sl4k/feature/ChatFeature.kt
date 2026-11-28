@@ -1,11 +1,12 @@
 package sl4k.feature
 
+import org.http4k.fanbelt.bus.Subscription
 import org.http4k.fanbelt.feature.Allowed
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Feature
-import org.http4k.fanbelt.feature.Outcome.Denied
-import org.http4k.fanbelt.feature.Outcome.Hidden
-import org.http4k.fanbelt.feature.Outcome.Rejected
+import org.http4k.fanbelt.feature.Denied
+import org.http4k.fanbelt.feature.Hidden
+import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.feature.check
 import org.http4k.fanbelt.feature.flatMap
 import org.http4k.fanbelt.feature.map
@@ -99,7 +100,7 @@ class ChatFeature(private val runtime: AppRuntime) : Feature<Chat, Viewer>({ tab
 
     val teammates by state { chat -> chat.teammates() }
 
-    val roster by derived { ctx, _: Unit -> Roster(ctx.read(teammates), ctx.read(online).keys) }
+    val roster by derived { ctx -> Roster(ctx.read(teammates), ctx.read(online).keys) }
 
     val visibleChannel by rule { ctx, viewer, name: ChannelName ->
         val channel = channelNamed(ctx, name)
@@ -350,7 +351,7 @@ class ChatFeature(private val runtime: AppRuntime) : Feature<Chat, Viewer>({ tab
         scope.execute(read, member, Seen(channel, Int.MAX_VALUE))
         val lease = scope.join(here, member.id, channel)
         val present = scope.join(online, member.id)
-        AutoCloseable {
+        Subscription {
             lease.close()
             present.close()
         }

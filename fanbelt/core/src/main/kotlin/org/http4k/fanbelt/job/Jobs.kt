@@ -18,7 +18,7 @@ class Jobs(private val infra: AppInfra, vararg jobs: Job<*>) : Lifecycle {
     private val jobs = jobs.toList().also { jobs ->
         val shared = jobs.groupBy { it.name }.filterValues { it.size > 1 }.keys
         require(shared.isEmpty()) { "Jobs share a name, so would run each other's work: ${shared.joinToString()}" }
-    }.associateBy { it.name }
+    }.associateBy { it.name.value }
     private val scanning = AtomicBoolean(false)
     private val pending = ConcurrentHashMap.newKeySet<String>()
     private var listening = emptyList<Subscription>()

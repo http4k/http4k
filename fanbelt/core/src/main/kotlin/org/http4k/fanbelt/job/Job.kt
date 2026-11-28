@@ -9,11 +9,11 @@ import org.http4k.fanbelt.tenancy.Scope
  * Work on one key, run in the background once an operation names it.
  */
 class Job<Key : Value<*>> internal constructor(
-    internal val name: String,
+    internal val name: JobName,
     private val keys: ValueFactory<Key, *>,
     private val run: (Scope, Key) -> Unit,
 ) {
-    fun topic(key: Key): Topic = JobTopic.of(name, keys.show(key))
+    fun topic(key: Key): Topic = JobTopic.of(name.value, keys.show(key))
 
     internal fun runIn(scope: Scope, topic: JobTopic) =
         runCatching { keys.parse(topic.key) }.fold(

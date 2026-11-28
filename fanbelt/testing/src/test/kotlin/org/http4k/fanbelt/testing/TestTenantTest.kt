@@ -5,19 +5,19 @@ import com.natpryce.hamkrest.equalTo
 import com.natpryce.hamkrest.throws
 import dev.forkhandles.values.StringValue
 import dev.forkhandles.values.StringValueFactory
-import java.time.Duration
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicReference
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.feature.Allowed
 import org.http4k.fanbelt.feature.Changes
+import org.http4k.fanbelt.feature.Denied
 import org.http4k.fanbelt.feature.Feature
-import org.http4k.fanbelt.feature.Outcome
-import org.http4k.fanbelt.feature.Outcome.Denied
-import org.http4k.fanbelt.feature.Outcome.Hidden
+import org.http4k.fanbelt.feature.Hidden
+import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.state.StateContext
 import org.junit.jupiter.api.Test
+import java.time.Duration
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicReference
 
 class TestTenantTest {
     private val tenant = TestTenant()
@@ -160,12 +160,12 @@ class TestTenantTest {
 
     private object Cloakroom : Feature<Unit, Unit>({}) {
         val hang by operation { _, _, coat: String ->
-            if (coat.isBlank()) Outcome.Rejected(FieldName.of("coat"), "Hand over a coat") else Changes.of(emptySet(), "ticket for $coat")
+            if (coat.isBlank()) Rejected(FieldName.of("coat"), "Hand over a coat") else Changes.of(emptySet(), "ticket for $coat")
         }
     }
 
     private class Auction(value: AtomicReference<String>, publishes: Boolean) : Feature<Unit, Unit>({}) {
-        val lot by derived { ctx, _: Unit -> ctx.watch(LOT); value.get() }
+        val lot by derived { ctx -> ctx.watch(LOT); value.get() }
         val close by operation { _, _, _: Unit ->
             value.set("closed")
             if (publishes) Changes.of(LOT) else Changes.none()
@@ -173,7 +173,7 @@ class TestTenantTest {
     }
 
     private class Lot(read: (StateContext<Unit>) -> String) : Feature<Unit, Unit>({}) {
-        val lot by derived { ctx, _: Unit -> read(ctx) }
+        val lot by derived { ctx -> read(ctx) }
     }
 
     private companion object {

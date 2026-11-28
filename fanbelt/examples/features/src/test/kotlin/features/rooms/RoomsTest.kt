@@ -5,7 +5,7 @@ import com.natpryce.hamkrest.equalTo
 import features.notes.NotesFeature
 import features.notes.Shown
 import features.viewerNamed
-import org.http4k.fanbelt.feature.Outcome.Hidden
+import org.http4k.fanbelt.feature.Hidden
 import org.http4k.fanbelt.testing.TestTenant
 import org.http4k.fanbelt.testing.Verdict
 import org.junit.jupiter.api.Test

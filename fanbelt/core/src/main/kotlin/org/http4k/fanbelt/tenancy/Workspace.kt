@@ -11,9 +11,12 @@ import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Uri
 import org.http4k.core.appendToPath
 import org.http4k.core.then
+import org.http4k.fanbelt.events.reported
 import org.http4k.fanbelt.feature.ActorKey
 import org.http4k.fanbelt.feature.Allowed
 import org.http4k.fanbelt.feature.Operation
+import org.http4k.fanbelt.feature.ReadRefused
+import org.http4k.fanbelt.feature.Refusal
 import org.http4k.fanbelt.feature.Rule
 import org.http4k.fanbelt.feature.refusal
 import org.http4k.fanbelt.feature.resets
@@ -76,9 +79,17 @@ class Workspace(
     ): HttpHandler = { request ->
         when (val parsed = lensOrNull { ActorKey(actor(request), key(request)) }) {
             null -> Response(BAD_REQUEST)
-            else -> when (val access = scope(request).read(rule, parsed)) {
-                is Allowed -> respond(access.found, parsed.actor, parsed.key)
-                else -> Response(access.refusal() ?: FORBIDDEN)
+
+            else -> {
+                val scope = scope(request)
+                when (val access = scope.read(rule, parsed)) {
+                    is Allowed -> respond(access.found, parsed.actor, parsed.key)
+
+                    else -> {
+                        if (access is Refusal) scope.events(ReadRefused(rule.name, parsed.actor, parsed.key.reported(), access))
+                        Response(access.refusal() ?: FORBIDDEN)
+                    }
+                }
             }
         }
     }

@@ -10,6 +10,7 @@ import org.http4k.core.Status.Companion.BAD_REQUEST
 import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Status.Companion.NO_CONTENT
 import org.http4k.fanbelt.bus.Subscription
+import org.http4k.fanbelt.events.reported
 import org.http4k.fanbelt.input.lensOrNull
 import org.http4k.fanbelt.presence.CarryRefused
 import org.http4k.fanbelt.presence.PresenceMember
@@ -56,7 +57,7 @@ class PresenceState<Key : Any, Member : Value<Primitive>, Primitive : Any, Carri
                     carry(scope, actor, key, value)
                     Response(NO_CONTENT)
                 } else {
-                    scope.events(CarryRefused(name.value, actor, key.takeIf { it != Unit }))
+                    scope.events(CarryRefused(name, actor, key.reported()))
                     Response(NOT_FOUND)
                 }
             }

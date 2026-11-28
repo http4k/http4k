@@ -7,40 +7,45 @@ import com.natpryce.hamkrest.equalTo
 import com.natpryce.hamkrest.isEmpty
 import com.natpryce.hamkrest.throws
 import dev.forkhandles.time.DeterministicScheduler
-import java.time.Duration
-import java.time.Instant
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
 import org.http4k.core.Status.Companion.FORBIDDEN
 import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Status.Companion.OK
 import org.http4k.core.Uri
+import org.http4k.events.Event
+import org.http4k.events.MetadataEvent
 import org.http4k.fanbelt.RecordingSse
 import org.http4k.fanbelt.acmeWorkspace
+import org.http4k.fanbelt.bus.Subscription
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.connect
 import org.http4k.fanbelt.feature.Access
 import org.http4k.fanbelt.feature.ActorKey
 import org.http4k.fanbelt.feature.Allowed
-import org.http4k.fanbelt.feature.Outcome.Denied
-import org.http4k.fanbelt.feature.Outcome.Hidden
-import org.http4k.fanbelt.feature.Outcome.Rejected
+import org.http4k.fanbelt.feature.Denied
+import org.http4k.fanbelt.feature.Hidden
+import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.state.DerivedState
+import org.http4k.fanbelt.state.StateName
 import org.http4k.lens.Query
 import org.http4k.template.ViewModel
 import org.junit.jupiter.api.Test
+import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 class ViewerAccessTest {
     private data class Shown(val text: String) : ViewModel
 
     private val scheduler = DeterministicScheduler(Instant.parse("2026-01-01T00:00:00Z"))
-    private val infra = AppInfra(AppRuntime(scheduler = scheduler)).apply { start() }
+    private val events = mutableListOf<Event>()
+    private val infra = AppInfra(AppRuntime(scheduler = scheduler, events = { events += it })).apply { start() }
     private val workspace = acmeWorkspace(infra)
     private val staff = Topic.of("staff")
     private val access = ConcurrentHashMap(
@@ -170,7 +175,7 @@ class ViewerAccessTest {
     @Test
     fun `a page's connect is handed who is viewing, the page's key and what its rule found`() {
         val connected = mutableListOf<Admitted<String, String, String>>()
-        val byBadge = Page(workspace, layout, Viewing(actor, room, badge) { _, admitted -> connected += admitted; AutoCloseable {} })
+        val byBadge = Page(workspace, layout, Viewing(actor, room, badge) { _, admitted -> connected += admitted; Subscription {} })
 
         byBadge.connect(Request(GET, "/?as=sam&room=lobby"))
         scheduler.runUntilIdle()
@@ -181,7 +186,7 @@ class ViewerAccessTest {
     @Test
     fun `a page with no rule is handed the actor and its key as it connects`() {
         val connected = mutableListOf<String>()
-        val open = Page(workspace, layout, Viewing(actor, room) { _, (who, where) -> connected += "$who in $where"; AutoCloseable {} })
+        val open = Page(workspace, layout, Viewing(actor, room) { _, (who, where) -> connected += "$who in $where"; Subscription {} })
 
         open.connect(Request(GET, "/?as=sam&room=lobby"))
         scheduler.runUntilIdle()
@@ -235,6 +240,18 @@ class ViewerAccessTest {
     fun `a viewer the rule refuses is refused a stream`() {
         assertThat(page.sse(Request(GET, "/?as=eve")).status, equalTo(FORBIDDEN))
         assertThat(page.sse(Request(GET, "/?as=ghost")).status, equalTo(NOT_FOUND))
+    }
+
+    @Test
+    fun `a page reports who its rule refused, whether arriving or streaming`() {
+        page.http(Request(GET, "/?as=eve"))
+        page.sse(Request(GET, "/?as=ghost"))
+        page.http(Request(GET, "/?as=sam"))
+
+        assertThat(
+            events.filterIsInstance<MetadataEvent>().map { it.event }.filterIsInstance<PageRefused>(),
+            equalTo(listOf(PageRefused(StateName.of("member"), "eve", null, Denied), PageRefused(StateName.of("member"), "ghost", null, Hidden)))
+        )
     }
 
     @Test

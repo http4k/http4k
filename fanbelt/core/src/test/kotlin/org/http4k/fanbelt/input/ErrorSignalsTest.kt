@@ -4,7 +4,7 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.containsSubstring
 import org.http4k.core.Method.POST
 import org.http4k.core.Request
-import org.http4k.fanbelt.feature.Outcome.Rejected
+import org.http4k.fanbelt.feature.Rejected
 import org.junit.jupiter.api.Test
 
 class ErrorSignalsTest {
