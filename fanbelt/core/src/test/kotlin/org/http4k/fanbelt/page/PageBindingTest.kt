@@ -4,7 +4,6 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.containsSubstring
 import com.natpryce.hamkrest.equalTo
 import dev.forkhandles.time.DeterministicScheduler
-import java.time.Instant
 import org.http4k.core.Method.GET
 import org.http4k.core.Method.POST
 import org.http4k.core.Request
@@ -19,6 +18,7 @@ import org.http4k.lens.int
 import org.http4k.routing.poly
 import org.http4k.template.ViewModel
 import org.junit.jupiter.api.Test
+import java.time.Instant
 
 class PageBindingTest {
     private data class Shown(val value: String) : ViewModel
