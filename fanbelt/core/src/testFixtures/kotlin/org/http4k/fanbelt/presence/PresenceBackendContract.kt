@@ -41,6 +41,15 @@ abstract class PresenceBackendContract {
     }
 
     @Test
+    fun `a topic nobody is in reads as empty among several`() {
+        backend.join(connection(room, "alex"))
+
+        val present = backend.present(setOf(room, hall), now)
+
+        assertThat(present, equalTo(mapOf(room to mapOf(PresenceMember.of("alex") to null), hall to emptyMap())))
+    }
+
+    @Test
     fun `a topic and a member can be as long as their value types allow`() {
         val topic = Topic.of("room-${UUID.randomUUID()}-" + "x".repeat(1000))
         val who = "a".repeat(1000)

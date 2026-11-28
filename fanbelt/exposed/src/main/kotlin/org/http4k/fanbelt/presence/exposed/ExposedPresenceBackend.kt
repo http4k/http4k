@@ -7,6 +7,7 @@ import org.http4k.fanbelt.presence.PresenceMember
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greater
+import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.core.max
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -61,10 +62,15 @@ class ExposedPresenceBackend(
         transaction(db) { presence.update({ live(topic, now) and (presence.who eq member.value) }) { it[presence.value] = value } }
     }
 
-    override fun present(topic: Topic, now: Instant) = transaction(db) {
+    override fun present(topic: Topic, now: Instant) = present(setOf(topic), now).getValue(topic)
+
+    override fun present(topics: Set<Topic>, now: Instant) = transaction(db) {
         val carried = presence.value.max()
-        presence.select(presence.who, carried).where { live(topic, now) }.groupBy(presence.who)
-            .associate { PresenceMember.of(it[presence.who]) to it[carried] }
+        val found = presence.select(presence.key, presence.who, carried)
+            .where { (presence.key inList topics.map(Topic::value)) and unexpired(now) }
+            .groupBy(presence.key, presence.who)
+            .groupBy({ Topic.of(it[presence.key]) }, { PresenceMember.of(it[presence.who]) to it[carried] })
+        topics.associateWith { found[it].orEmpty().toMap() }
     }
 
     override fun sweep(now: Instant) = transaction(db) {
@@ -73,5 +79,7 @@ class ExposedPresenceBackend(
             .also { presence.deleteWhere { presence.expiresAt lessEq millis } }
     }
 
-    private fun live(topic: Topic, now: Instant) = (presence.key eq topic.value) and (presence.expiresAt greater now.toEpochMilli())
+    private fun live(topic: Topic, now: Instant) = (presence.key eq topic.value) and unexpired(now)
+
+    private fun unexpired(now: Instant) = presence.expiresAt greater now.toEpochMilli()
 }
