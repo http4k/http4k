@@ -4,7 +4,7 @@ import dev.forkhandles.values.Value
 import dev.forkhandles.values.ValueFactory
 import dev.forkhandles.values.ofOrNull
 import dev.forkhandles.values.parseOrNull
-import org.http4k.fanbelt.feature.Outcome.Rejected
+import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.input.FieldName
 
 /**

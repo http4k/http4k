@@ -1,13 +1,14 @@
 package org.http4k.fanbelt.feature
 
+import org.http4k.fanbelt.bus.Subscription
 import org.http4k.fanbelt.page.Admitted
 import org.http4k.fanbelt.tenancy.Scope
 
 /**
  * What arriving at a page means for one actor.
  */
-class Visit<Actor, Input> internal constructor(private val arrive: (Scope, Actor, Input) -> AutoCloseable) :
-        (Scope, Admitted<Actor, Input, Any?>) -> AutoCloseable {
+class Visit<Actor, Input> internal constructor(private val arrive: (Scope, Actor, Input) -> Subscription) :
+    (Scope, Admitted<Actor, Input, Any?>) -> Subscription {
     internal fun open(scope: Scope, actor: Actor, input: Input) = arrive(scope, actor, input)
 
     override fun invoke(scope: Scope, admitted: Admitted<Actor, Input, Any?>) = open(scope, admitted.actor, admitted.key)

@@ -11,14 +11,14 @@ import org.http4k.fanbelt.events.eventTenant
 import org.http4k.fanbelt.feature.Access
 import org.http4k.fanbelt.feature.ActorKey
 import org.http4k.fanbelt.feature.Changes
+import org.http4k.fanbelt.feature.Denied
+import org.http4k.fanbelt.feature.Hidden
 import org.http4k.fanbelt.feature.Operation
 import org.http4k.fanbelt.feature.OperationRefused
 import org.http4k.fanbelt.feature.Outcome
-import org.http4k.fanbelt.feature.Outcome.Denied
-import org.http4k.fanbelt.feature.Outcome.Hidden
-import org.http4k.fanbelt.feature.Outcome.Rejected
 import org.http4k.fanbelt.feature.Refusal
 import org.http4k.fanbelt.feature.Refused
+import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.feature.Rule
 import org.http4k.fanbelt.feature.Visit
 import org.http4k.fanbelt.infrastructure.AppRuntime
@@ -26,14 +26,51 @@ import org.http4k.fanbelt.job.JobTables
 import org.http4k.fanbelt.presence.Presence
 import org.http4k.fanbelt.presence.PresenceMember
 import org.http4k.fanbelt.state.PresenceState
+import org.http4k.fanbelt.state.Reads
 import org.http4k.fanbelt.state.State
 import org.http4k.fanbelt.state.Tracker
 import org.http4k.fanbelt.state.reading
 import org.http4k.fanbelt.store.DocumentStorage
+import org.http4k.fanbelt.store.LockKey
 import org.http4k.fanbelt.store.Tables
 import java.time.Duration
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit.NANOSECONDS
+
+/**
+ * Anything that acts in a tenant: the key-less and input-less forms are written once, here.
+ */
+abstract class Acts : Reads() {
+    /**
+     * Joins a presence under the key.
+     */
+    abstract fun <Key : Any, Member : Value<Primitive>, Primitive : Any> join(presence: PresenceState<Key, Member, Primitive, *>, actor: Member, key: Key): Subscription
+
+    /**
+     * Joins a presence with no key.
+     */
+    fun <Member : Value<Primitive>, Primitive : Any> join(presence: PresenceState<Unit, Member, Primitive, *>, actor: Member): Subscription = join(presence, actor, Unit)
+
+    /**
+     * Carries a value in a presence under the key.
+     */
+    abstract fun <Key : Any, Member : Value<Primitive>, Primitive : Any, Carried : Value<*>> carry(presence: PresenceState<Key, Member, Primitive, Carried>, actor: Member, key: Key, value: Carried)
+
+    /**
+     * Carries a value in a presence with no key.
+     */
+    fun <Member : Value<Primitive>, Primitive : Any, Carried : Value<*>> carry(presence: PresenceState<Unit, Member, Primitive, Carried>, actor: Member, value: Carried) = carry(presence, actor, Unit, value)
+
+    /**
+     * Opens a visit with an input.
+     */
+    abstract fun <Actor, Input> open(visit: Visit<Actor, Input>, actor: Actor, input: Input): Subscription
+
+    /**
+     * Opens a visit with no input.
+     */
+    fun <Actor> open(visit: Visit<Actor, Unit>, actor: Actor): Subscription = open(visit, actor, Unit)
+}
 
 /**
  * One tenant: runs its operations, reads its states and joins its presences.
@@ -45,7 +82,7 @@ class Scope internal constructor(
     presence: Presence,
     private val redrawing: Semaphore,
     internal val runtime: AppRuntime,
-) {
+) : Acts() {
     internal val events: Events = { runtime.events(eventTenant(tenant, it)) }
 
     val bus: Bus = TenantBus(shared, tenant, events)
@@ -56,7 +93,7 @@ class Scope internal constructor(
     fun <Actor, Input, Result : Any> execute(operation: Operation<Actor, Input, Result>, actor: Actor, input: Input): Outcome<Result> {
         val outcome = try {
             storage.write { tenants ->
-                val tables = tenants.tables(tenant, operation.key(input))
+                val tables = tenants.tables(tenant, operation.key(input)?.let { LockKey.of(it.toString()) })
                 when (val decided = operation.decide(Tracker(tenant, tables, null, runtime.clock.instant()), actor, input)) {
                     is Changes -> decided.also { JobTables(tables).record(it.topics) }
                     is Rejected -> throw Refused(decided)
@@ -69,70 +106,25 @@ class Scope internal constructor(
             if (rule != null && refused.outcome is Refusal) events(OperationRefused(operation.name, actor, refused.key, rule, refused.outcome))
             refused.outcome
         }
-        events(Executed(operation.name, actor, operation.about(input), outcome))
+        events(Executed(operation.name, actor, operation.key(input), outcome))
         if (outcome is Changes) bus.publish(outcome.topics)
         return outcome
     }
 
-    /**
-     * Reads a state under the key.
-     */
-    fun <Key : Any, Model> read(state: State<Key, Model>, key: Key): Model = reading { ctx -> ctx.read(state, key) }.value
-
-    /**
-     * Reads a state with no key.
-     */
-    fun <Model> read(state: State<Unit, Model>): Model = read(state, Unit)
-
-    /**
-     * Reads a rule for an actor and a key.
-     */
-    fun <Actor : Any, Key : Any, Found> read(rule: Rule<Actor, Key, Found>, actor: Actor, key: Key): Access<Found> = read(rule, ActorKey(actor, key))
-
-    /**
-     * Reads a rule with no key, for an actor.
-     */
-    @JvmName("readForUnitRule")
-    fun <Actor : Any, Found> read(rule: Rule<Actor, Unit, Found>, actor: Actor): Access<Found> = read(rule, actor, Unit)
+    override fun <Key : Any, Model> read(state: State<Key, Model>, key: Key): Model = reading { ctx -> ctx.read(state, key) }.value
 
     /**
      * Runs an operation with no actor.
      */
     fun <Input, Result : Any> execute(operation: Operation<Unit, Input, Result>, input: Input): Outcome<Result> = execute(operation, Unit, input)
 
-    /**
-     * Joins a presence under the key.
-     */
-    fun <Key : Any, Member : Value<Primitive>, Primitive : Any> join(presence: PresenceState<Key, Member, Primitive, *>, actor: Member, key: Key): Subscription =
+    override fun <Key : Any, Member : Value<Primitive>, Primitive : Any> join(presence: PresenceState<Key, Member, Primitive, *>, actor: Member, key: Key): Subscription =
         presence.join(this, actor, key)
 
-    /**
-     * Joins a presence with no key.
-     */
-    fun <Member : Value<Primitive>, Primitive : Any> join(presence: PresenceState<Unit, Member, Primitive, *>, actor: Member): Subscription =
-        join(presence, actor, Unit)
-
-    /**
-     * Carries a value in a presence under the key.
-     */
-    fun <Key : Any, Member : Value<Primitive>, Primitive : Any, Carried : Value<*>> carry(presence: PresenceState<Key, Member, Primitive, Carried>, actor: Member, key: Key, value: Carried) =
+    override fun <Key : Any, Member : Value<Primitive>, Primitive : Any, Carried : Value<*>> carry(presence: PresenceState<Key, Member, Primitive, Carried>, actor: Member, key: Key, value: Carried) =
         presence.carry(this, actor, key, value)
 
-    /**
-     * Carries a value in a presence with no key.
-     */
-    fun <Member : Value<Primitive>, Primitive : Any, Carried : Value<*>> carry(presence: PresenceState<Unit, Member, Primitive, Carried>, actor: Member, value: Carried) =
-        carry(presence, actor, Unit, value)
-
-    /**
-     * Opens a visit with an input.
-     */
-    fun <Actor, Input> open(visit: Visit<Actor, Input>, actor: Actor, input: Input): AutoCloseable = visit.open(this, actor, input)
-
-    /**
-     * Opens a visit with no input.
-     */
-    fun <Actor> open(visit: Visit<Actor, Unit>, actor: Actor): AutoCloseable = open(visit, actor, Unit)
+    override fun <Actor, Input> open(visit: Visit<Actor, Input>, actor: Actor, input: Input): Subscription = visit.open(this, actor, input)
 
     internal val presence: Presence = TenantPresence(presence, tenant)
 

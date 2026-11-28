@@ -4,7 +4,7 @@ import dev.forkhandles.values.NonBlankStringValueFactory
 import dev.forkhandles.values.StringValue
 
 /**
- * The tenant part of a topic.
+ * The part of a topic before its first `/`: its tenant, or `@job` for a job's topic.
  */
 class Interest private constructor(value: String) : StringValue(value) {
     companion object : NonBlankStringValueFactory<Interest>(::Interest) {

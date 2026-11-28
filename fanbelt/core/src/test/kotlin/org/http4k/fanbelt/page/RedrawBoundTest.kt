@@ -5,13 +5,6 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import com.natpryce.hamkrest.greaterThan
 import com.natpryce.hamkrest.isEmpty
-import java.time.Duration
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit.SECONDS
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 import org.http4k.config.Environment
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
@@ -26,10 +19,18 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.infrastructure.FanbeltSettings.FANBELT_REDRAW_LIMIT
 import org.http4k.fanbelt.state.DerivedState
+import org.http4k.fanbelt.state.StateName
 import org.http4k.fanbelt.tenancy.RedrawLimit
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.template.ViewModel
 import org.junit.jupiter.api.Test
+import java.time.Duration
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit.SECONDS
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 class RedrawBoundTest {
     private data class Shown(val value: Int) : ViewModel
@@ -115,7 +116,7 @@ class RedrawBoundTest {
         assertThat(mostAtOnce.get(), equalTo(2))
         val waits = events.filterIsInstance<AccessWaited>()
         assertThat(waits, !isEmpty)
-        assertThat(waits.map { it.rule }.toSet(), equalTo(setOf("member")))
+        assertThat(waits.map { it.rule }.toSet(), equalTo(setOf(StateName.of("member"))))
     }
 
     @Test

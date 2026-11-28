@@ -18,8 +18,8 @@ import org.http4k.core.body.form
 import org.http4k.fanbelt.feature.Allowed
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Feature
-import org.http4k.fanbelt.feature.Outcome.Denied
-import org.http4k.fanbelt.feature.Outcome.Rejected
+import org.http4k.fanbelt.feature.Denied
+import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.tenancy.Scope
 

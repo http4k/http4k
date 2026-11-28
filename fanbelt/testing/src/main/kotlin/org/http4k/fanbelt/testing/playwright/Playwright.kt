@@ -5,11 +5,11 @@ import com.microsoft.playwright.Response
 import com.microsoft.playwright.TimeoutError
 import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.config.Environment
-import org.http4k.core.Status.Companion.FORBIDDEN
-import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.cookie.Cookie
 import org.http4k.fanbelt.infrastructure.FanbeltSettings.FANBELT_STREAM_KEEPALIVE
 import org.http4k.fanbelt.testing.Verdict
+import org.http4k.fanbelt.testing.refusedBy
+import org.http4k.fanbelt.testing.shownAs
 import org.http4k.playwright.Http4kBrowser
 import org.http4k.playwright.HttpPage
 import java.util.concurrent.TimeUnit.MILLISECONDS
@@ -30,18 +30,13 @@ fun Page.posting(action: () -> Unit): Response {
 }
 
 fun Page.verdictAt(error: String, action: () -> Unit): Verdict {
-    val status = posting(action).status()
-    if (status == FORBIDDEN.code) return Verdict.Denied
-    if (status == NOT_FOUND.code) return Verdict.Hidden
-    val shown = locator(error).allInnerTexts().filter { it.isNotBlank() }.toSet()
-    return if (shown.isEmpty()) Verdict.Accepted else Verdict.Rejected(shown)
+    refusedBy(posting(action).status())?.let { return it }
+    return shownAs(locator(error).allInnerTexts())
 }
 
 fun Page.navigates(error: String, to: String, action: () -> Unit): Verdict {
     val from = url()
-    val status = waitForResponse({ it.request().method() == "POST" }, action).status()
-    if (status == FORBIDDEN.code) return Verdict.Denied
-    if (status == NOT_FOUND.code) return Verdict.Hidden
+    refusedBy(waitForResponse({ it.request().method() == "POST" }, action).status())?.let { return it }
     return try {
         waitForURL({ it != from && it.endsWith(to) }, Page.WaitForURLOptions().setTimeout(1000.0))
         Verdict.Accepted

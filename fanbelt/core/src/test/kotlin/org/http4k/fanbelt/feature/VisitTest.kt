@@ -7,11 +7,13 @@ import dev.forkhandles.values.NonBlankStringValueFactory
 import dev.forkhandles.values.StringValue
 import org.http4k.events.Event
 import org.http4k.events.MetadataEvent
-import org.http4k.fanbelt.feature.Outcome.Denied
-import org.http4k.fanbelt.feature.Outcome.Hidden
+import org.http4k.fanbelt.bus.Subscription
+import org.http4k.fanbelt.feature.Denied
+import org.http4k.fanbelt.feature.Hidden
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.page.Admitted
+import org.http4k.fanbelt.state.StateName
 import org.http4k.fanbelt.tenancy.TenantId
 import org.junit.jupiter.api.Test
 import java.time.Instant
@@ -33,7 +35,7 @@ class VisitTest {
             val inLobby = scope.join(lobby, guest)
             val inSuite = scope.join(inRoom, guest, room)
             scope.carry(lobby, guest, room)
-            AutoCloseable { inSuite.close(); inLobby.close() }
+            Subscription { inSuite.close(); inLobby.close() }
         }
 
         val wandersIn by visit { scope, guest -> scope.join(lobby, guest) }
@@ -108,7 +110,7 @@ class VisitTest {
         scope.open(Inn.staysIn, Caller.Porter, suite).use {
             assertThat(scope.read(Inn.inRoom, suite).keys, equalTo(emptySet()))
         }
-        assertThat(refusals, equalTo(listOf(VisitRefused("staysIn", Caller.Porter, null, "guest", Denied))))
+        assertThat(refusals, equalTo(listOf(VisitRefused(VisitName.of("staysIn"), Caller.Porter, null, StateName.of("guest"), Denied))))
     }
 
     @Test
@@ -116,7 +118,7 @@ class VisitTest {
         scope.open(Inn.sleepsIn, Caller.Guest(alex), Room.of("attic")).close()
 
         assertThat(scope.read(Inn.inRoom, Room.of("attic")).keys, equalTo(emptySet()))
-        assertThat(refusals, equalTo(listOf(VisitRefused("sleepsIn", Caller.Guest(alex), Room.of("attic"), "booked", Hidden))))
+        assertThat(refusals, equalTo(listOf(VisitRefused(VisitName.of("sleepsIn"), Caller.Guest(alex), Room.of("attic"), StateName.of("booked"), Hidden))))
     }
 
     @Test

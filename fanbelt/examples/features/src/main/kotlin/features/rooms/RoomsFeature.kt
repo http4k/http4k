@@ -1,13 +1,14 @@
 package features.rooms
 
+import org.http4k.fanbelt.bus.Subscription
 import dev.forkhandles.values.random
 import features.ViewerId
 import org.http4k.fanbelt.feature.Allowed
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Feature
-import org.http4k.fanbelt.feature.Outcome.Denied
-import org.http4k.fanbelt.feature.Outcome.Hidden
-import org.http4k.fanbelt.feature.Outcome.Rejected
+import org.http4k.fanbelt.feature.Denied
+import org.http4k.fanbelt.feature.Hidden
+import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.feature.check
 import org.http4k.fanbelt.feature.flatMap
 import org.http4k.fanbelt.feature.orElse
@@ -102,7 +103,7 @@ class RoomsFeature(announcements: AnnouncementsFeature, random: Random) : Featur
     val enter by visit { scope, viewer, name: RoomName ->
         scope.execute(markSeen, viewer, name)
         val lease = scope.join(here, viewer, name)
-        AutoCloseable {
+        Subscription {
             scope.execute(markSeen, viewer, name)
             lease.close()
         }

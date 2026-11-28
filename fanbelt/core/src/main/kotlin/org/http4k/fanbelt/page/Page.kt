@@ -12,6 +12,7 @@ import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Status.Companion.OK
 import org.http4k.core.Uri
 import org.http4k.core.with
+import org.http4k.fanbelt.events.reported
 import org.http4k.fanbelt.feature.map
 import org.http4k.fanbelt.input.DeclaredSignals
 import org.http4k.fanbelt.input.PAINTED
@@ -84,7 +85,7 @@ private class LivePage<Actor, Key, Found>(
             runtime.scheduler,
             scope.events,
             painted,
-            actor.takeIf { it != Unit }
+            actor.reported()
         )
         connection.own(admission.open(outbox::leave))
         sse.send(SseMessage.Retry(Duration.ofMillis(500L + runtime.random.nextInt(4500))))
@@ -122,7 +123,7 @@ private class LivePage<Actor, Key, Found>(
         val drawn = scope.reading { ctx ->
             viewing.read(ctx, request).map { admitted -> admitted to layout.regions.associateWith { it.firstPaint(ctx, request, admitted.actor, scope.events) } }
         }.value
-        return viewing.answer(request, drawn) { (admitted, paints) ->
+        return viewing.answer(scope, request, drawn) { (admitted, paints) ->
             val present = layout.subject == null || !paints.getValue(layout.subject).absent
             val htmls = paints.entries.associate { (region, paint) -> region.id.value to paint.html() }
             Response(if (present) OK else NOT_FOUND).with(

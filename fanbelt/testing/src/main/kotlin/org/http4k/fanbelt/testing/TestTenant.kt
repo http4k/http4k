@@ -3,10 +3,7 @@ package org.http4k.fanbelt.testing
 import dev.forkhandles.values.Value
 import org.http4k.config.Environment.Companion.EMPTY
 import org.http4k.fanbelt.bus.Subscription
-import org.http4k.fanbelt.feature.Access
-import org.http4k.fanbelt.feature.ActorKey
 import org.http4k.fanbelt.feature.Operation
-import org.http4k.fanbelt.feature.Rule
 import org.http4k.fanbelt.feature.Visit
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.job.Job
@@ -18,6 +15,7 @@ import org.http4k.fanbelt.state.reading
 import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.Tables
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
+import org.http4k.fanbelt.tenancy.Acts
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import java.time.Duration
@@ -50,7 +48,7 @@ class TestTenant(val runtime: TestRuntime = TestRuntime(), storage: DocumentStor
     /**
      * What a test can do inside the tenant.
      */
-    inner class Steps internal constructor() {
+    inner class Steps internal constructor() : Acts() {
         internal val scope get() = this@TestTenant.scope
 
         /**
@@ -75,69 +73,25 @@ class TestTenant(val runtime: TestRuntime = TestRuntime(), storage: DocumentStor
          */
         fun <Input, Result : Any> given(operation: Operation<Unit, Input, Result>, input: Input) = given(operation, Unit, input)
 
-        /**
-         * Reads a state under the key.
-         */
         @Suppress("UNCHECKED_CAST")
-        fun <Key : Any, Model> read(state: State<Key, Model>, key: Key): Model {
+        override fun <Key : Any, Model> read(state: State<Key, Model>, key: Key): Model {
             settle()
             val read = state to key
             rereads[read] = { ctx -> ctx.read(state, key) }
             return observe(read) as Model
         }
 
-        /**
-         * Reads a state with no key.
-         */
-        fun <Model> read(state: State<Unit, Model>) = read(state, Unit)
-
-        /**
-         * Reads a rule for an actor and a key.
-         */
-        fun <Actor : Any, Key : Any, Found> read(rule: Rule<Actor, Key, Found>, actor: Actor, key: Key): Access<Found> = read(rule, ActorKey(actor, key))
-
-        /**
-         * Reads a rule with no key, for an actor.
-         */
-        @JvmName("readForUnitRule")
-        fun <Actor : Any, Found> read(rule: Rule<Actor, Unit, Found>, actor: Actor): Access<Found> = read(rule, actor, Unit)
-
-        /**
-         * Joins a presence under the key.
-         */
-        fun <Key : Any, Member : Value<Primitive>, Primitive : Any> join(presence: PresenceState<Key, Member, Primitive, *>, actor: Member, key: Key): Subscription =
+        override fun <Key : Any, Member : Value<Primitive>, Primitive : Any> join(presence: PresenceState<Key, Member, Primitive, *>, actor: Member, key: Key): Subscription =
             settling(scope.join(presence, actor, key))
 
-        /**
-         * Joins a presence with no key.
-         */
-        fun <Member : Value<Primitive>, Primitive : Any> join(presence: PresenceState<Unit, Member, Primitive, *>, actor: Member) = join(presence, actor, Unit)
+        override fun <Actor, Input> open(visit: Visit<Actor, Input>, actor: Actor, input: Input): Subscription = settling(scope.open(visit, actor, input))
 
-        /**
-         * Opens a visit with an input.
-         */
-        fun <Actor, Input> open(visit: Visit<Actor, Input>, actor: Actor, input: Input): Subscription = settling(scope.open(visit, actor, input))
-
-        /**
-         * Opens a visit with no input.
-         */
-        fun <Actor> open(visit: Visit<Actor, Unit>, actor: Actor) = open(visit, actor, Unit)
-
-        /**
-         * Carries a value in a presence under the key.
-         */
-        fun <Key : Any, Member : Value<Primitive>, Primitive : Any, Carried : Value<*>> carry(presence: PresenceState<Key, Member, Primitive, Carried>, actor: Member, key: Key, value: Carried) {
+        override fun <Key : Any, Member : Value<Primitive>, Primitive : Any, Carried : Value<*>> carry(presence: PresenceState<Key, Member, Primitive, Carried>, actor: Member, key: Key, value: Carried) {
             scope.carry(presence, actor, key, value)
             settle()
         }
 
-        /**
-         * Carries a value in a presence with no key.
-         */
-        fun <Member : Value<Primitive>, Primitive : Any, Carried : Value<*>> carry(presence: PresenceState<Unit, Member, Primitive, Carried>, actor: Member, value: Carried) =
-            carry(presence, actor, Unit, value)
-
-        private fun settling(opened: AutoCloseable): Subscription {
+        private fun settling(opened: Subscription): Subscription {
             settle()
             return Subscription {
                 opened.close()

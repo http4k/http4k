@@ -3,9 +3,9 @@ package org.http4k.fanbelt.feature
 import com.natpryce.hamkrest.absent
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
-import org.http4k.fanbelt.feature.Outcome.Denied
-import org.http4k.fanbelt.feature.Outcome.Hidden
-import org.http4k.fanbelt.feature.Outcome.Rejected
+import org.http4k.fanbelt.feature.Denied
+import org.http4k.fanbelt.feature.Hidden
+import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.input.FieldName
 import org.junit.jupiter.api.Test
 

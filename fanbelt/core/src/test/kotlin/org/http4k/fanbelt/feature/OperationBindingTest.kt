@@ -27,7 +27,7 @@ class OperationBindingTest {
         val added = CopyOnWriteArrayList<Int>()
 
         val add by operation { _, _, n: Int ->
-            if (n < 0) return@operation Outcome.Rejected(FieldName.of("n"), "Count up")
+            if (n < 0) return@operation Rejected(FieldName.of("n"), "Count up")
             added += n
             Changes.none()
         }

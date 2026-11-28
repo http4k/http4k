@@ -3,10 +3,9 @@ package org.http4k.fanbelt.feature
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import dev.forkhandles.time.DeterministicScheduler
-import java.time.Instant
-import org.http4k.fanbelt.feature.Outcome.Denied
-import org.http4k.fanbelt.feature.Outcome.Hidden
-import org.http4k.fanbelt.feature.Outcome.Rejected
+import org.http4k.fanbelt.feature.Denied
+import org.http4k.fanbelt.feature.Hidden
+import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.input.FieldName
@@ -17,6 +16,7 @@ import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.invoke
 import org.http4k.fanbelt.tenancy.TenantId
 import org.junit.jupiter.api.Test
+import java.time.Instant
 
 class OutcomeTest {
     private data class Bid(override val id: RowId, val bidder: String, val amount: Int) : Identified<RowId>

@@ -21,7 +21,6 @@ class PostgresTransport(
     private val events: Events,
     private val channel: ChannelName = ChannelName.default,
     private val retryDelay: Duration = Duration.ofSeconds(1),
-    private val pollTimeout: Duration = Duration.ofSeconds(1),
 ) : Transport {
     @Volatile
     private var running = false
@@ -58,7 +57,7 @@ class PostgresTransport(
         if (!running) return
         val next = runCatching {
             val connection = listening ?: listen()
-            val notifications = connection.unwrap(PGConnection::class.java).getNotifications(pollTimeout.toMillis().toInt())
+            val notifications = connection.unwrap(PGConnection::class.java).getNotifications(POLL_MILLIS)
             if (notifications.isNullOrEmpty()) {
                 check(connection.isValid(5)) { "backplane connection lost" }
             } else {
@@ -82,3 +81,5 @@ class PostgresTransport(
         return connection
     }
 }
+
+private const val POLL_MILLIS = 1000

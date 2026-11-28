@@ -15,6 +15,23 @@ class Cursor private constructor(value: Long) : LongValue(value) {
 data class Rows<T>(val items: List<T>, val next: Cursor?) : Iterable<T> by items
 
 /**
+ * For a Table's page: refuses a limit below 1, and a cursor on a page ordered by a field.
+ */
+fun Order<*>.checkPage(after: Cursor?, limit: Int?) {
+    require(limit == null || limit > 0) { "a page needs a limit of at least 1: $limit" }
+    require(this !is Order.By<*> || after == null) { "Pages ordered by a field have no cursor" }
+}
+
+/**
+ * For a Table's page in sequence order: takes up to the limit, and a row past it means there's a next page.
+ */
+fun <S, T> pageOf(fetched: List<S>, limit: Int?, seq: (S) -> Long, row: (S) -> T): Rows<T> {
+    val taken = if (limit == null) fetched else fetched.take(limit)
+    val next = if (limit != null && fetched.size > limit) Cursor.of(seq(taken.last())) else null
+    return Rows(taken.map(row), next)
+}
+
+/**
  * How a page of rows is ordered.
  */
 sealed interface Order<in T> {

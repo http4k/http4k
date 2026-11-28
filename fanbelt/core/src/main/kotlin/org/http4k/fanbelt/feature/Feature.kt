@@ -2,6 +2,8 @@ package org.http4k.fanbelt.feature
 
 import dev.forkhandles.values.Value
 import dev.forkhandles.values.ValueFactory
+import org.http4k.fanbelt.bus.Subscription
+import org.http4k.fanbelt.events.reported
 import org.http4k.fanbelt.job.Job
 import org.http4k.fanbelt.job.JobName
 import org.http4k.fanbelt.state.DerivedState
@@ -11,7 +13,6 @@ import org.http4k.fanbelt.state.StateContext
 import org.http4k.fanbelt.state.StateName
 import org.http4k.fanbelt.state.StoredState
 import org.http4k.fanbelt.state.Tracker
-import org.http4k.fanbelt.store.LockKey
 import org.http4k.fanbelt.store.Tables
 import org.http4k.fanbelt.tenancy.Scope
 import kotlin.properties.PropertyDelegateProvider
@@ -33,6 +34,14 @@ abstract class Feature<Domain, Actor : Any>(internal val domain: (Tables) -> Dom
     protected fun <Key : Value<*>, Model> state(keys: ValueFactory<Key, *>, read: (Domain, Key) -> Model) =
         declared { name -> StoredState(StateName.of(name), domain, keys::show, read) }
 
+    /**
+     * A derived state with no key.
+     */
+    protected fun <Model> derived(read: (StateContext<Domain>) -> Model) = derived<Unit, Model> { ctx, _ -> read(ctx) }
+
+    /**
+     * A derived state per key.
+     */
     protected fun <Key : Any, Model> derived(read: (StateContext<Domain>, Key) -> Model) =
         declared<State<Key, Model>> { name -> DerivedState(StateName.of(name), domain, read) }
 
@@ -80,17 +89,17 @@ abstract class Feature<Domain, Actor : Any>(internal val domain: (Tables) -> Dom
     protected fun <Found> rule(check: (StateContext<Domain>, Actor) -> Access<Found>) = rule<Unit, Found> { ctx, actor, _ -> check(ctx, actor) }
 
     protected fun <Key : Value<*>> job(keys: ValueFactory<Key, *>, name: JobName? = null, run: (Scope, Key) -> Unit) =
-        declared { property -> Job((name ?: JobName.of(property)).value, keys, run) }
+        declared { property -> Job(name ?: JobName.of(property), keys, run) }
 
     /**
      * A visit per input.
      */
-    protected fun <Input> visit(arrive: (Scope, Actor, Input) -> AutoCloseable) = declared { _ -> Visit(arrive) }
+    protected fun <Input> visit(arrive: (Scope, Actor, Input) -> Subscription) = declared { _ -> Visit(arrive) }
 
     /**
      * A visit with no input.
      */
-    protected fun visit(arrive: (Scope, Actor) -> AutoCloseable) = visit<Unit> { scope, actor, _ -> arrive(scope, actor) }
+    protected fun visit(arrive: (Scope, Actor) -> Subscription) = visit<Unit> { scope, actor, _ -> arrive(scope, actor) }
 
     /**
      * A visit guarded by a rule on a key taken from its input.
@@ -98,15 +107,16 @@ abstract class Feature<Domain, Actor : Any>(internal val domain: (Tables) -> Dom
     protected fun <Input, Key : Any, Found> visit(
         rule: Rule<Actor, Key, Found>,
         key: (Input) -> Key,
-        arrive: (Scope, Actor, Input, Found) -> AutoCloseable,
+        arrive: (Scope, Actor, Input, Found) -> Subscription,
     ) = declared { name ->
         Visit<Actor, Input> { scope, actor, input ->
             val ruleKey = key(input)
             when (val access = scope.read(rule, actor, ruleKey)) {
                 is Allowed -> arrive(scope, actor, input, access.found)
+
                 else -> {
-                    if (access is Refusal) scope.events(VisitRefused(name, actor, ruleKey.takeIf { it != Unit }, rule.name.value, access))
-                    AutoCloseable { }
+                    if (access is Refusal) scope.events(VisitRefused(VisitName.of(name), actor, ruleKey.reported(), rule.name, access))
+                    Subscription { }
                 }
             }
         }
@@ -117,7 +127,7 @@ abstract class Feature<Domain, Actor : Any>(internal val domain: (Tables) -> Dom
      */
     protected fun <Input : Any, Found> visit(
         rule: Rule<Actor, Input, Found>,
-        arrive: (Scope, Actor, Input, Found) -> AutoCloseable,
+        arrive: (Scope, Actor, Input, Found) -> Subscription,
     ) = visit(rule, { it }, arrive)
 
     /**
@@ -126,7 +136,7 @@ abstract class Feature<Domain, Actor : Any>(internal val domain: (Tables) -> Dom
     @JvmName("visitForUnitRule")
     protected fun <Input, Found> visit(
         rule: Rule<Actor, Unit, Found>,
-        arrive: (Scope, Actor, Input, Found) -> AutoCloseable,
+        arrive: (Scope, Actor, Input, Found) -> Subscription,
     ) = visit(rule, { _: Input -> }, arrive)
 
     /**
@@ -135,14 +145,14 @@ abstract class Feature<Domain, Actor : Any>(internal val domain: (Tables) -> Dom
     @JvmName("visitWithNoInput")
     protected fun <Found> visit(
         rule: Rule<Actor, Unit, Found>,
-        arrive: (Scope, Actor, Found) -> AutoCloseable,
+        arrive: (Scope, Actor, Found) -> Subscription,
     ) = visit(rule, { _: Unit -> }) { scope, actor, _, found -> arrive(scope, actor, found) }
 
     /**
      * An operation with no rule.
      */
     protected fun <Input, Result : Any> operation(decide: (Domain, Actor, Input) -> Outcome<Result>) =
-        operation<Input, Unit, Result>({ null }, { null }, { _, _, _ -> }) { domain, actor, input, _ -> decide(domain, actor, input) }
+        operation<Input, Unit, Result>({ null }, { _, _, _ -> }) { domain, actor, input, _ -> decide(domain, actor, input) }
 
     /**
      * An operation guarded by a rule on a key taken from its input.
@@ -151,7 +161,7 @@ abstract class Feature<Domain, Actor : Any>(internal val domain: (Tables) -> Dom
         rule: Rule<Actor, Key, Found>,
         key: (Input) -> Key,
         decide: (Domain, Actor, Input, Found) -> Outcome<Result>,
-    ) = operation({ input -> lockKey(key(input)) }, { input -> key(input).takeIf { it != Unit } }, { tracker, actor, input -> rule.found(tracker, ActorKey(actor, key(input))) }, decide)
+    ) = operation({ input -> key(input).reported() }, { tracker, actor, input -> rule.found(tracker, ActorKey(actor, key(input))) }, decide)
 
     /**
      * An operation guarded by a rule keyed on the whole input.
@@ -180,12 +190,11 @@ abstract class Feature<Domain, Actor : Any>(internal val domain: (Tables) -> Dom
     ) = operation(rule, { _: Unit -> }) { domain, actor, _, found -> decide(domain, actor, found) }
 
     private fun <Input, Found, Result : Any> operation(
-        key: (Input) -> LockKey?,
-        about: (Input) -> Any?,
+        key: (Input) -> Any?,
         found: (Tracker, Actor, Input) -> Found,
         decide: (Domain, Actor, Input, Found) -> Outcome<Result>,
     ) = declared { name ->
-        Operation<Actor, Input, Result>(name, key, about) { tracker, actor, input ->
+        Operation<Actor, Input, Result>(OperationName.of(name), key) { tracker, actor, input ->
             decide(domain(tracker.tables), actor, input, found(tracker, actor, input))
         }
     }
@@ -196,5 +205,3 @@ private fun <S> declared(build: (String) -> S) =
         val declared = build(property.name)
         ReadOnlyProperty { _, _ -> declared }
     }
-
-private fun lockKey(key: Any) = if (key == Unit) null else LockKey.of(key.toString())

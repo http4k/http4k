@@ -12,8 +12,8 @@ import boxoffice.store.BoxOfficeTables
 import org.http4k.fanbelt.feature.Allowed
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Feature
-import org.http4k.fanbelt.feature.Outcome.Denied
-import org.http4k.fanbelt.feature.Outcome.Rejected
+import org.http4k.fanbelt.feature.Denied
+import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.feature.flatMap
 import java.time.Clock
 

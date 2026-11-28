@@ -4,10 +4,13 @@ import com.squareup.moshi.Moshi
 import org.http4k.fanbelt.bus.ChannelName
 import org.http4k.fanbelt.bus.Interest
 import org.http4k.fanbelt.bus.Topic
-import org.http4k.fanbelt.feature.Outcome.Denied
-import org.http4k.fanbelt.feature.Outcome.Hidden
+import org.http4k.fanbelt.feature.Denied
+import org.http4k.fanbelt.feature.Hidden
+import org.http4k.fanbelt.feature.OperationName
 import org.http4k.fanbelt.feature.Refusal
+import org.http4k.fanbelt.feature.VisitName
 import org.http4k.fanbelt.input.FieldName
+import org.http4k.fanbelt.job.JobName
 import org.http4k.fanbelt.page.RegionId
 import org.http4k.fanbelt.presence.ConnectionId
 import org.http4k.fanbelt.presence.PresenceMember
@@ -29,12 +32,15 @@ fun AutoMappingConfiguration<Moshi.Builder>.withFanbeltMappings(): AutoMappingCo
     value(Cursor)
     value(FieldName)
     value(Interest)
+    value(JobName)
+    value(OperationName)
     value(PresenceMember)
     value(RedrawLimit)
     value(RegionId)
     value(StateName)
     value(TableName)
     value(TenantId)
+    value(VisitName)
     value(Topic)
     text(BiDiMapping(Refusal::class.java, { listOf(Hidden, Denied).first { refusal -> refusal.label() == it } }, Refusal::label))
 })

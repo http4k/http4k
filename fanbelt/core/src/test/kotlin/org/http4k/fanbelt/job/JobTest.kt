@@ -7,11 +7,6 @@ import dev.forkhandles.time.DeterministicScheduler
 import dev.forkhandles.values.Maskers.hidden
 import dev.forkhandles.values.StringValue
 import dev.forkhandles.values.StringValueFactory
-import java.time.Duration
-import java.time.Instant
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicReference
 import org.http4k.events.Event
 import org.http4k.events.MetadataEvent
 import org.http4k.fanbelt.bus.SubscriberFailed
@@ -25,6 +20,11 @@ import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.TenantId
 import org.junit.jupiter.api.Test
+import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 class JobTest {
     class OrderId private constructor(value: String) : StringValue(value) {
@@ -290,7 +290,7 @@ class JobTest {
         infra.scope(TenantId.of("acme")).execute(orders.checkout, listOf("42"))
         scheduler.runUntilIdle()
 
-        assertThat(events.filterIsInstance<JobFailed>().map { it.job to it.key }, equalTo(listOf("charge" to OrderId.of("42"))))
+        assertThat(events.filterIsInstance<JobFailed>().map { it.job to it.key }, equalTo(listOf(JobName.of("charge") to OrderId.of("42"))))
     }
 
     @Test

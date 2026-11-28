@@ -3,7 +3,7 @@ package org.http4k.fanbelt.input
 import org.http4k.core.Request
 import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
-import org.http4k.fanbelt.feature.Outcome.Rejected
+import org.http4k.fanbelt.feature.Rejected
 import org.http4k.format.MoshiNode
 import org.http4k.format.MoshiObject
 import org.http4k.format.asDatastarSignal
@@ -12,22 +12,18 @@ import org.http4k.lens.datastarSignals
 /**
  * The default Feedback: shows each rejected field's error on the page.
  */
-class ErrorSignals(private val name: String = "errors") : Feedback<Any> {
-    init {
-        require(name.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) { "a Datastar signal name is a letter or _ then letters, digits or _: $name" }
-    }
-
+class ErrorSignals : Feedback<Any> {
     override fun rejected(request: Request, rejected: Rejected) =
-        signals(mapOf(name to cleared(request) + rejected.errors.mapKeys { it.key.value }))
+        signals(mapOf(ERRORS to cleared(request) + rejected.errors.mapKeys { it.key.value }))
 
     override fun accepted(request: Request, result: Any, reset: Map<String, Any?>) =
-        signals(reset + (name to cleared(request)))
+        signals(reset + (ERRORS to cleared(request)))
 
     private fun cleared(request: Request) = shown(request).associateWith { "" }
 
     private fun shown(request: Request): Set<String> {
         val signals = runCatching { SignalsJson.asA<MoshiNode>(request.bodyString()) }.getOrNull()
-        val errors = if (signals is MoshiObject) signals[name] else null
+        val errors = if (signals is MoshiObject) signals[ERRORS] else null
         return if (errors is MoshiObject) errors.attributes.keys else emptySet()
     }
 

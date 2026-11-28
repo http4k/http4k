@@ -7,18 +7,21 @@ import org.http4k.core.Status.Companion.FORBIDDEN
 import org.http4k.core.Uri
 import org.http4k.datastar.Element
 import org.http4k.datastar.goTo
+import org.http4k.fanbelt.bus.Subscription
+import org.http4k.fanbelt.events.reported
 import org.http4k.fanbelt.feature.Access
 import org.http4k.fanbelt.feature.ActorKey
 import org.http4k.fanbelt.feature.Allowed
-import org.http4k.fanbelt.feature.Outcome.Denied
-import org.http4k.fanbelt.feature.Outcome.Rejected
+import org.http4k.fanbelt.feature.Denied
 import org.http4k.fanbelt.feature.Refusal
+import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.feature.Rule
 import org.http4k.fanbelt.feature.map
 import org.http4k.fanbelt.feature.refusal
 import org.http4k.fanbelt.feature.status
 import org.http4k.fanbelt.input.lensOrNull
 import org.http4k.fanbelt.state.StateContext
+import org.http4k.fanbelt.state.StateName
 import org.http4k.fanbelt.state.reading
 import org.http4k.fanbelt.state.snapshot
 import org.http4k.fanbelt.tenancy.Scope
@@ -36,21 +39,34 @@ class Viewing<Actor, Key, Found> private constructor(
     internal val actor: (Request) -> Actor,
     private val key: (Request) -> Key,
     private val entry: Entry<Admitted<Actor, Key, Found>>,
-    private val onConnect: (Scope, Admitted<Actor, Key, Found>) -> AutoCloseable,
+    private val onConnect: (Scope, Admitted<Actor, Key, Found>) -> Subscription,
     private val leaveTo: (Request) -> Uri,
 ) {
-    internal fun keyParses(request: Request) = lensOrNull { key(request); true } ?: false
+    internal fun keyParses(request: Request) = lensOrNull { key(request) } != null
 
     internal fun read(ctx: StateContext<Unit>, request: Request) = entry.access(ctx, request)
 
-    internal fun <R> answer(request: Request, access: Access<R>, allowed: (R) -> Response): Response = when (access) {
+    internal fun <R> answer(scope: Scope, request: Request, access: Access<R>, allowed: (R) -> Response): Response = when (access) {
         is Allowed -> allowed(access.found)
-        is Refusal -> Response(access.status).html(leaving(request).value)
+
+        is Refusal -> {
+            report(scope, request, access)
+            Response(access.status).html(leaving(request).value)
+        }
+
         is Rejected -> Response(FORBIDDEN).html(leaving(request).value)
     }
 
-    internal fun admit(scope: Scope, request: Request) = Admission(entry.refused(scope, request)) { leave ->
-        entry.gate(scope, request) { admitted -> onConnect(scope, admitted) }.open { leave(leaving(request)) }
+    internal fun admit(scope: Scope, request: Request): Admission {
+        val access = entry.check(scope, request)
+        if (access is Refusal) report(scope, request, access)
+        return Admission(access.refusal()) { leave ->
+            entry.gate(scope, request) { admitted -> onConnect(scope, admitted) }.open { leave(leaving(request)) }
+        }
+    }
+
+    private fun report(scope: Scope, request: Request, refusal: Refusal) {
+        entry.rule?.let { scope.events(PageRefused(it, actor(request).reported(), key(request).reported(), refusal)) }
     }
 
     private fun leaving(request: Request) = Element.goTo(leaveTo(request))
@@ -59,7 +75,7 @@ class Viewing<Actor, Key, Found> private constructor(
         /**
          * With no actor, open to anyone in the tenant.
          */
-        operator fun invoke(onConnect: (Scope, Admitted<Unit, Unit, Unit>) -> AutoCloseable = { _, _ -> AutoCloseable {} }) =
+        operator fun invoke(onConnect: (Scope, Admitted<Unit, Unit, Unit>) -> Subscription = { _, _ -> Subscription {} }) =
             open({ }, { }, onConnect)
 
         /**
@@ -67,7 +83,7 @@ class Viewing<Actor, Key, Found> private constructor(
          */
         operator fun <Actor> invoke(
             actor: (Request) -> Actor,
-            onConnect: (Scope, Admitted<Actor, Unit, Unit>) -> AutoCloseable = { _, _ -> AutoCloseable {} },
+            onConnect: (Scope, Admitted<Actor, Unit, Unit>) -> Subscription = { _, _ -> Subscription {} },
         ) = open(actor, { }, onConnect)
 
         /**
@@ -76,7 +92,7 @@ class Viewing<Actor, Key, Found> private constructor(
         operator fun <Actor, Key> invoke(
             actor: (Request) -> Actor,
             key: (Request) -> Key,
-            onConnect: (Scope, Admitted<Actor, Key, Unit>) -> AutoCloseable = { _, _ -> AutoCloseable {} },
+            onConnect: (Scope, Admitted<Actor, Key, Unit>) -> Subscription = { _, _ -> Subscription {} },
         ) = open(actor, key, onConnect)
 
         /**
@@ -87,7 +103,7 @@ class Viewing<Actor, Key, Found> private constructor(
             key: (Request) -> Key,
             rule: Rule<Actor, Key, Found>,
             leaveTo: (Request) -> Uri = { Uri.of("/") },
-            onConnect: (Scope, Admitted<Actor, Key, Found>) -> AutoCloseable = { _, _ -> AutoCloseable {} },
+            onConnect: (Scope, Admitted<Actor, Key, Found>) -> Subscription = { _, _ -> Subscription {} },
         ) = ruled(actor, key, rule, { it }, leaveTo, onConnect)
 
         /**
@@ -99,7 +115,7 @@ class Viewing<Actor, Key, Found> private constructor(
             key: (Request) -> Key,
             rule: Rule<Actor, Unit, Found>,
             leaveTo: (Request) -> Uri = { Uri.of("/") },
-            onConnect: (Scope, Admitted<Actor, Key, Found>) -> AutoCloseable = { _, _ -> AutoCloseable {} },
+            onConnect: (Scope, Admitted<Actor, Key, Found>) -> Subscription = { _, _ -> Subscription {} },
         ) = ruled(actor, key, rule, { }, leaveTo, onConnect)
 
         /**
@@ -110,13 +126,13 @@ class Viewing<Actor, Key, Found> private constructor(
             actor: (Request) -> Actor,
             rule: Rule<Actor, Unit, Found>,
             leaveTo: (Request) -> Uri = { Uri.of("/") },
-            onConnect: (Scope, Admitted<Actor, Unit, Found>) -> AutoCloseable = { _, _ -> AutoCloseable {} },
+            onConnect: (Scope, Admitted<Actor, Unit, Found>) -> Subscription = { _, _ -> Subscription {} },
         ) = ruled(actor, { }, rule, { }, leaveTo, onConnect)
 
         private fun <Actor, Key> open(
             actor: (Request) -> Actor,
             key: (Request) -> Key,
-            onConnect: (Scope, Admitted<Actor, Key, Unit>) -> AutoCloseable,
+            onConnect: (Scope, Admitted<Actor, Key, Unit>) -> Subscription,
         ) = Viewing(actor, key, Entry.Anyone { Admitted(actor(it), key(it), Unit) }, onConnect) { Uri.of("/") }
 
         private fun <Actor : Any, Key, RuleKey : Any, Found> ruled(
@@ -125,8 +141,8 @@ class Viewing<Actor, Key, Found> private constructor(
             rule: Rule<Actor, RuleKey, Found>,
             ruleKey: (Key) -> RuleKey,
             leaveTo: (Request) -> Uri,
-            onConnect: (Scope, Admitted<Actor, Key, Found>) -> AutoCloseable,
-        ) = Viewing(actor, key, Entry.Ruled(rule.name.value) { ctx, request ->
+            onConnect: (Scope, Admitted<Actor, Key, Found>) -> Subscription,
+        ) = Viewing(actor, key, Entry.Ruled(rule.name) { ctx, request ->
             val who = actor(request)
             val about = key(request)
             ctx.read(rule, ActorKey(who, ruleKey(about))).map { Admitted(who, about, it) }
@@ -137,29 +153,31 @@ class Viewing<Actor, Key, Found> private constructor(
 /**
  * A viewer's stream, let in or refused.
  */
-internal class Admission(val refused: Status?, val open: (leave: (Element) -> Unit) -> AutoCloseable)
+internal class Admission(val refused: Status?, val open: (leave: (Element) -> Unit) -> Subscription)
 
 private fun interface Gate {
-    fun open(leave: () -> Unit): AutoCloseable
+    fun open(leave: () -> Unit): Subscription
 }
 
 private sealed interface Entry<Found> {
+    val rule: StateName?
     val access: (StateContext<Unit>, Request) -> Access<Found>
-    fun refused(scope: Scope, request: Request): Status?
-    fun gate(scope: Scope, request: Request, connecting: (Found) -> AutoCloseable): Gate
+    fun check(scope: Scope, request: Request): Access<Found>
+    fun gate(scope: Scope, request: Request, connecting: (Found) -> Subscription): Gate
 
     class Anyone<Found>(val found: (Request) -> Found) : Entry<Found> {
+        override val rule = null
         override val access = { _: StateContext<Unit>, request: Request -> Allowed(found(request)) }
 
-        override fun refused(scope: Scope, request: Request): Status? = null
+        override fun check(scope: Scope, request: Request) = Allowed(found(request))
 
-        override fun gate(scope: Scope, request: Request, connecting: (Found) -> AutoCloseable) = Gate { connecting(found(request)) }
+        override fun gate(scope: Scope, request: Request, connecting: (Found) -> Subscription) = Gate { connecting(found(request)) }
     }
 
-    class Ruled<Found>(private val rule: String, override val access: (StateContext<Unit>, Request) -> Access<Found>) : Entry<Found> {
-        override fun refused(scope: Scope, request: Request) = scope.reading { ctx -> access(ctx, request) }.value.refusal()
+    class Ruled<Found>(override val rule: StateName, override val access: (StateContext<Unit>, Request) -> Access<Found>) : Entry<Found> {
+        override fun check(scope: Scope, request: Request) = scope.reading { ctx -> access(ctx, request) }.value
 
-        override fun gate(scope: Scope, request: Request, connecting: (Found) -> AutoCloseable): Gate = Guarded(scope, request, rule, access, connecting)
+        override fun gate(scope: Scope, request: Request, connecting: (Found) -> Subscription): Gate = Guarded(scope, request, rule, access, connecting)
     }
 }
 
@@ -169,9 +187,9 @@ private sealed interface Entry<Found> {
 private class Guarded<Found>(
     scope: Scope,
     request: Request,
-    rule: String,
+    rule: StateName,
     access: (StateContext<Unit>, Request) -> Access<Found>,
-    private val connecting: (Found) -> AutoCloseable,
+    private val connecting: (Found) -> Subscription,
 ) : Gate {
     private val trace = Trace(scope, { presence -> scope.redraw({ scope.events(AccessWaited(rule, it)) }) { scope.snapshot(presence) { ctx -> access(ctx, request) } } }, ::check)
 
@@ -188,16 +206,16 @@ private class Guarded<Found>(
         runCatching { check() }.onFailure { trace.close() }.getOrThrow()
     }
 
-    override fun open(leave: () -> Unit): AutoCloseable {
+    override fun open(leave: () -> Unit): Subscription {
         val connected = runCatching {
             when (val allowed = current) {
                 is Allowed -> connecting(allowed.found)
-                else -> AutoCloseable {}
+                else -> Subscription {}
             }
         }.onFailure { trace.close() }.getOrThrow()
         this.leave = leave
         if (refused != null) leave()
-        return AutoCloseable {
+        return Subscription {
             trace.close()
             connected.close()
         }

@@ -4,8 +4,6 @@ import org.http4k.core.Status
 import org.http4k.core.Status.Companion.FORBIDDEN
 import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.fanbelt.bus.Topic
-import org.http4k.fanbelt.feature.Outcome.Denied
-import org.http4k.fanbelt.feature.Outcome.Hidden
 import org.http4k.fanbelt.input.FieldName
 import se.ansman.kotshi.JsonSerializable
 import se.ansman.kotshi.Polymorphic
@@ -16,21 +14,30 @@ import se.ansman.kotshi.PolymorphicLabel
  */
 @JsonSerializable
 @Polymorphic("type")
-sealed class Outcome<out Result> {
-    @JsonSerializable
-    @PolymorphicLabel("rejected")
-    data class Rejected(val errors: Map<FieldName, String>) : Outcome<Nothing>(), Validated<Nothing>, Access<Nothing> {
-        constructor(field: FieldName, message: String) : this(mapOf(field to message))
-    }
+sealed class Outcome<out Result>
 
-    @JsonSerializable
-    @PolymorphicLabel("denied")
-    data object Denied : Outcome<Nothing>(), Access<Nothing>, Refusal
-
-    @JsonSerializable
-    @PolymorphicLabel("hidden")
-    data object Hidden : Outcome<Nothing>(), Access<Nothing>, Refusal
+/**
+ * A rejected operation, with an error for each field at fault.
+ */
+@JsonSerializable
+@PolymorphicLabel("rejected")
+data class Rejected(val errors: Map<FieldName, String>) : Outcome<Nothing>(), Validated<Nothing>, Access<Nothing> {
+    constructor(field: FieldName, message: String) : this(mapOf(field to message))
 }
+
+/**
+ * Refused: the actor may see the thing but not do this.
+ */
+@JsonSerializable
+@PolymorphicLabel("denied")
+data object Denied : Outcome<Nothing>(), Access<Nothing>, Refusal
+
+/**
+ * Refused: as far as the actor knows, the thing isn't there.
+ */
+@JsonSerializable
+@PolymorphicLabel("hidden")
+data object Hidden : Outcome<Nothing>(), Access<Nothing>, Refusal
 
 /**
  * An accepted operation, and the topics it changed.
