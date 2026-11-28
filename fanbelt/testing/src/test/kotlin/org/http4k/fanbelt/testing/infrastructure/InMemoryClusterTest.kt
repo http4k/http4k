@@ -4,8 +4,6 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import dev.forkhandles.values.StringValue
 import dev.forkhandles.values.StringValueFactory
-import java.time.Duration
-import java.util.concurrent.atomic.AtomicInteger
 import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
 import org.http4k.fanbelt.feature.Changes
@@ -16,6 +14,8 @@ import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.server.PolyHandler
 import org.http4k.util.PortBasedTest
 import org.junit.jupiter.api.Test
+import java.time.Duration
+import java.util.concurrent.atomic.AtomicInteger
 
 class InMemoryClusterTest : PortBasedTest {
     class OrderId private constructor(value: String) : StringValue(value) {

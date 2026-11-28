@@ -3,7 +3,6 @@ package org.http4k.fanbelt.tenancy
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import dev.forkhandles.time.DeterministicScheduler
-import java.time.Instant
 import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
@@ -11,6 +10,7 @@ import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.junit.jupiter.api.Test
+import java.time.Instant
 
 class ReadingAStateTest {
     private object Greetings : Feature<String, String>({ "hello" }) {

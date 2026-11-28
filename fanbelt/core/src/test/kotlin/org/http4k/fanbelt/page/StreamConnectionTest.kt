@@ -8,10 +8,6 @@ import com.natpryce.hamkrest.greaterThan
 import com.natpryce.hamkrest.greaterThanOrEqualTo
 import com.natpryce.hamkrest.lessThan
 import dev.forkhandles.time.DeterministicScheduler
-import java.time.Duration
-import java.time.Instant
-import java.util.Random
-import java.util.concurrent.atomic.AtomicInteger
 import org.http4k.config.Environment
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
@@ -25,6 +21,10 @@ import org.http4k.fanbelt.state.DerivedState
 import org.http4k.sse.SseMessage
 import org.http4k.template.ViewModel
 import org.junit.jupiter.api.Test
+import java.time.Duration
+import java.time.Instant
+import java.util.Random
+import java.util.concurrent.atomic.AtomicInteger
 
 class StreamConnectionTest {
     private data class Shown(val value: String) : ViewModel
