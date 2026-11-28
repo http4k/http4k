@@ -38,6 +38,17 @@ class PostgresTransportTest : TransportContract() {
     }
 
     @Test
+    fun `publishes share one connection`() {
+        val connects = AtomicInteger()
+        PostgresTransport({ connects.incrementAndGet(); DriverManager.getConnection(postgresUrl) }).use { transport ->
+            transport.send(setOf(Topic.of("acme/first")))
+            transport.send(setOf(Topic.of("acme/second")))
+        }
+
+        assertThat(connects.get(), equalTo(1))
+    }
+
+    @Test
     fun `connections that don't autocommit still deliver`() {
         val heard = CopyOnWriteArrayList<Topic>()
         val connect = { DriverManager.getConnection(postgresUrl).apply { autoCommit = false } }
@@ -46,7 +57,7 @@ class PostgresTransportTest : TransportContract() {
 
         try {
             eventually {
-                PostgresTransport(connect).send(setOf(sent))
+                PostgresTransport(connect).use { it.send(setOf(sent)) }
                 Thread.sleep(20)
                 sent in heard
             }

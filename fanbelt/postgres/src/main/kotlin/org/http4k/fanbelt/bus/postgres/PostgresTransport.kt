@@ -8,6 +8,7 @@ import org.http4k.fanbelt.bus.Transport
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.postgresql.PGConnection
 import java.sql.Connection
+import java.sql.SQLException
 import java.time.Duration
 import java.util.concurrent.TimeUnit.MILLISECONDS
 
@@ -25,18 +26,36 @@ class PostgresTransport(
     @Volatile
     private var listening: Connection? = null
 
+    private var publishing: Connection? = null
+
     private lateinit var runtime: AppRuntime
     private lateinit var received: (Topic) -> Unit
     private lateinit var reconnected: () -> Unit
 
+    @Synchronized
     override fun send(topics: Set<Topic>) {
-        connect().apply { autoCommit = true }.use { connection ->
-            connection.prepareStatement("SELECT pg_notify(?, topic) FROM unnest(?) AS topic").use {
-                it.setString(1, channel.value)
-                it.setArray(2, connection.createArrayOf("text", topics.map(Topic::value).toTypedArray()))
-                it.execute()
-            }
+        try {
+            publisher().notify(topics)
+        } catch (_: SQLException) {
+            closePublisher()
+            publisher().notify(topics)
         }
+    }
+
+    private fun publisher() = publishing ?: connect().apply { autoCommit = true }.also { publishing = it }
+
+    private fun Connection.notify(topics: Set<Topic>) {
+        prepareStatement("SELECT pg_notify(?, topic) FROM unnest(?) AS topic").use {
+            it.setString(1, channel.value)
+            it.setArray(2, createArrayOf("text", topics.map(Topic::value).toTypedArray()))
+            it.execute()
+        }
+    }
+
+    @Synchronized
+    private fun closePublisher() {
+        publishing?.runCatching { close() }
+        publishing = null
     }
 
     override fun start(runtime: AppRuntime, received: (Topic) -> Unit, reconnected: () -> Unit) {
@@ -50,6 +69,7 @@ class PostgresTransport(
     override fun close() {
         running = false
         listening?.close()
+        closePublisher()
     }
 
     private fun poll() {
