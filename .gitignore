@@ -20,3 +20,4 @@ jte-classes
 /opencode.json
 .wayfinder/
 .build/
+.teach/
