@@ -2,7 +2,9 @@ package org.http4k.security
 
 import org.http4k.core.Filter
 import org.http4k.core.NoOp
+import org.http4k.core.Request
 import org.http4k.core.Response
+import org.http4k.core.Status.Companion.OK
 import org.http4k.core.Status.Companion.UNAUTHORIZED
 import org.http4k.core.then
 
@@ -37,9 +39,18 @@ data class OrSecurity(private val all: List<Security>) : Security, Iterable<Secu
     override fun iterator() = all.iterator()
 
     override val filter = Filter { next ->
-        {
-            all.asSequence().map { sec -> sec.filter.then(next)(it) }
-                .firstOrNull { it.status != UNAUTHORIZED } ?: Response(UNAUTHORIZED)
+        { request ->
+            val attempts = all.map { lazy { it.filter.captureRequest(request) } }
+            attempts.firstOrNull { it.value.let { (passed, response) -> passed != null || response.status != UNAUTHORIZED } }
+                ?.value?.let { (passed, response) -> passed?.let(next) ?: response }
+                ?: attempts.firstOrNull()?.value?.second
+                ?: Response(UNAUTHORIZED)
         }
     }
+}
+
+private fun Filter.captureRequest(request: Request): Pair<Request?, Response> {
+    var passed: Request? = null
+    val response = then { passed = it; Response(OK) }(request)
+    return passed to response
 }
