@@ -3,6 +3,7 @@ package org.http4k.security
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.http4k.core.Credentials
+import org.http4k.core.Filter
 import org.http4k.core.HttpHandler
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
@@ -70,6 +71,15 @@ class OrSecurityTest {
             .or(ApiKeySecurity(Query.required("key"), user, { "user-$it" }))
             .filter { Response(OK).body(user(it)) }
         assertThat(handler(Request(GET, "?key=bob")), hasBody("user-bob"))
+    }
+
+    @Test
+    fun `returns the response as modified by the passing security`() {
+        val refreshing = object : Security {
+            override val filter = Filter { next -> { next(it).header("X-Session", "refreshed") } }
+        }
+        val handler = ApiKeySecurity(Query.required("other"), { true }).or(refreshing).filter { Response(OK) }
+        assertThat(handler(Request(GET, "")), equalTo(Response(OK).header("X-Session", "refreshed")))
     }
 
     @Test

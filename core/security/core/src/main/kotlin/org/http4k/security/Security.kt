@@ -1,10 +1,10 @@
 package org.http4k.security
 
 import org.http4k.core.Filter
+import org.http4k.core.HttpHandler
 import org.http4k.core.NoOp
 import org.http4k.core.Request
 import org.http4k.core.Response
-import org.http4k.core.Status.Companion.OK
 import org.http4k.core.Status.Companion.UNAUTHORIZED
 import org.http4k.core.then
 
@@ -24,6 +24,10 @@ fun Security.and(that: Security): Security = when (this) {
     else -> AndSecurity(listOf(this) + that)
 }
 
+/**
+ * Passes only if all of the securities pass, trying each in order and stopping at the first that denies the request.
+ * Order matters: the response of the first security that denies the request is returned.
+ */
 data class AndSecurity(internal val all: List<Security>) : Security, Iterable<Security> {
     override fun iterator() = all.iterator()
 
@@ -35,22 +39,26 @@ fun Security.or(that: Security): Security = when (this) {
     else -> OrSecurity(listOf(this) + that)
 }
 
+/**
+ * Passes if any of the securities passes, trying each in order and calling the handler at most once.
+ * Order matters: when all securities deny the request, the response of the first one is returned.
+ */
 data class OrSecurity(private val all: List<Security>) : Security, Iterable<Security> {
     override fun iterator() = all.iterator()
 
     override val filter = Filter { next ->
         { request ->
-            val attempts = all.map { lazy { it.filter.captureRequest(request) } }
-            attempts.firstOrNull { it.value.let { (passed, response) -> passed != null || response.status != UNAUTHORIZED } }
-                ?.value?.let { (passed, response) -> passed?.let(next) ?: response }
+            val attempts = all.map { lazy { it.filter.attempt(next, request) } }
+            attempts.firstOrNull { it.value.let { (accepted, response) -> accepted || response.status != UNAUTHORIZED } }
+                ?.value?.second
                 ?: attempts.firstOrNull()?.value?.second
                 ?: Response(UNAUTHORIZED)
         }
     }
 }
 
-private fun Filter.captureRequest(request: Request): Pair<Request?, Response> {
-    var passed: Request? = null
-    val response = then { passed = it; Response(OK) }(request)
-    return passed to response
+private fun Filter.attempt(next: HttpHandler, request: Request): Pair<Boolean, Response> {
+    var accepted = false
+    val response = then { accepted = true; next(it) }(request)
+    return accepted to response
 }
