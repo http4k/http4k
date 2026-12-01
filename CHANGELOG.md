@@ -7,9 +7,9 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 
 > **Distribution notice** - from 1 October 2026, Maven Central receives http4k releases approximately quarterly. [maven.http4k.org](https://maven.http4k.org) continues on the normal 1-2 week cadence. Both channels are supported. Background and current status: **[DISTRIBUTION.md](https://www.http4k.org/distribution/)**
 
-### v6.66.0.1-ee (uncut)
+### v6.66.1.0-ee (uncut)
 - **http4k-***: Upgrade versions
-- **http4k-security-core**: [Fix] `OrSecurity` runs the handler once, with the request as modified by the first passing `Security`, and returns the handler's response unchanged (including a 401). When every `Security` fails, it returns the response of the first one.
+- **http4k-security-core**: [Fix] `OrSecurity` runs the handler once, with the request as modified by the first passing `Security`, and returns the handler's response unchanged (including a 401). When every `Security` fails, it returns the response of the first one. H/T @ulrikrasmussen for the implementation idea.
 
 ### v6.66.0.0-ee
 - **http4k-***: Upgrade versions, including Forkhandles to v4.0.0.0.
