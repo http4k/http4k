@@ -15,6 +15,7 @@ import org.http4k.connect.amazon.kms.model.EncryptionAlgorithm.Companion.RSAES_O
 import org.http4k.connect.amazon.kms.model.KeySpec
 import org.http4k.connect.amazon.kms.model.KeySpec.Companion.ECC_NIST_P256
 import org.http4k.connect.amazon.kms.model.KeySpec.Companion.ECC_NIST_P521
+import org.http4k.connect.amazon.kms.model.KeySpec.Companion.ECC_SECG_P256K1
 import org.http4k.connect.amazon.kms.model.KeySpec.Companion.ML_DSA_65
 import org.http4k.connect.amazon.kms.model.KeySpec.Companion.RSA_2048
 import org.http4k.connect.amazon.kms.model.KeySpec.Companion.RSA_3072
@@ -33,6 +34,7 @@ import org.http4k.connect.successValue
 import org.http4k.core.Status.Companion.BAD_REQUEST
 import org.junit.jupiter.api.Test
 import java.security.KeyFactory
+import java.security.MessageDigest
 import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
 
@@ -240,6 +242,33 @@ interface KMSContract : AwsContract {
     }
 
     @Test
+    fun `retrieve secp256k1 key for signing`() {
+        val message = Base64Blob.encode("hello there")
+
+        val keyId = kms.createKey(ECC_SECG_P256K1, SIGN_VERIFY).successValue().KeyMetadata.KeyId
+
+        try {
+            val signed = kms.sign(keyId, message, ECDSA_SHA_256).successValue()
+            val publicKey = kms.getPublicKey(keyId).successValue()
+
+            assertThat(publicKey.SigningAlgorithms, equalTo(listOf(ECDSA_SHA_256)))
+            assertThat(
+                Signature.getInstance("SHA256withECDSA", BouncyCastleProvider()).run {
+                    initVerify(
+                        KeyFactory.getInstance("ECDSA", BouncyCastleProvider())
+                            .generatePublic(X509EncodedKeySpec(publicKey.PublicKey.decodedBytes()))
+                    )
+                    update(message.decodedBytes())
+                    verify(signed.Signature.decodedBytes())
+                },
+                equalTo(true)
+            )
+        } finally {
+            kms.scheduleKeyDeletion(keyId, 7).successValue()
+        }
+    }
+
+    @Test
     fun `cannot create a key with an unsupported key spec`() {
         val failure = kms.createKey(KeySpec.of("NOT_A_SPEC"), SIGN_VERIFY).failureOrNull()
 
@@ -255,6 +284,46 @@ interface KMSContract : AwsContract {
             assertThat(failure!!.status, equalTo(BAD_REQUEST))
         } finally {
             kms.scheduleKeyDeletion(keyId, 7).successValue()
+        }
+    }
+
+    @Test
+    fun `sign a digest that verifies over the original message`() {
+        val message = "hello there".toByteArray()
+        val digest = Base64Blob.encode(MessageDigest.getInstance("SHA-256").digest(message))
+
+        listOf(
+            Triple(RSA_2048, RSASSA_PKCS1_V1_5_SHA_256, "SHA256withRSA"),
+            Triple(ECC_NIST_P256, ECDSA_SHA_256, "SHA256withECDSA")
+        ).forEach { (keySpec, algorithm, javaAlgorithm) ->
+            val keyId = kms.createKey(keySpec, SIGN_VERIFY).successValue().KeyMetadata.KeyId
+
+            try {
+                val signed = kms.sign(keyId, digest, algorithm, MessageType = DIGEST).successValue()
+                val publicKey = kms.getPublicKey(keyId).successValue().PublicKey
+
+                assertThat(
+                    "$algorithm",
+                    Signature.getInstance(javaAlgorithm, BouncyCastleProvider()).run {
+                        initVerify(
+                            KeyFactory.getInstance(publicKeyAlgorithm(keySpec), BouncyCastleProvider())
+                                .generatePublic(X509EncodedKeySpec(publicKey.decodedBytes()))
+                        )
+                        update(message)
+                        verify(signed.Signature.decodedBytes())
+                    },
+                    equalTo(true)
+                )
+
+                val wrongLength = Base64Blob.encode(ByteArray(31))
+                assertThat(
+                    "$algorithm wrong length",
+                    kms.sign(keyId, wrongLength, algorithm, MessageType = DIGEST).failureOrNull()?.status,
+                    equalTo(BAD_REQUEST)
+                )
+            } finally {
+                kms.scheduleKeyDeletion(keyId, 7).successValue()
+            }
         }
     }
 
@@ -374,3 +443,5 @@ private fun shake256(vararg parts: ByteArray) = SHAKEDigest(256).run {
     parts.forEach { update(it, 0, it.size) }
     ByteArray(64).also { doFinal(it, 0, it.size) }
 }
+
+private fun publicKeyAlgorithm(keySpec: KeySpec) = if (keySpec.value.startsWith("RSA")) "RSA" else "EC"

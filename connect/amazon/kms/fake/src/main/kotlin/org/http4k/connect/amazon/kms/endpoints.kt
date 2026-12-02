@@ -34,6 +34,7 @@ import org.http4k.connect.amazon.kms.model.KeySpec
 import org.http4k.connect.amazon.kms.model.KeySpec.Companion.SYMMETRIC_DEFAULT
 import org.http4k.connect.amazon.kms.model.KeyUsage
 import org.http4k.connect.amazon.kms.model.MessageType
+import org.http4k.connect.amazon.kms.model.MessageType.Companion.DIGEST
 import org.http4k.connect.amazon.kms.model.MessageType.Companion.EXTERNAL_MU
 import org.http4k.connect.amazon.kms.model.MessageType.Companion.RAW
 import org.http4k.connect.amazon.kms.model.SigningAlgorithm
@@ -182,6 +183,9 @@ private fun StoredCMK.refusal(algorithm: SigningAlgorithm, messageType: MessageT
 
         messageType == EXTERNAL_MU && size != 64 ->
             JsonError("ValidationException", "External Mu is invalid length for algorithm $algorithm.")
+
+        messageType == DIGEST && size != KMS_ALGORITHMS.getValue(algorithm).digestLength ->
+            JsonError("ValidationException", "Digest is invalid length for algorithm $algorithm.")
 
         else -> null
     }

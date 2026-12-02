@@ -12,6 +12,7 @@ import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.Provider
 import java.security.SecureRandom
+import java.security.spec.ECGenParameterSpec
 
 sealed class KMSKeySpec(val signingAlgorithms: List<SigningAlgorithm>, val messageTypes: Set<MessageType>) {
     abstract fun keyPair(crypto: Provider, random: SecureRandom): KeyPair?
@@ -23,10 +24,10 @@ sealed class KMSKeySpec(val signingAlgorithms: List<SigningAlgorithm>, val messa
             KeySpec.RSA_2048 to RSA(2048),
             KeySpec.RSA_3072 to RSA(3072),
             KeySpec.RSA_4096 to RSA(4096),
-            KeySpec.ECC_NIST_P256 to ECDSA(256, SigningAlgorithm.ECDSA_SHA_256),
-            KeySpec.ECC_NIST_P384 to ECDSA(384, SigningAlgorithm.ECDSA_SHA_384),
-            KeySpec.ECC_NIST_P521 to ECDSA(521, SigningAlgorithm.ECDSA_SHA_512),
-            KeySpec.ECC_SECG_P256K1 to NoKeyPair,
+            KeySpec.ECC_NIST_P256 to ECDSA("secp256r1", SigningAlgorithm.ECDSA_SHA_256),
+            KeySpec.ECC_NIST_P384 to ECDSA("secp384r1", SigningAlgorithm.ECDSA_SHA_384),
+            KeySpec.ECC_NIST_P521 to ECDSA("secp521r1", SigningAlgorithm.ECDSA_SHA_512),
+            KeySpec.ECC_SECG_P256K1 to ECDSA("secp256k1", SigningAlgorithm.ECDSA_SHA_256),
             KeySpec.ML_DSA_44 to ML_DSA(MLDSAParameterSpec.ml_dsa_44),
             KeySpec.ML_DSA_65 to ML_DSA(MLDSAParameterSpec.ml_dsa_65),
             KeySpec.ML_DSA_87 to ML_DSA(MLDSAParameterSpec.ml_dsa_87),
@@ -51,10 +52,10 @@ sealed class KMSKeySpec(val signingAlgorithms: List<SigningAlgorithm>, val messa
         override fun keyFactory(crypto: Provider): KeyFactory = KeyFactory.getInstance("RSA", crypto)
     }
 
-    class ECDSA(private val bits: Int, algorithm: SigningAlgorithm) :
+    class ECDSA(private val curve: String, algorithm: SigningAlgorithm) :
         KMSKeySpec(listOf(algorithm), setOf(RAW, DIGEST)) {
         override fun keyPair(crypto: Provider, random: SecureRandom): KeyPair =
-            KeyPairGenerator.getInstance("ECDSA", crypto).apply { initialize(bits, random) }.generateKeyPair()
+            KeyPairGenerator.getInstance("ECDSA", crypto).apply { initialize(ECGenParameterSpec(curve), random) }.generateKeyPair()
 
         override fun keyFactory(crypto: Provider): KeyFactory = KeyFactory.getInstance("ECDSA", crypto)
     }

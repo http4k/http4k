@@ -5,10 +5,12 @@ import com.natpryce.hamkrest.equalTo
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.http4k.connect.amazon.kms.KMSKeySpec.Companion.KMS_KEY_SPECS
 import org.http4k.connect.amazon.kms.KMSSigningAlgorithm.Companion.KMS_ALGORITHMS
+import org.http4k.connect.amazon.kms.model.MessageType.Companion.DIGEST
 import org.http4k.connect.amazon.kms.model.SigningAlgorithm
 import org.http4k.connect.model.Base64Blob
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import java.security.MessageDigest
 import java.security.SecureRandom
 
 class KMSSigningAlgorithmTest {
@@ -27,9 +29,28 @@ class KMSSigningAlgorithmTest {
         assertThat(algorithm.second.verify(keypair.public, message, invalid), equalTo(false))
     }
 
+    @ParameterizedTest
+    @MethodSource("digestAlgorithms")
+    fun `can sign a digest that verifies over the message`(algorithm: Pair<SigningAlgorithm, KMSSigningAlgorithm>) {
+        val keypair = algorithm.first.genKeyPair()
+        val signer = algorithm.second
+
+        val message = Base64Blob.encode("foobar")
+        val digest = Base64Blob.encode(
+            MessageDigest.getInstance(requireNotNull(signer.digestAlgorithm)).digest(message.decodedBytes())
+        )
+        val signature = signer.sign(keypair.private, digest, DIGEST)
+
+        assertThat(signer.verify(keypair.public, message, signature), equalTo(true))
+        assertThat(signer.verify(keypair.public, digest, signature, DIGEST), equalTo(true))
+    }
+
     companion object {
         @JvmStatic
         fun algorithms() = KMS_ALGORITHMS.toList()
+
+        @JvmStatic
+        fun digestAlgorithms() = KMS_ALGORITHMS.toList().filter { it.second.digestAlgorithm != null }
     }
 }
 
