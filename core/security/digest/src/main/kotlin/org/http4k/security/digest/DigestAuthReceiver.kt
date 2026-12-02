@@ -39,16 +39,14 @@ class DigestAuthReceiver(private val nonceGenerator: NonceGenerator, private val
             lastNonce = challenge.nonce
         }
 
-        val digester = when (challenge.algorithm?.lowercase(ROOT)) {
-            null, "md5-sess" -> MessageDigest.getInstance("MD5")
-            else -> MessageDigest.getInstance(challenge.algorithm)
-        }
+        val hash = hashFor(challenge.algorithm)
+        val digester = MessageDigest.getInstance(hash.jdkName)
 
         val charset = request.header(CREDENTIAL_CHARSET_HEADER)
             ?.let { charset(it) }
             ?: Charsets.ISO_8859_1
 
-        val digestEncoder = DigestEncoder(digester, charset)
+        val digestEncoder = DigestEncoder(digester, charset, hash.session)
 
         val qop = challenge.qop.firstOrNull()
 
@@ -85,4 +83,16 @@ class DigestAuthReceiver(private val nonceGenerator: NonceGenerator, private val
 
         return toSend.header(digestMode.authHeaderName, digestCredentials.toHeaderValue())
     }
+}
+
+private data class Hash(val jdkName: String, val session: Boolean)
+
+private fun hashFor(algorithm: String?) = when (algorithm?.lowercase(ROOT)) {
+    null, "md5" -> Hash("MD5", session = false)
+    "md5-sess" -> Hash("MD5", session = true)
+    "sha-256" -> Hash("SHA-256", session = false)
+    "sha-256-sess" -> Hash("SHA-256", session = true)
+    "sha-512-256" -> Hash("SHA-512/256", session = false)
+    "sha-512-256-sess" -> Hash("SHA-512/256", session = true)
+    else -> Hash(algorithm, session = false)
 }
