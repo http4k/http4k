@@ -7,6 +7,7 @@ import org.http4k.core.Method.POST
 import org.http4k.core.Request
 import org.http4k.core.Status
 import org.http4k.core.Status.Companion.REQUEST_ENTITY_TOO_LARGE
+import org.http4k.core.Status.Companion.REQUEST_HEADER_FIELDS_TOO_LARGE
 import org.http4k.hamkrest.hasHeader
 import org.http4k.hamkrest.hasStatus
 import org.http4k.server.ServerConfig.StopMode.Graceful
@@ -33,6 +34,13 @@ class NettyTest : ServerContract({ port, _ -> Netty(port, defaultStopMode) }, Cl
                 hasHeader("connection", "close")
             )
         )
+    }
+
+    @Test
+    fun `refuses request headers over the limit`() {
+        val response = client(Request(GET, "$baseUrl/header-lengths").header("DPoP", "b".repeat(MAX_REQUEST_HEADER_SIZE)))
+
+        assertThat(response, hasStatus(REQUEST_HEADER_FIELDS_TOO_LARGE))
     }
 
     @Test

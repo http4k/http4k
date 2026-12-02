@@ -6,6 +6,7 @@ import com.natpryce.hamkrest.anyOf
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.containsSubstring
 import com.natpryce.hamkrest.equalTo
+import com.natpryce.hamkrest.or
 import com.natpryce.hamkrest.present
 import org.http4k.client.JavaHttpClient
 import org.http4k.core.Body
@@ -364,6 +365,13 @@ abstract class ServerContract(
 
         assertThat(response.status, equalTo(OK))
         assertThat(response.bodyString(), equalTo("Authorization: 4855\nDPoP: 8300"))
+    }
+
+    @Test
+    open fun `never passes on a request with headers missing`() {
+        val response = client(Request(GET, "$baseUrl/header-lengths").header("DPoP", "b".repeat(64 * 1024)))
+
+        assertThat(response, !hasStatus(OK) or hasBody("Authorization: null\nDPoP: 65536"))
     }
 
     @Test

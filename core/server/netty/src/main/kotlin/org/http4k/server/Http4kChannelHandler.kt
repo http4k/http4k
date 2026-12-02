@@ -2,6 +2,7 @@ package org.http4k.server
 
 import io.netty.buffer.ByteBufInputStream
 import io.netty.buffer.Unpooled
+import io.netty.channel.ChannelFutureListener
 import io.netty.channel.ChannelHandlerContext
 import io.netty.channel.SimpleChannelInboundHandler
 import io.netty.handler.codec.http.DefaultFullHttpResponse
@@ -9,10 +10,14 @@ import io.netty.handler.codec.http.DefaultHttpResponse
 import io.netty.handler.codec.http.FullHttpRequest
 import io.netty.handler.codec.http.HttpHeaderNames
 import io.netty.handler.codec.http.HttpHeaderNames.CONNECTION
+import io.netty.handler.codec.http.HttpHeaderValues.CLOSE
 import io.netty.handler.codec.http.HttpHeaderValues.KEEP_ALIVE
 import io.netty.handler.codec.http.HttpResponseStatus
+import io.netty.handler.codec.http.HttpResponseStatus.BAD_REQUEST
+import io.netty.handler.codec.http.HttpResponseStatus.REQUEST_HEADER_FIELDS_TOO_LARGE
 import io.netty.handler.codec.http.HttpVersion.HTTP_1_1
 import io.netty.handler.codec.http.LastHttpContent.EMPTY_LAST_CONTENT
+import io.netty.handler.codec.http.TooLongHttpHeaderException
 import io.netty.handler.stream.ChunkedStream
 import org.http4k.core.Body
 import org.http4k.core.HttpHandler
@@ -41,6 +46,11 @@ class Http4kChannelHandler(
     private val safeHandler = ServerFilters.CatchAll().then(handler)
 
     override fun channelRead0(ctx: ChannelHandlerContext, request: FullHttpRequest) {
+        if (request.decoderResult().isFailure) {
+            refuse(ctx, request.decoderResult().cause())
+            return
+        }
+
         val address = ctx.channel().remoteAddress() as? InetSocketAddress
         val http4kRequest = request.asRequest(address) ?: run {
             writeResponse(ctx, Response(Status.NOT_IMPLEMENTED))
@@ -84,6 +94,18 @@ private fun FullHttpRequest.asRequest(address: InetSocketAddress?) = Method.supp
             .body(Body(ByteBufInputStream(content()), headers()["Content-Length"].safeLong()))
         address?.let { baseRequest.source(RequestSource(it.address.hostAddress, it.port)) } ?: baseRequest
     }
+
+private fun refuse(ctx: ChannelHandlerContext, cause: Throwable) {
+    val status = when (cause) {
+        is TooLongHttpHeaderException -> REQUEST_HEADER_FIELDS_TOO_LARGE
+        else -> BAD_REQUEST
+    }
+    val response = DefaultFullHttpResponse(HTTP_1_1, status).apply {
+        headers().set(HttpHeaderNames.CONTENT_LENGTH, 0)
+        headers().set(CONNECTION, CLOSE)
+    }
+    ctx.writeAndFlush(response).addListener(ChannelFutureListener.CLOSE)
+}
 
 private fun writeResponse(ctx: ChannelHandlerContext, response: Response) {
     when (response.body) {
