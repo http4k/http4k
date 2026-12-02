@@ -416,7 +416,7 @@ class ResponseFiltersTest {
             val response = handler(Request(GET, "/"))
             assertThat(
                 response,
-                hasHeader("etag", equalTo("\"900150983cd24fb0d6963f7d28e17f72\""))
+                hasHeader("etag", equalTo("\"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\""))
             )
         }
 
@@ -473,8 +473,8 @@ class ResponseFiltersTest {
                 Response(OK)
                     .body("abc")
             }
-            val response = handler(Request(GET, "/").header("if-none-match", "\"900150983cd24fb0d6963f7d28e17f72\""))
-            assertThat(response, hasHeader("etag", equalTo("\"900150983cd24fb0d6963f7d28e17f72\"")))
+            val response = handler(Request(GET, "/").header("if-none-match", "\"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\""))
+            assertThat(response, hasHeader("etag", equalTo("\"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\"")))
         }
 
         @Test
@@ -482,7 +482,7 @@ class ResponseFiltersTest {
             val handler = EtagSupport().then {
                 Response(OK).body("abc")
             }
-            val response = handler(Request(GET, "/").header("if-none-match", "\"900150983cd24fb0d6963f7d28e17f72\""))
+            val response = handler(Request(GET, "/").header("if-none-match", "\"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\""))
             assertThat(
                 response,
                 hasStatus(Status.NOT_MODIFIED) and hasBody(isNullOrEmptyString)
@@ -494,7 +494,7 @@ class ResponseFiltersTest {
             val handler = EtagSupport().then {
                 Response(OK).body("abc")
             }
-            val etag = "\"900150983cd24fb0d6963f7d28e17f72\""
+            val etag = "\"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\""
             listOf("W/$etag", "\"other\", $etag", "\"other\",W/$etag", "*").forEach {
                 val response = handler(Request(GET, "/").header("if-none-match", it))
                 assertThat(it, response, hasStatus(Status.NOT_MODIFIED) and hasHeader("etag", equalTo(etag)))
@@ -535,7 +535,7 @@ class ResponseFiltersTest {
 
             val response = handler(
                 Request(GET, "/")
-                    .header("if-none-match", """"900150983cd24fb0d6963f7d28e17f72"""")
+                    .header("if-none-match", """"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"""")
             )
 
             assertThat(

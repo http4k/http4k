@@ -234,8 +234,8 @@ object ResponseFilters {
     }
 
     class EtagSupport : Filter {
-        private val md5 = ThreadLocal.withInitial {
-            MessageDigest.getInstance("MD5")
+        private val sha256 = ThreadLocal.withInitial {
+            MessageDigest.getInstance("SHA-256")
         }
 
         override fun invoke(next: HttpHandler): HttpHandler = { request ->
@@ -296,7 +296,7 @@ object ResponseFilters {
 
         private fun generateStrongEtag(content: ByteArray): String = "\"${content.hash().toHex()}\""
 
-        private fun ByteArray.hash(): ByteArray = md5.get().digest(this)
+        private fun ByteArray.hash(): ByteArray = sha256.get().digest(this)
 
         private fun ByteArray.toHex() = joinToString("") { "%02x".format(it) }
 
