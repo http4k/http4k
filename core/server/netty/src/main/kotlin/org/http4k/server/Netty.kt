@@ -46,7 +46,7 @@ class Netty(private val port: Int = 8000, override val stopMode: StopMode) : Pol
 
         private val masterGroup = MultiThreadIoEventLoopGroup(0, NioIoHandler.newFactory())
         private val workerGroup = MultiThreadIoEventLoopGroup(0, NioIoHandler.newFactory())
-        private val childHandler = Http4kChannelInitializer(ws, http, MAX_REQUEST_SIZE)
+        private val childHandler = Http4kChannelInitializer(ws, http, MAX_REQUEST_SIZE, MAX_REQUEST_HEADER_SIZE)
 
         private var closeFuture: ChannelFuture? = null
         private lateinit var address: InetSocketAddress

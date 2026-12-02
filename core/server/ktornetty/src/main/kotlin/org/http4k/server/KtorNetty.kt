@@ -2,6 +2,7 @@ package org.http4k.server
 
 import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.install
+import io.ktor.server.engine.connector
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +21,10 @@ class KtorNetty(val port: Int = 8000, override val stopMode: ServerConfig.StopMo
     constructor(port: Int = 8000) : this(port, Immediate)
 
     override fun toServer(http: HttpHandler): Http4kServer = object : Http4kServer {
-        private val engine = embeddedServer(Netty, port) {
+        private val engine = embeddedServer(Netty, configure = {
+            connector { port = this@KtorNetty.port }
+            maxHeaderSize = MAX_REQUEST_HEADER_SIZE
+        }) {
             install(createApplicationPlugin(name = "http4k") {
                 onCall {
                     withContext(Dispatchers.IO) {

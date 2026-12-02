@@ -113,6 +113,11 @@ abstract class ServerContract(
             },
             "/no-content" bind GET to {
                 Response(NO_CONTENT)
+            },
+            "/header-lengths" bind GET to { request: Request ->
+                Response(OK).body(
+                    listOf("Authorization", "DPoP").joinToString("\n") { "$it: ${request.header(it)?.length}" }
+                )
             }
         )
 
@@ -347,6 +352,18 @@ abstract class ServerContract(
             client(Request(GET, "$baseUrl/v1/foo//bar")).bodyString().lowercase(),
             !containsSubstring("exception")
         )
+    }
+
+    @Test
+    open fun `accepts post-quantum sized request headers`() {
+        val response = client(
+            Request(GET, "$baseUrl/header-lengths")
+                .header("Authorization", "DPoP " + "a".repeat(4850))
+                .header("DPoP", "b".repeat(8300))
+        )
+
+        assertThat(response.status, equalTo(OK))
+        assertThat(response.bodyString(), equalTo("Authorization: 4855\nDPoP: 8300"))
     }
 
     @Test

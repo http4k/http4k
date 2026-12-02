@@ -21,7 +21,7 @@ class Ratpack(port: Int = 8000, stopMode: StopMode) : ServerConfig {
         if (stopMode is Graceful) throw UnsupportedStopMode(stopMode)
     }
 
-    private val serverConfig = builder().connectQueueSize(1000).port(port)
+    private val serverConfig = builder().connectQueueSize(1000).maxHeaderSize(MAX_REQUEST_HEADER_SIZE).port(port)
 
     override fun toServer(http: HttpHandler) = object : Http4kServer {
         val server = RatpackServer.of { server: RatpackServerSpec ->

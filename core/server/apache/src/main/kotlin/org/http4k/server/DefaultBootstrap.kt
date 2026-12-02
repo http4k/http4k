@@ -1,5 +1,6 @@
 package org.http4k.server
 
+import org.apache.hc.core5.http.config.Http1Config
 import org.apache.hc.core5.http.impl.bootstrap.ServerBootstrap
 import org.apache.hc.core5.http.impl.routing.RequestRouter
 import org.apache.hc.core5.http.io.HttpRequestHandler
@@ -13,6 +14,7 @@ fun defaultBootstrap(port: Int, http: HttpHandler, canonicalHostname: String): S
     return ServerBootstrap.bootstrap()
         .setListenerPort(port)
         .setCanonicalHostName(canonicalHostname)
+        .setHttp1Config(Http1Config.custom().setMaxLineLength(MAX_REQUEST_HEADER_SIZE).build())
         .setSocketConfig(
             SocketConfig.custom()
                 .setTcpNoDelay(true)

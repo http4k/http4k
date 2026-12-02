@@ -33,6 +33,8 @@ interface ServerConfig {
     fun toServer(http: HttpHandler): Http4kServer
 }
 
+const val MAX_REQUEST_HEADER_SIZE = 32 * 1024
+
 fun Http4kServer.uri(baseUri: Uri = Uri.of("http://localhost:${port()}")) = baseUri.port(port())
 
 fun HttpHandler.asServer(config: ServerConfig): Http4kServer = config.toServer(this)
