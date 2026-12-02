@@ -26,7 +26,7 @@ import org.http4k.connect.amazon.kms.action.Signed
 import org.http4k.connect.amazon.kms.action.Verify
 import org.http4k.connect.amazon.kms.action.VerifyResult
 import org.http4k.connect.amazon.kms.model.CustomerMasterKeySpec
-import org.http4k.connect.amazon.kms.model.CustomerMasterKeySpec.SYMMETRIC_DEFAULT
+import org.http4k.connect.amazon.kms.model.CustomerMasterKeySpec.Companion.SYMMETRIC_DEFAULT
 import org.http4k.connect.amazon.kms.model.EncryptionAlgorithm
 import org.http4k.connect.amazon.kms.model.KeyEntry
 import org.http4k.connect.amazon.kms.model.KeyMetadata
@@ -56,8 +56,7 @@ fun AwsJsonFake.createKey(keys: Storage<StoredCMK>, crypto: Provider, random: Se
         CustomerMasterKeySpec.ECC_NIST_P256 -> KeyPairGenerator.getInstance("ECDSA", crypto).apply { initialize(256, random) }
         CustomerMasterKeySpec.ECC_NIST_P384 -> KeyPairGenerator.getInstance("ECDSA", crypto).apply { initialize(384, random) }
         CustomerMasterKeySpec.ECC_NIST_P521 -> KeyPairGenerator.getInstance("ECDSA", crypto).apply { initialize(521, random) }
-        CustomerMasterKeySpec.ECC_SECG_P256K1 -> null
-        SYMMETRIC_DEFAULT -> null
+        else -> null
     }?.generateKeyPair()
 
     val storedCMK = StoredCMK(
@@ -138,7 +137,7 @@ fun AwsJsonFake.sign(keys: Storage<StoredCMK>, crypto: Provider) = route<Sign> {
 
 private fun signTheBytes(req: Sign, key: PrivateKey) =
     KMS_ALGORITHMS[req.SigningAlgorithm]?.sign(key, req.Message)
-        ?: Base64Blob.encode(req.SigningAlgorithm.name + req.Message.decoded().take(50))
+        ?: Base64Blob.encode(req.SigningAlgorithm.value + req.Message.decoded().take(50))
 
 fun AwsJsonFake.verify(keys: Storage<StoredCMK>, crypto: Provider) =
     route<Verify>(
@@ -158,7 +157,7 @@ private fun verifyTheBytes(req: Verify, key: java.security.PublicKey): Boolean {
     val alg = KMS_ALGORITHMS[req.SigningAlgorithm]
     return alg
         ?.verify(key, req.Message, req.Signature)
-        ?: req.Signature.decoded().startsWith(req.SigningAlgorithm.name)
+        ?: req.Signature.decoded().startsWith(req.SigningAlgorithm.value)
 }
 
 fun KMSKeyId.toArn() = when {

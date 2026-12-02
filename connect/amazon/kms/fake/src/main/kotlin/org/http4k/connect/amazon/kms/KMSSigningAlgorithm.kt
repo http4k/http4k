@@ -1,15 +1,15 @@
 package org.http4k.connect.amazon.kms
 
 import org.bouncycastle.jce.provider.BouncyCastleProvider
-import org.http4k.connect.amazon.kms.model.SigningAlgorithm.ECDSA_SHA_256
-import org.http4k.connect.amazon.kms.model.SigningAlgorithm.ECDSA_SHA_384
-import org.http4k.connect.amazon.kms.model.SigningAlgorithm.ECDSA_SHA_512
-import org.http4k.connect.amazon.kms.model.SigningAlgorithm.RSASSA_PKCS1_V1_5_SHA_256
-import org.http4k.connect.amazon.kms.model.SigningAlgorithm.RSASSA_PKCS1_V1_5_SHA_384
-import org.http4k.connect.amazon.kms.model.SigningAlgorithm.RSASSA_PKCS1_V1_5_SHA_512
-import org.http4k.connect.amazon.kms.model.SigningAlgorithm.RSASSA_PSS_SHA_256
-import org.http4k.connect.amazon.kms.model.SigningAlgorithm.RSASSA_PSS_SHA_384
-import org.http4k.connect.amazon.kms.model.SigningAlgorithm.RSASSA_PSS_SHA_512
+import org.http4k.connect.amazon.kms.model.SigningAlgorithm.Companion.ECDSA_SHA_256
+import org.http4k.connect.amazon.kms.model.SigningAlgorithm.Companion.ECDSA_SHA_384
+import org.http4k.connect.amazon.kms.model.SigningAlgorithm.Companion.ECDSA_SHA_512
+import org.http4k.connect.amazon.kms.model.SigningAlgorithm.Companion.RSASSA_PKCS1_V1_5_SHA_256
+import org.http4k.connect.amazon.kms.model.SigningAlgorithm.Companion.RSASSA_PKCS1_V1_5_SHA_384
+import org.http4k.connect.amazon.kms.model.SigningAlgorithm.Companion.RSASSA_PKCS1_V1_5_SHA_512
+import org.http4k.connect.amazon.kms.model.SigningAlgorithm.Companion.RSASSA_PSS_SHA_256
+import org.http4k.connect.amazon.kms.model.SigningAlgorithm.Companion.RSASSA_PSS_SHA_384
+import org.http4k.connect.amazon.kms.model.SigningAlgorithm.Companion.RSASSA_PSS_SHA_512
 import org.http4k.connect.model.Base64Blob
 import java.security.PrivateKey
 import java.security.PublicKey

@@ -1,10 +1,14 @@
 package org.http4k.connect.amazon.kms.model
 
-import se.ansman.kotshi.JsonSerializable
+import dev.forkhandles.values.NonBlankStringValueFactory
+import dev.forkhandles.values.StringValue
 
-@JsonSerializable
-enum class EncryptionAlgorithm {
-    SYMMETRIC_DEFAULT,
-    RSAES_OAEP_SHA_1,
-    RSAES_OAEP_SHA_256
+class EncryptionAlgorithm private constructor(value: String) : StringValue(value) {
+    companion object : NonBlankStringValueFactory<EncryptionAlgorithm>(::EncryptionAlgorithm) {
+        @JvmField val SYMMETRIC_DEFAULT = of("SYMMETRIC_DEFAULT")
+
+        @JvmField val RSAES_OAEP_SHA_1 = of("RSAES_OAEP_SHA_1")
+
+        @JvmField val RSAES_OAEP_SHA_256 = of("RSAES_OAEP_SHA_256")
+    }
 }

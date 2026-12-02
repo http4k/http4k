@@ -1,9 +1,12 @@
 package org.http4k.connect.amazon.kms.model
 
-import se.ansman.kotshi.JsonSerializable
+import dev.forkhandles.values.NonBlankStringValueFactory
+import dev.forkhandles.values.StringValue
 
-@JsonSerializable
-enum class KeyUsage {
-    SIGN_VERIFY,
-    ENCRYPT_DECRYPT
+class KeyUsage private constructor(value: String) : StringValue(value) {
+    companion object : NonBlankStringValueFactory<KeyUsage>(::KeyUsage) {
+        @JvmField val SIGN_VERIFY = of("SIGN_VERIFY")
+
+        @JvmField val ENCRYPT_DECRYPT = of("ENCRYPT_DECRYPT")
+    }
 }

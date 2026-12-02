@@ -13,8 +13,8 @@ import org.http4k.connect.amazon.kms.action.KeyCreated
 import org.http4k.connect.amazon.kms.createKey
 import org.http4k.connect.amazon.kms.decrypt
 import org.http4k.connect.amazon.kms.encrypt
-import org.http4k.connect.amazon.kms.model.CustomerMasterKeySpec.ECC_NIST_P384
-import org.http4k.connect.amazon.kms.model.KeyUsage.ENCRYPT_DECRYPT
+import org.http4k.connect.amazon.kms.model.CustomerMasterKeySpec.Companion.ECC_NIST_P384
+import org.http4k.connect.amazon.kms.model.KeyUsage.Companion.ENCRYPT_DECRYPT
 import org.http4k.connect.model.Base64Blob
 import org.http4k.core.HttpHandler
 import org.http4k.filter.debug

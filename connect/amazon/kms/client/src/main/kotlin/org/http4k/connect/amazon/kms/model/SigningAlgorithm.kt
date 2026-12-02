@@ -1,16 +1,26 @@
 package org.http4k.connect.amazon.kms.model
 
-import se.ansman.kotshi.JsonSerializable
+import dev.forkhandles.values.NonBlankStringValueFactory
+import dev.forkhandles.values.StringValue
 
-@JsonSerializable
-enum class SigningAlgorithm {
-    RSASSA_PSS_SHA_256,
-    RSASSA_PSS_SHA_384,
-    RSASSA_PSS_SHA_512,
-    RSASSA_PKCS1_V1_5_SHA_256,
-    RSASSA_PKCS1_V1_5_SHA_384,
-    RSASSA_PKCS1_V1_5_SHA_512,
-    ECDSA_SHA_256,
-    ECDSA_SHA_384,
-    ECDSA_SHA_512
+class SigningAlgorithm private constructor(value: String) : StringValue(value) {
+    companion object : NonBlankStringValueFactory<SigningAlgorithm>(::SigningAlgorithm) {
+        @JvmField val RSASSA_PSS_SHA_256 = of("RSASSA_PSS_SHA_256")
+
+        @JvmField val RSASSA_PSS_SHA_384 = of("RSASSA_PSS_SHA_384")
+
+        @JvmField val RSASSA_PSS_SHA_512 = of("RSASSA_PSS_SHA_512")
+
+        @JvmField val RSASSA_PKCS1_V1_5_SHA_256 = of("RSASSA_PKCS1_V1_5_SHA_256")
+
+        @JvmField val RSASSA_PKCS1_V1_5_SHA_384 = of("RSASSA_PKCS1_V1_5_SHA_384")
+
+        @JvmField val RSASSA_PKCS1_V1_5_SHA_512 = of("RSASSA_PKCS1_V1_5_SHA_512")
+
+        @JvmField val ECDSA_SHA_256 = of("ECDSA_SHA_256")
+
+        @JvmField val ECDSA_SHA_384 = of("ECDSA_SHA_384")
+
+        @JvmField val ECDSA_SHA_512 = of("ECDSA_SHA_512")
+    }
 }

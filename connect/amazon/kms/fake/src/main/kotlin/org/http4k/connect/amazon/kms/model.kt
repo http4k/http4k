@@ -51,9 +51,7 @@ val StoredCMK.signingAlgorithms
             SigningAlgorithm.ECDSA_SHA_512
         )
 
-        CustomerMasterKeySpec.ECC_SECG_P256K1 -> emptyList()
-
-        CustomerMasterKeySpec.SYMMETRIC_DEFAULT -> emptyList()
+        else -> emptyList()
     }
 
 private fun StoredCMK.keyFactory(crypto: Provider) = when (keySpec) {
@@ -67,9 +65,7 @@ private fun StoredCMK.keyFactory(crypto: Provider) = when (keySpec) {
         crypto
     )
 
-    CustomerMasterKeySpec.ECC_SECG_P256K1 -> null
-
-    CustomerMasterKeySpec.SYMMETRIC_DEFAULT -> null
+    else -> null
 }
 
 fun StoredCMK.loadPublicKey(crypto: Provider) = publicKeyContent?.keySpec

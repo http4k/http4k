@@ -42,4 +42,6 @@ private fun SigningAlgorithm.genKeyPair() = when (this) {
     SigningAlgorithm.ECDSA_SHA_256, SigningAlgorithm.ECDSA_SHA_384, SigningAlgorithm.ECDSA_SHA_512 -> {
         KeyPairGenerator.getInstance("ECDSA", BouncyCastleProvider()).apply { initialize(521) }.generateKeyPair()
     }
+
+    else -> error("no key pair for $this")
 }
