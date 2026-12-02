@@ -9,12 +9,15 @@ import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.http4k.connect.amazon.AwsContract
 import org.http4k.connect.amazon.core.model.KMSKeyId
 import org.http4k.connect.amazon.core.model.toARN
+import org.http4k.connect.amazon.kms.model.CustomerMasterKeySpec
+import org.http4k.connect.amazon.kms.model.CustomerMasterKeySpec.Companion.ECC_NIST_P256
 import org.http4k.connect.amazon.kms.model.CustomerMasterKeySpec.Companion.ECC_NIST_P521
 import org.http4k.connect.amazon.kms.model.CustomerMasterKeySpec.Companion.RSA_2048
 import org.http4k.connect.amazon.kms.model.CustomerMasterKeySpec.Companion.RSA_3072
 import org.http4k.connect.amazon.kms.model.EncryptionAlgorithm.Companion.RSAES_OAEP_SHA_256
 import org.http4k.connect.amazon.kms.model.KeyUsage.Companion.ENCRYPT_DECRYPT
 import org.http4k.connect.amazon.kms.model.KeyUsage.Companion.SIGN_VERIFY
+import org.http4k.connect.amazon.kms.model.SigningAlgorithm.Companion.ECDSA_SHA_256
 import org.http4k.connect.amazon.kms.model.SigningAlgorithm.Companion.ECDSA_SHA_512
 import org.http4k.connect.amazon.kms.model.SigningAlgorithm.Companion.RSASSA_PKCS1_V1_5_SHA_256
 import org.http4k.connect.amazon.kms.model.SigningAlgorithm.Companion.RSASSA_PSS_SHA_256
@@ -216,6 +219,24 @@ interface KMSContract : AwsContract {
             kms.scheduleKeyDeletion(key1, 7)
             kms.scheduleKeyDeletion(key2, 7).successValue()
         }
+    }
+
+    @Test
+    fun `an elliptic curve key signs with the one algorithm for its curve`() {
+        val keyId = kms.createKey(ECC_NIST_P256, SIGN_VERIFY).successValue().KeyMetadata.KeyId
+
+        try {
+            assertThat(kms.getPublicKey(keyId).successValue().SigningAlgorithms, equalTo(listOf(ECDSA_SHA_256)))
+        } finally {
+            kms.scheduleKeyDeletion(keyId, 7).successValue()
+        }
+    }
+
+    @Test
+    fun `cannot create a key with an unsupported key spec`() {
+        val failure = kms.createKey(CustomerMasterKeySpec.of("NOT_A_SPEC"), SIGN_VERIFY).failureOrNull()
+
+        assertThat(failure!!.status, equalTo(BAD_REQUEST))
     }
 
     @Test

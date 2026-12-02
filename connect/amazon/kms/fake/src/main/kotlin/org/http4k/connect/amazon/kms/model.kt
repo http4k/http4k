@@ -2,12 +2,11 @@ package org.http4k.connect.amazon.kms
 
 import org.http4k.connect.amazon.core.model.ARN
 import org.http4k.connect.amazon.core.model.KMSKeyId
+import org.http4k.connect.amazon.kms.KMSKeySpec.Companion.KMS_KEY_SPECS
 import org.http4k.connect.amazon.kms.model.CustomerMasterKeySpec
 import org.http4k.connect.amazon.kms.model.KeyUsage
-import org.http4k.connect.amazon.kms.model.SigningAlgorithm
 import org.http4k.connect.model.Base64Blob
 import org.http4k.connect.model.Timestamp
-import java.security.KeyFactory
 import java.security.Provider
 import java.security.spec.PKCS8EncodedKeySpec
 import java.security.spec.X509EncodedKeySpec
@@ -35,38 +34,9 @@ val EncryptionKeyContent.keySpec
     }
 
 val StoredCMK.signingAlgorithms
-    get() = when (keySpec) {
-        CustomerMasterKeySpec.RSA_2048, CustomerMasterKeySpec.RSA_3072, CustomerMasterKeySpec.RSA_4096 -> listOf(
-            SigningAlgorithm.RSASSA_PKCS1_V1_5_SHA_256,
-            SigningAlgorithm.RSASSA_PKCS1_V1_5_SHA_384,
-            SigningAlgorithm.RSASSA_PKCS1_V1_5_SHA_512,
-            SigningAlgorithm.RSASSA_PSS_SHA_256,
-            SigningAlgorithm.RSASSA_PSS_SHA_384,
-            SigningAlgorithm.RSASSA_PSS_SHA_512
-        )
+    get() = KMS_KEY_SPECS.getValue(keySpec).signingAlgorithms
 
-        CustomerMasterKeySpec.ECC_NIST_P256, CustomerMasterKeySpec.ECC_NIST_P384, CustomerMasterKeySpec.ECC_NIST_P521 -> listOf(
-            SigningAlgorithm.ECDSA_SHA_256,
-            SigningAlgorithm.ECDSA_SHA_384,
-            SigningAlgorithm.ECDSA_SHA_512
-        )
-
-        else -> emptyList()
-    }
-
-private fun StoredCMK.keyFactory(crypto: Provider) = when (keySpec) {
-    CustomerMasterKeySpec.RSA_2048, CustomerMasterKeySpec.RSA_3072, CustomerMasterKeySpec.RSA_4096 -> KeyFactory.getInstance(
-        "RSA",
-        crypto
-    )
-
-    CustomerMasterKeySpec.ECC_NIST_P256, CustomerMasterKeySpec.ECC_NIST_P384, CustomerMasterKeySpec.ECC_NIST_P521 -> KeyFactory.getInstance(
-        "ECDSA",
-        crypto
-    )
-
-    else -> null
-}
+private fun StoredCMK.keyFactory(crypto: Provider) = KMS_KEY_SPECS.getValue(keySpec).keyFactory(crypto)
 
 fun StoredCMK.loadPublicKey(crypto: Provider) = publicKeyContent?.keySpec
     ?.let { keyFactory(crypto)?.generatePublic(it) }

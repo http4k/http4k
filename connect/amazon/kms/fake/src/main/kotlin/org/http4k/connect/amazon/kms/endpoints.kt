@@ -1,11 +1,13 @@
 package org.http4k.connect.amazon.kms
 
 import org.http4k.connect.amazon.AwsJsonFake
+import org.http4k.connect.amazon.JsonError
 import org.http4k.connect.amazon.core.model.ARN
 import org.http4k.connect.amazon.core.model.AwsAccount
 import org.http4k.connect.amazon.core.model.AwsService
 import org.http4k.connect.amazon.core.model.KMSKeyId
 import org.http4k.connect.amazon.core.model.Region
+import org.http4k.connect.amazon.kms.KMSKeySpec.Companion.KMS_KEY_SPECS
 import org.http4k.connect.amazon.kms.KMSSigningAlgorithm.Companion.KMS_ALGORITHMS
 import org.http4k.connect.amazon.kms.action.CreateKey
 import org.http4k.connect.amazon.kms.action.Decrypt
@@ -38,7 +40,6 @@ import org.http4k.core.Response
 import org.http4k.core.Status.Companion.BAD_REQUEST
 import org.http4k.core.Status.Companion.OK
 import org.http4k.util.Hex
-import java.security.KeyPairGenerator
 import java.security.PrivateKey
 import java.security.Provider
 import java.security.SecureRandom
@@ -48,16 +49,8 @@ import kotlin.byteArrayOf
 fun AwsJsonFake.createKey(keys: Storage<StoredCMK>, crypto: Provider, random: SecureRandom) = route<CreateKey> {
     val keyId = byteArrayOf(8).also(random::nextBytes).let(Hex::hex).let(KMSKeyId::parse)
     val keySpec = it.KeySpec ?: SYMMETRIC_DEFAULT
-
-    val keyPair = when (keySpec) {
-        CustomerMasterKeySpec.RSA_2048 -> KeyPairGenerator.getInstance("RSA").apply { initialize(2048, random) }
-        CustomerMasterKeySpec.RSA_3072 -> KeyPairGenerator.getInstance("RSA").apply { initialize(3072, random) }
-        CustomerMasterKeySpec.RSA_4096 -> KeyPairGenerator.getInstance("RSA").apply { initialize(4096, random) }
-        CustomerMasterKeySpec.ECC_NIST_P256 -> KeyPairGenerator.getInstance("ECDSA", crypto).apply { initialize(256, random) }
-        CustomerMasterKeySpec.ECC_NIST_P384 -> KeyPairGenerator.getInstance("ECDSA", crypto).apply { initialize(384, random) }
-        CustomerMasterKeySpec.ECC_NIST_P521 -> KeyPairGenerator.getInstance("ECDSA", crypto).apply { initialize(521, random) }
-        else -> null
-    }?.generateKeyPair()
+    val spec = KMS_KEY_SPECS[keySpec] ?: return@route unsupported(keySpec)
+    val keyPair = spec.keyPair(crypto, random)
 
     val storedCMK = StoredCMK(
         keyId = keyId,
@@ -164,3 +157,9 @@ fun KMSKeyId.toArn() = when {
     value.startsWith("arn") -> ARN.of(value)
     else -> ARN.of(AwsService.of("kms"), Region.of("ldn-north-1"), AwsAccount.of("0"), "key", this)
 }
+
+private fun unsupported(keySpec: CustomerMasterKeySpec) = JsonError(
+    "ValidationException",
+    "1 validation error detected: Value '$keySpec' at 'keySpec' failed to satisfy constraint: " +
+        "Member must satisfy enum value set: ${KMS_KEY_SPECS.keys}"
+)
