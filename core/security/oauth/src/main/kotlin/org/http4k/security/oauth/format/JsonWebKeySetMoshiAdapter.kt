@@ -25,14 +25,13 @@ object JsonWebKeySetMoshiAdapter : TypedJsonAdapterFactory<JsonWebKeySet>(JsonWe
                         string("use", use)
                         string("kid", kid)
                         string("alg", alg)
+                        strings("key_ops", key_ops)
                         string("n", n)
                         string("e", e)
-                        key.x5c?.let {
-                            name("x5c")
-                            beginArray()
-                            it.forEach { cert -> value(cert) }
-                            endArray()
-                        }
+                        string("crv", crv)
+                        string("x", x)
+                        string("y", y)
+                        strings("x5c", x5c)
                         string("x5t", x5t)
                         string("x5t#S256", `x5t#S256`)
                     }
@@ -67,44 +66,54 @@ object JsonWebKeySetMoshiAdapter : TypedJsonAdapterFactory<JsonWebKeySet>(JsonWe
         return JsonWebKeySet(keys)
     }
 
+    private val stringMembers = setOf("kty", "use", "kid", "alg", "n", "e", "crv", "x", "y", "x5t", "x5t#S256")
+    private val listMembers = setOf("key_ops", "x5c")
+
     private fun JsonReader.readKey(): JsonWebKey {
-        val values = mutableMapOf<String, Any?>()
+        val strings = mutableMapOf<String, String?>()
+        val lists = mutableMapOf<String, List<String>>()
 
         beginObject()
         while (hasNext()) {
             when (val name = nextName()) {
-                "x5c" -> {
-                    val certs = mutableListOf<String>()
-                    beginArray()
-                    while (hasNext()) {
-                        certs.add(nextString())
-                    }
-                    endArray()
-                    values[name] = certs
-                }
-
-                else -> values[name] = stringOrNull()
+                in stringMembers -> strings[name] = stringOrNull()
+                in listMembers -> lists[name] = readStrings()
+                else -> skipValue()
             }
         }
         endObject()
 
-        return with(values) {
-            JsonWebKey(
-                kty = string("kty") ?: throw JsonDataException("kty was null"),
-                use = string("use"),
-                kid = string("kid"),
-                alg = string("alg"),
-                n = string("n"),
-                e = string("e"),
-                x5c = list("x5c"),
-                x5t = string("x5t"),
-                `x5t#S256` = string("x5t#S256")
-            )
-        }
+        return JsonWebKey(
+            kty = strings["kty"] ?: throw JsonDataException("kty was null"),
+            use = strings["use"],
+            kid = strings["kid"],
+            alg = strings["alg"],
+            n = strings["n"],
+            e = strings["e"],
+            x5c = lists["x5c"],
+            x5t = strings["x5t"],
+            `x5t#S256` = strings["x5t#S256"],
+            key_ops = lists["key_ops"],
+            crv = strings["crv"],
+            x = strings["x"],
+            y = strings["y"]
+        )
     }
 
-    private fun Map<String, Any?>.string(name: String): String? = this[name] as? String
+    private fun JsonReader.readStrings(): List<String> {
+        val values = mutableListOf<String>()
+        beginArray()
+        while (hasNext()) values.add(nextString())
+        endArray()
+        return values
+    }
 
-    @Suppress("UNCHECKED_CAST")
-    private fun Map<String, Any?>.list(name: String): List<String>? = this[name] as? List<String>
+    private fun JsonWriter.strings(name: String, values: List<String>?) {
+        values?.let {
+            name(name)
+            beginArray()
+            it.forEach(::value)
+            endArray()
+        }
+    }
 }

@@ -1,0 +1,23 @@
+{
+  "keys": [
+    {
+      "kty": "EC",
+      "use": "sig",
+      "kid": "ec-1",
+      "alg": "ES256",
+      "key_ops": [
+        "verify"
+      ],
+      "crv": "P-256",
+      "x": "x-value",
+      "y": "y-value"
+    },
+    {
+      "kty": "OKP",
+      "kid": "okp-1",
+      "alg": "EdDSA",
+      "crv": "Ed25519",
+      "x": "x-value"
+    }
+  ]
+}

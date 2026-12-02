@@ -9,5 +9,9 @@ data class JsonWebKey(
     val e: String? = null,
     val x5c: List<String>? = null,
     val x5t: String? = null,
-    val `x5t#S256`: String? = null
+    val `x5t#S256`: String? = null,
+    val key_ops: List<String>? = null,
+    val crv: String? = null,
+    val x: String? = null,
+    val y: String? = null
 )
