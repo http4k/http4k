@@ -27,12 +27,16 @@ import org.http4k.connect.amazon.kms.action.Sign
 import org.http4k.connect.amazon.kms.action.Signed
 import org.http4k.connect.amazon.kms.action.Verify
 import org.http4k.connect.amazon.kms.action.VerifyResult
-import org.http4k.connect.amazon.kms.model.CustomerMasterKeySpec
-import org.http4k.connect.amazon.kms.model.CustomerMasterKeySpec.Companion.SYMMETRIC_DEFAULT
 import org.http4k.connect.amazon.kms.model.EncryptionAlgorithm
 import org.http4k.connect.amazon.kms.model.KeyEntry
 import org.http4k.connect.amazon.kms.model.KeyMetadata
+import org.http4k.connect.amazon.kms.model.KeySpec
+import org.http4k.connect.amazon.kms.model.KeySpec.Companion.SYMMETRIC_DEFAULT
 import org.http4k.connect.amazon.kms.model.KeyUsage
+import org.http4k.connect.amazon.kms.model.MessageType
+import org.http4k.connect.amazon.kms.model.MessageType.Companion.EXTERNAL_MU
+import org.http4k.connect.amazon.kms.model.MessageType.Companion.RAW
+import org.http4k.connect.amazon.kms.model.SigningAlgorithm
 import org.http4k.connect.model.Base64Blob
 import org.http4k.connect.model.Timestamp
 import org.http4k.connect.storage.Storage
@@ -40,7 +44,6 @@ import org.http4k.core.Response
 import org.http4k.core.Status.Companion.BAD_REQUEST
 import org.http4k.core.Status.Companion.OK
 import org.http4k.util.Hex
-import java.security.PrivateKey
 import java.security.Provider
 import java.security.SecureRandom
 import kotlin.byteArrayOf
@@ -67,7 +70,7 @@ fun AwsJsonFake.createKey(keys: Storage<StoredCMK>, crypto: Provider, random: Se
 
     keys[storedCMK.arn.value] = storedCMK
 
-    KeyCreated(KeyMetadata(storedCMK.keyId, storedCMK.arn, AwsAccount.of("0"), it.KeyUsage))
+    KeyCreated(storedCMK.metadata())
 }
 
 fun AwsJsonFake.listKeys(keys: Storage<StoredCMK>) = route<ListKeys> {
@@ -80,9 +83,19 @@ fun AwsJsonFake.listKeys(keys: Storage<StoredCMK>) = route<ListKeys> {
 
 fun AwsJsonFake.describeKey(keys: Storage<StoredCMK>) = route<DescribeKey> { req ->
     keys[req.KeyId.toArn().value]?.let {
-        KeyDescription(KeyMetadata(it.keyId, it.arn, AwsAccount.of("0"), it.keyUsage))
+        KeyDescription(it.metadata())
     }
 }
+
+private fun StoredCMK.metadata() = KeyMetadata(
+    KeyId = keyId,
+    Arn = arn,
+    AWSAccountId = AwsAccount.of("0"),
+    KeyUsage = keyUsage,
+    SigningAlgorithms = signingAlgorithms.ifEmpty { null },
+    CustomerMasterKeySpec = keySpec,
+    KeySpec = keySpec
+)
 
 fun AwsJsonFake.decrypt(keys: Storage<StoredCMK>) = route<Decrypt> { req ->
     keys[req.KeyId.toArn().value]?.let {
@@ -121,16 +134,16 @@ fun AwsJsonFake.scheduleKeyDeletion(keys: Storage<StoredCMK>) = route<ScheduleKe
 
 fun AwsJsonFake.sign(keys: Storage<StoredCMK>, crypto: Provider) = route<Sign> { req ->
     keys[req.KeyId.toArn().value]?.let {
-        Signed(
-            KMSKeyId.of(it.arn),
-            signTheBytes(req, it.loadPrivateKey(crypto)!!), req.SigningAlgorithm
-        )
+        val messageType = req.MessageType ?: RAW
+        it.refusal(req.SigningAlgorithm, messageType, req.Message)
+            ?: Signed(
+                KMSKeyId.of(it.arn),
+                KMS_ALGORITHMS.getValue(req.SigningAlgorithm)
+                    .sign(it.loadPrivateKey(crypto)!!, req.Message, messageType),
+                req.SigningAlgorithm
+            )
     }
 }
-
-private fun signTheBytes(req: Sign, key: PrivateKey) =
-    KMS_ALGORITHMS[req.SigningAlgorithm]?.sign(key, req.Message)
-        ?: Base64Blob.encode(req.SigningAlgorithm.value + req.Message.decoded().take(50))
 
 fun AwsJsonFake.verify(keys: Storage<StoredCMK>, crypto: Provider) =
     route<Verify>(
@@ -142,15 +155,36 @@ fun AwsJsonFake.verify(keys: Storage<StoredCMK>, crypto: Provider) =
         }
     ) { req ->
         keys[req.KeyId.toArn().value]?.let {
-            VerifyResult(req.KeyId, verifyTheBytes(req, it.loadPublicKey(crypto)!!), req.SigningAlgorithm)
+            val messageType = req.MessageType ?: RAW
+            it.refusal(req.SigningAlgorithm, messageType, req.Message)
+                ?: VerifyResult(
+                    req.KeyId,
+                    KMS_ALGORITHMS.getValue(req.SigningAlgorithm)
+                        .verify(it.loadPublicKey(crypto)!!, req.Message, req.Signature, messageType),
+                    req.SigningAlgorithm
+                )
         }
     }
 
-private fun verifyTheBytes(req: Verify, key: java.security.PublicKey): Boolean {
-    val alg = KMS_ALGORITHMS[req.SigningAlgorithm]
-    return alg
-        ?.verify(key, req.Message, req.Signature)
-        ?: req.Signature.decoded().startsWith(req.SigningAlgorithm.value)
+private fun StoredCMK.refusal(algorithm: SigningAlgorithm, messageType: MessageType, message: Base64Blob): JsonError? {
+    val size = message.decodedBytes().size
+    return when {
+        size > 4096 -> JsonError(
+            "ValidationException",
+            "1 validation error detected: Value at 'message' failed to satisfy constraint: Member must have length less than or equal to 4096"
+        )
+
+        algorithm !in signingAlgorithms ->
+            JsonError("InvalidKeyUsageException", "Algorithm $algorithm is incompatible with key spec $keySpec.")
+
+        messageType !in spec.messageTypes ->
+            JsonError("ValidationException", "Message type $messageType is incompatible with key spec $keySpec.")
+
+        messageType == EXTERNAL_MU && size != 64 ->
+            JsonError("ValidationException", "External Mu is invalid length for algorithm $algorithm.")
+
+        else -> null
+    }
 }
 
 fun KMSKeyId.toArn() = when {
@@ -158,7 +192,7 @@ fun KMSKeyId.toArn() = when {
     else -> ARN.of(AwsService.of("kms"), Region.of("ldn-north-1"), AwsAccount.of("0"), "key", this)
 }
 
-private fun unsupported(keySpec: CustomerMasterKeySpec) = JsonError(
+private fun unsupported(keySpec: KeySpec) = JsonError(
     "ValidationException",
     "1 validation error detected: Value '$keySpec' at 'keySpec' failed to satisfy constraint: " +
         "Member must satisfy enum value set: ${KMS_KEY_SPECS.keys}"

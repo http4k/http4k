@@ -3,8 +3,8 @@ package org.http4k.connect.amazon.kms.action
 import org.http4k.connect.Http4kConnectAction
 import org.http4k.connect.amazon.core.model.KMSKeyId
 import org.http4k.connect.amazon.kms.KMSAction
-import org.http4k.connect.amazon.kms.model.CustomerMasterKeySpec
 import org.http4k.connect.amazon.kms.model.EncryptionAlgorithm
+import org.http4k.connect.amazon.kms.model.KeySpec
 import org.http4k.connect.amazon.kms.model.KeyUsage
 import org.http4k.connect.amazon.kms.model.SigningAlgorithm
 import org.http4k.connect.model.Base64Blob
@@ -20,7 +20,7 @@ data class GetPublicKey(
 @JsonSerializable
 data class PublicKey(
     val KeyId: KMSKeyId,
-    val KeySpec: CustomerMasterKeySpec,
+    val KeySpec: KeySpec,
     val KeyUsage: KeyUsage,
     val PublicKey: Base64Blob,
     val EncryptionAlgorithms: List<EncryptionAlgorithm>? = null,

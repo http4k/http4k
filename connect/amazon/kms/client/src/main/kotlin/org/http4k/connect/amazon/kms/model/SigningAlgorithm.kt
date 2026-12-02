@@ -22,5 +22,13 @@ class SigningAlgorithm private constructor(value: String) : StringValue(value) {
         @JvmField val ECDSA_SHA_384 = of("ECDSA_SHA_384")
 
         @JvmField val ECDSA_SHA_512 = of("ECDSA_SHA_512")
+
+        @JvmField val ED25519_SHA_512 = of("ED25519_SHA_512")
+
+        @JvmField val ED25519_PH_SHA_512 = of("ED25519_PH_SHA_512")
+
+        @JvmField val SM2DSA = of("SM2DSA")
+
+        @JvmField val ML_DSA_SHAKE_256 = of("ML_DSA_SHAKE_256")
     }
 }

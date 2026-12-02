@@ -3,7 +3,7 @@ package org.http4k.connect.amazon.kms
 import org.http4k.connect.amazon.core.model.ARN
 import org.http4k.connect.amazon.core.model.KMSKeyId
 import org.http4k.connect.amazon.kms.KMSKeySpec.Companion.KMS_KEY_SPECS
-import org.http4k.connect.amazon.kms.model.CustomerMasterKeySpec
+import org.http4k.connect.amazon.kms.model.KeySpec
 import org.http4k.connect.amazon.kms.model.KeyUsage
 import org.http4k.connect.model.Base64Blob
 import org.http4k.connect.model.Timestamp
@@ -15,7 +15,7 @@ data class StoredCMK(
     val keyId: KMSKeyId,
     val arn: ARN,
     val keyUsage: KeyUsage,
-    val keySpec: CustomerMasterKeySpec,
+    val keySpec: KeySpec,
     val privateKeyContent: EncryptionKeyContent?,
     val publicKeyContent: EncryptionKeyContent?,
     val deletion: Timestamp? = null
@@ -33,10 +33,13 @@ val EncryptionKeyContent.keySpec
         else -> error("Unsupported format: $format")
     }
 
-val StoredCMK.signingAlgorithms
-    get() = KMS_KEY_SPECS.getValue(keySpec).signingAlgorithms
+val StoredCMK.spec
+    get() = KMS_KEY_SPECS.getValue(keySpec)
 
-private fun StoredCMK.keyFactory(crypto: Provider) = KMS_KEY_SPECS.getValue(keySpec).keyFactory(crypto)
+val StoredCMK.signingAlgorithms
+    get() = spec.signingAlgorithms
+
+private fun StoredCMK.keyFactory(crypto: Provider) = spec.keyFactory(crypto)
 
 fun StoredCMK.loadPublicKey(crypto: Provider) = publicKeyContent?.keySpec
     ?.let { keyFactory(crypto)?.generatePublic(it) }

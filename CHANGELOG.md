@@ -10,7 +10,12 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 ### v6.67.0.0-ee (uncut)
 - **http4k-***: Upgrade versions
 - **http4k-connect-amazon-kms**: [Break] `CustomerMasterKeySpec`, `SigningAlgorithm`, `KeyUsage` and `EncryptionAlgorithm` are now string value types, not enums to enable different unknown keys to be used.  Change imports of a constant to go through `Companion` to fix.
+- **http4k-connect-amazon-kms**: [New] ML-DSA (post-quantum) signing: `KeySpec.ML_DSA_44`, `ML_DSA_65`, `ML_DSA_87` and `SigningAlgorithm.ML_DSA_SHAKE_256`. Sign messages over 4096 bytes by computing the 64-byte mu (FIPS 204) locally and signing it with `MessageType.EXTERNAL_MU`.
+- **http4k-connect-amazon-kms**: [Break] `CustomerMasterKeySpec` is renamed to `KeySpec`, as in the AWS API. A deprecated `typealias CustomerMasterKeySpec` remains. `KeyMetadata` has the new `KeySpec` field next to the deprecated `CustomerMasterKeySpec` field.
+- **http4k-connect-amazon-kms**: [Break] `Sign` and `Verify` take `MessageType` as a value type (`RAW`, `DIGEST`, `EXTERNAL_MU`), not a `String`.
+- **http4k-connect-amazon-kms**: Constants for every value in the AWS API, including the HMAC, Ed25519, SM2 and ML-KEM key specs and their algorithms and key usages.
 - **http4k-connect-amazon-kms-fake**: `FakeKMS` refuses `CreateKey` with a key spec it does not support, with the `ValidationException` that AWS returns, instead of storing a key with no key material. Elliptic curve keys now list only the one signing algorithm AWS allows for their curve (P-256: `ECDSA_SHA_256`, P-384: `ECDSA_SHA_384`, P-521: `ECDSA_SHA_512`), not all three.
+- **http4k-connect-amazon-kms-fake**: `FakeKMS` signs and verifies with ML-DSA keys, as `RAW` (up to 4096 bytes) or `EXTERNAL_MU` (exactly 64 bytes). `Sign` and `Verify` refuse what AWS refuses, with its error and message: a message over 4096 bytes, an algorithm the key cannot use (`InvalidKeyUsageException`), a message type the key cannot use, and an external mu of the wrong length. `CreateKey` and `DescribeKey` return the key spec and signing algorithms.
 - **http4k-security-core**: [Fix] `OrSecurity` runs the handler once, with the request as modified by the first passing `Security`, and returns the handler's response unchanged (including a 401). When every `Security` fails, it returns the response of the first one. H/T @ulrikrasmussen for the implementation idea.
 
 ### v6.66.0.0-ee

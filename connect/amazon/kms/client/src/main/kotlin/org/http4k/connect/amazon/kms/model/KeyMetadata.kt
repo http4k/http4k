@@ -14,7 +14,7 @@ data class KeyMetadata(
     val KeyUsage: KeyUsage? = null,
     val EncryptionAlgorithms: List<EncryptionAlgorithm>? = null,
     val SigningAlgorithms: List<SigningAlgorithm>? = null,
-    val CustomerMasterKeySpec: CustomerMasterKeySpec? = null,
+    val CustomerMasterKeySpec: KeySpec? = null,
     val Enabled: Boolean? = null,
     val CreationDate: Timestamp? = null,
     val CloudHsmClusterId: String? = null,
@@ -25,5 +25,6 @@ data class KeyMetadata(
     val KeyManager: String? = null,
     val KeyState: String? = null,
     val Origin: String? = null,
-    val ValidTo: Timestamp? = null
+    val ValidTo: Timestamp? = null,
+    val KeySpec: KeySpec? = null
 )

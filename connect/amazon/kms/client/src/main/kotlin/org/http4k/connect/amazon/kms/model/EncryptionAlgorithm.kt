@@ -10,5 +10,7 @@ class EncryptionAlgorithm private constructor(value: String) : StringValue(value
         @JvmField val RSAES_OAEP_SHA_1 = of("RSAES_OAEP_SHA_1")
 
         @JvmField val RSAES_OAEP_SHA_256 = of("RSAES_OAEP_SHA_256")
+
+        @JvmField val SM2PKE = of("SM2PKE")
     }
 }
