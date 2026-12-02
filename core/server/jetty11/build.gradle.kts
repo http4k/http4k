@@ -21,7 +21,6 @@ dependencies {
     // this list is for reference since http2 support is optional
     implementation(libs.jetty11.http2.server)
     implementation(libs.jetty11.alpn.java.server)
-    implementation(libs.alpn.boot)
 
     testImplementation(testFixtures(project(":http4k-core")))
     testImplementation(testFixtures(project(":http4k-realtime-core")))

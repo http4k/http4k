@@ -67,7 +67,6 @@ fun http2(http2Port: Int, keystorePath: String, keystorePassword: String): Conne
                     keyStorePath = keystorePath
                     keyStorePassword = keystorePassword
                     cipherComparator = HTTP2Cipher.COMPARATOR
-                    provider = "Conscrypt"
                 },
                 "alpn"
             ),
