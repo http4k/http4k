@@ -11,14 +11,17 @@ import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.http4k.connect.amazon.AwsContract
 import org.http4k.connect.amazon.core.model.KMSKeyId
 import org.http4k.connect.amazon.core.model.toARN
+import org.http4k.connect.amazon.kms.model.EncapsulationAlgorithm.Companion.ML_KEM
 import org.http4k.connect.amazon.kms.model.EncryptionAlgorithm.Companion.RSAES_OAEP_SHA_256
 import org.http4k.connect.amazon.kms.model.KeySpec
 import org.http4k.connect.amazon.kms.model.KeySpec.Companion.ECC_NIST_P256
 import org.http4k.connect.amazon.kms.model.KeySpec.Companion.ECC_NIST_P521
 import org.http4k.connect.amazon.kms.model.KeySpec.Companion.ECC_SECG_P256K1
 import org.http4k.connect.amazon.kms.model.KeySpec.Companion.ML_DSA_65
+import org.http4k.connect.amazon.kms.model.KeySpec.Companion.ML_KEM_768
 import org.http4k.connect.amazon.kms.model.KeySpec.Companion.RSA_2048
 import org.http4k.connect.amazon.kms.model.KeySpec.Companion.RSA_3072
+import org.http4k.connect.amazon.kms.model.KeyUsage.Companion.ENCAPSULATE_DECAPSULATE
 import org.http4k.connect.amazon.kms.model.KeyUsage.Companion.ENCRYPT_DECRYPT
 import org.http4k.connect.amazon.kms.model.KeyUsage.Companion.SIGN_VERIFY
 import org.http4k.connect.amazon.kms.model.MessageType.Companion.DIGEST
@@ -37,6 +40,7 @@ import java.security.KeyFactory
 import java.security.MessageDigest
 import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
+import javax.crypto.KEM
 
 interface KMSContract : AwsContract {
     private val kms get() = KMS.Http(aws.region, { aws.credentials }, http)
@@ -409,6 +413,64 @@ interface KMSContract : AwsContract {
             }
         } finally {
             kms.scheduleKeyDeletion(keyId, 7).successValue()
+        }
+    }
+
+    @Test
+    fun `ML-KEM key decapsulates a secret encapsulated locally with its public key`() {
+        val keyId = kms.createKey(ML_KEM_768, ENCAPSULATE_DECAPSULATE).successValue().KeyMetadata.KeyId
+
+        try {
+            val publicKey = kms.getPublicKey(keyId).successValue()
+            assertThat(publicKey.KeySpec, equalTo(ML_KEM_768))
+            assertThat(publicKey.KeyUsage, equalTo(ENCAPSULATE_DECAPSULATE))
+
+            val local = KEM.getInstance("ML-KEM", BouncyCastleProvider())
+                .newEncapsulator(
+                    KeyFactory.getInstance("ML-KEM", BouncyCastleProvider())
+                        .generatePublic(X509EncodedKeySpec(publicKey.PublicKey.decodedBytes()))
+                )
+                .encapsulate()
+
+            val decapsulated = kms.decapsulate(keyId, Base64Blob.encode(local.encapsulation()), ML_KEM).successValue()
+
+            assertThat(decapsulated.SharedSecret.decodedBytes().toList(), equalTo(local.key().encoded.toList()))
+        } finally {
+            kms.scheduleKeyDeletion(keyId, 7).successValue()
+        }
+    }
+
+    @Test
+    fun `ML-KEM key encapsulates a secret that it decapsulates`() {
+        val keyId = kms.createKey(ML_KEM_768, ENCAPSULATE_DECAPSULATE).successValue().KeyMetadata.KeyId
+
+        try {
+            val encapsulated = kms.encapsulate(keyId, ML_KEM).successValue()
+            assertThat(encapsulated.SharedSecret.decodedBytes().size, equalTo(32))
+            assertThat(encapsulated.SharedSecretCiphertextBlob.decodedBytes().size, equalTo(1088))
+
+            val decapsulated = kms.decapsulate(keyId, encapsulated.SharedSecretCiphertextBlob, ML_KEM).successValue()
+
+            assertThat(decapsulated.SharedSecret, equalTo(encapsulated.SharedSecret))
+        } finally {
+            kms.scheduleKeyDeletion(keyId, 7).successValue()
+        }
+    }
+
+    @Test
+    fun `ML-KEM keys and signing keys refuse each other's operations`() {
+        val kemKeyId = kms.createKey(ML_KEM_768, ENCAPSULATE_DECAPSULATE).successValue().KeyMetadata.KeyId
+        val signingKeyId = kms.createKey(ML_DSA_65, SIGN_VERIFY).successValue().KeyMetadata.KeyId
+
+        try {
+            assertThat(
+                kms.sign(kemKeyId, Base64Blob.encode("hello there"), ML_DSA_SHAKE_256).failureOrNull()!!.status,
+                equalTo(BAD_REQUEST)
+            )
+            assertThat(kms.encapsulate(signingKeyId, ML_KEM).failureOrNull()!!.status, equalTo(BAD_REQUEST))
+        } finally {
+            kms.scheduleKeyDeletion(kemKeyId, 7).successValue()
+            kms.scheduleKeyDeletion(signingKeyId, 7).successValue()
         }
     }
 

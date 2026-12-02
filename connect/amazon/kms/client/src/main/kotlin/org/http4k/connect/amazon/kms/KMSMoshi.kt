@@ -1,6 +1,7 @@
 package org.http4k.connect.amazon.kms
 
 import com.squareup.moshi.JsonAdapter
+import org.http4k.connect.amazon.kms.model.EncapsulationAlgorithm
 import org.http4k.connect.amazon.kms.model.EncryptionAlgorithm
 import org.http4k.connect.amazon.kms.model.KeySpec
 import org.http4k.connect.amazon.kms.model.KeyUsage
@@ -13,6 +14,7 @@ import se.ansman.kotshi.KotshiJsonAdapterFactory
 
 object KMSMoshi : ConfigurableMoshi(
     AwsMoshiBuilder(KMSJsonAdapterFactory)
+        .value(EncapsulationAlgorithm)
         .value(EncryptionAlgorithm)
         .value(KeySpec)
         .value(KeyUsage)

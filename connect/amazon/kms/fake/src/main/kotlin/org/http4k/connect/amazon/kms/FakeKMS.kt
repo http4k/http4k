@@ -26,7 +26,9 @@ class FakeKMS(
         "/" bind POST to routes(
             api.createKey(keys, crypto, random),
             api.describeKey(keys),
+            api.decapsulate(keys, crypto),
             api.decrypt(keys),
+            api.encapsulate(keys, crypto, random),
             api.encrypt(keys),
             api.getPublicKey(keys),
             api.listKeys(keys),

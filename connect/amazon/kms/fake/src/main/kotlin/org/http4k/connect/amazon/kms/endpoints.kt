@@ -10,9 +10,13 @@ import org.http4k.connect.amazon.core.model.Region
 import org.http4k.connect.amazon.kms.KMSKeySpec.Companion.KMS_KEY_SPECS
 import org.http4k.connect.amazon.kms.KMSSigningAlgorithm.Companion.KMS_ALGORITHMS
 import org.http4k.connect.amazon.kms.action.CreateKey
+import org.http4k.connect.amazon.kms.action.Decapsulate
+import org.http4k.connect.amazon.kms.action.Decapsulated
 import org.http4k.connect.amazon.kms.action.Decrypt
 import org.http4k.connect.amazon.kms.action.Decrypted
 import org.http4k.connect.amazon.kms.action.DescribeKey
+import org.http4k.connect.amazon.kms.action.Encapsulate
+import org.http4k.connect.amazon.kms.action.Encapsulated
 import org.http4k.connect.amazon.kms.action.Encrypt
 import org.http4k.connect.amazon.kms.action.Encrypted
 import org.http4k.connect.amazon.kms.action.GetPublicKey
@@ -166,6 +170,33 @@ fun AwsJsonFake.verify(keys: Storage<StoredCMK>, crypto: Provider) =
                 )
         }
     }
+
+fun AwsJsonFake.encapsulate(keys: Storage<StoredCMK>, crypto: Provider, random: SecureRandom) = route<Encapsulate> { req ->
+    keys[req.KeyId.toArn().value]?.let {
+        val kem = it.spec as? KMSKeySpec.ML_KEM ?: return@route it.cannotEncapsulate()
+        val encapsulated = kem.encapsulate(it.loadPublicKey(crypto)!!, crypto, random)
+        Encapsulated(
+            KMSKeyId.of(it.arn),
+            Base64Blob.encode(encapsulated.key().encoded),
+            Base64Blob.encode(encapsulated.encapsulation()),
+            req.EncapsulationAlgorithm
+        )
+    }
+}
+
+fun AwsJsonFake.decapsulate(keys: Storage<StoredCMK>, crypto: Provider) = route<Decapsulate> { req ->
+    keys[req.KeyId.toArn().value]?.let {
+        val kem = it.spec as? KMSKeySpec.ML_KEM ?: return@route it.cannotEncapsulate()
+        Decapsulated(
+            KMSKeyId.of(it.arn),
+            Base64Blob.encode(kem.decapsulate(it.loadPrivateKey(crypto)!!, req.SharedSecretCiphertextBlob.decodedBytes(), crypto)),
+            req.EncapsulationAlgorithm
+        )
+    }
+}
+
+private fun StoredCMK.cannotEncapsulate() =
+    JsonError("InvalidKeyUsageException", "Key spec $keySpec cannot be used to encapsulate or decapsulate.")
 
 private fun StoredCMK.refusal(algorithm: SigningAlgorithm, messageType: MessageType, message: Base64Blob): JsonError? {
     val size = message.decodedBytes().size

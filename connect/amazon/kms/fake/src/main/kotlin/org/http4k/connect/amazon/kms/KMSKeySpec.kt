@@ -1,6 +1,7 @@
 package org.http4k.connect.amazon.kms
 
 import org.bouncycastle.jcajce.spec.MLDSAParameterSpec
+import org.bouncycastle.jcajce.spec.MLKEMParameterSpec
 import org.http4k.connect.amazon.kms.model.KeySpec
 import org.http4k.connect.amazon.kms.model.MessageType
 import org.http4k.connect.amazon.kms.model.MessageType.Companion.DIGEST
@@ -10,9 +11,12 @@ import org.http4k.connect.amazon.kms.model.SigningAlgorithm
 import java.security.KeyFactory
 import java.security.KeyPair
 import java.security.KeyPairGenerator
+import java.security.PrivateKey
 import java.security.Provider
+import java.security.PublicKey
 import java.security.SecureRandom
 import java.security.spec.ECGenParameterSpec
+import javax.crypto.KEM
 
 sealed class KMSKeySpec(val signingAlgorithms: List<SigningAlgorithm>, val messageTypes: Set<MessageType>) {
     abstract fun keyPair(crypto: Provider, random: SecureRandom): KeyPair?
@@ -31,6 +35,9 @@ sealed class KMSKeySpec(val signingAlgorithms: List<SigningAlgorithm>, val messa
             KeySpec.ML_DSA_44 to ML_DSA(MLDSAParameterSpec.ml_dsa_44),
             KeySpec.ML_DSA_65 to ML_DSA(MLDSAParameterSpec.ml_dsa_65),
             KeySpec.ML_DSA_87 to ML_DSA(MLDSAParameterSpec.ml_dsa_87),
+            KeySpec.ML_KEM_512 to ML_KEM(MLKEMParameterSpec.ml_kem_512),
+            KeySpec.ML_KEM_768 to ML_KEM(MLKEMParameterSpec.ml_kem_768),
+            KeySpec.ML_KEM_1024 to ML_KEM(MLKEMParameterSpec.ml_kem_1024),
             KeySpec.SYMMETRIC_DEFAULT to NoKeyPair
         )
     }
@@ -66,6 +73,19 @@ sealed class KMSKeySpec(val signingAlgorithms: List<SigningAlgorithm>, val messa
             KeyPairGenerator.getInstance("ML-DSA", crypto).apply { initialize(parameters, random) }.generateKeyPair()
 
         override fun keyFactory(crypto: Provider): KeyFactory = KeyFactory.getInstance("ML-DSA", crypto)
+    }
+
+    class ML_KEM(private val parameters: MLKEMParameterSpec) : KMSKeySpec(emptyList(), emptySet()) {
+        override fun keyPair(crypto: Provider, random: SecureRandom): KeyPair =
+            KeyPairGenerator.getInstance("ML-KEM", crypto).apply { initialize(parameters, random) }.generateKeyPair()
+
+        override fun keyFactory(crypto: Provider): KeyFactory = KeyFactory.getInstance("ML-KEM", crypto)
+
+        fun encapsulate(key: PublicKey, crypto: Provider, random: SecureRandom): KEM.Encapsulated =
+            KEM.getInstance("ML-KEM", crypto).newEncapsulator(key, random).encapsulate()
+
+        fun decapsulate(key: PrivateKey, ciphertext: ByteArray, crypto: Provider): ByteArray =
+            KEM.getInstance("ML-KEM", crypto).newDecapsulator(key).decapsulate(ciphertext).encoded
     }
 
     data object NoKeyPair : KMSKeySpec(emptyList(), emptySet()) {
