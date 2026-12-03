@@ -1,0 +1,11 @@
+{
+  "keys": [
+    {
+      "kty": "AKP",
+      "use": "sig",
+      "kid": "pq-1",
+      "alg": "ML-DSA-65",
+      "pub": "pub-value"
+    }
+  ]
+}

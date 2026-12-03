@@ -31,6 +31,7 @@ object JsonWebKeySetMoshiAdapter : TypedJsonAdapterFactory<JsonWebKeySet>(JsonWe
                         string("crv", crv)
                         string("x", x)
                         string("y", y)
+                        string("pub", pub)
                         strings("x5c", x5c)
                         string("x5t", x5t)
                         string("x5t#S256", `x5t#S256`)
@@ -66,7 +67,7 @@ object JsonWebKeySetMoshiAdapter : TypedJsonAdapterFactory<JsonWebKeySet>(JsonWe
         return JsonWebKeySet(keys)
     }
 
-    private val stringMembers = setOf("kty", "use", "kid", "alg", "n", "e", "crv", "x", "y", "x5t", "x5t#S256")
+    private val stringMembers = setOf("kty", "use", "kid", "alg", "n", "e", "crv", "x", "y", "pub", "x5t", "x5t#S256")
     private val listMembers = setOf("key_ops", "x5c")
 
     private fun JsonReader.readKey(): JsonWebKey {
@@ -96,7 +97,8 @@ object JsonWebKeySetMoshiAdapter : TypedJsonAdapterFactory<JsonWebKeySet>(JsonWe
             key_ops = lists["key_ops"],
             crv = strings["crv"],
             x = strings["x"],
-            y = strings["y"]
+            y = strings["y"],
+            pub = strings["pub"]
         )
     }
 

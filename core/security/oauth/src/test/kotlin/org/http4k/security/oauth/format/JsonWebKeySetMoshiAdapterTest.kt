@@ -171,6 +171,33 @@ class JsonWebKeySetMoshiAdapterTest {
     }
 
     @Test
+    fun `deserialize a post-quantum key with its public key and without its private seed`() {
+        val json = """{
+            "keys": [
+                {
+                    "kty": "AKP",
+                    "alg": "ML-DSA-44",
+                    "kid": "pq-1",
+                    "pub": "pub-value",
+                    "priv": "priv-value"
+                }
+            ]
+        }"""
+
+        assertThat(
+            marshaller.asA(json),
+            equalTo(JsonWebKeySet(keys = listOf(JsonWebKey(kty = "AKP", alg = "ML-DSA-44", kid = "pq-1", pub = "pub-value"))))
+        )
+    }
+
+    @Test
+    fun `serialize post-quantum key`(approver: Approver) {
+        val data = JsonWebKeySet(keys = listOf(JsonWebKey(kty = "AKP", use = "sig", kid = "pq-1", alg = "ML-DSA-65", pub = "pub-value")))
+
+        approver.assertApproved(marshaller.asFormatString(data), ContentType.APPLICATION_JSON)
+    }
+
+    @Test
     fun `serialize full key`(approver: Approver) {
         val data = JsonWebKeySet(
             keys = listOf(

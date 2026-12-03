@@ -13,5 +13,6 @@ data class JsonWebKey(
     val key_ops: List<String>? = null,
     val crv: String? = null,
     val x: String? = null,
-    val y: String? = null
+    val y: String? = null,
+    val pub: String? = null
 )
