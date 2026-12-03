@@ -17,6 +17,9 @@ while IFS='|' read -r GROUP ARTIFACT_ID MODULE_VERSION BUILD_DIR; do
     SBOM="$BUILD_DIR/reports/${ARTIFACT_ID}-sbom.json"
     [ -f "$SBOM" ] && cp "$SBOM" "$VDIR/$PREFIX-cyclonedx.json"
 
+    CBOM="$BUILD_DIR/reports/${ARTIFACT_ID}-cbom.json"
+    [ -f "$CBOM" ] && cp "$CBOM" "$VDIR/$PREFIX-cbom.json"
+
     LICENSE="$BUILD_DIR/reports/${ARTIFACT_ID}-license-report.json"
     [ -f "$LICENSE" ] && cp "$LICENSE" "$VDIR/$PREFIX-license-report.json"
 done < "$MANIFEST"

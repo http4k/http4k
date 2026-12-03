@@ -73,6 +73,17 @@ class PublishArtifacts : Builder<Workflow> {
 
             steps += RunCommand(
                 $$"""
+                ./gradlew generateCbom --no-configuration-cache \
+                -PreleaseVersion="$RELEASE_VERSION"
+            """.trimIndent()
+            ) {
+                name = "Generate CBOMs"
+                shell = "bash"
+                env["RELEASE_VERSION"] = $$"${{ github.ref_name }}"
+            }
+
+            steps += RunCommand(
+                $$"""
                 ./gradlew generateLicenseReportJson --no-configuration-cache \
                 -PreleaseVersion="$RELEASE_VERSION"
             """.trimIndent()

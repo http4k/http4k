@@ -21,6 +21,10 @@ tasks.named("quickTest") {
     dependsOn(subprojects.map { "${it.path}:quickTest" })
 }
 
+tasks.named("check") {
+    dependsOn(gradle.includedBuild("gradle-plugins").task(":test"))
+}
+
 allprojects {
     tasks.register<DependencyReportTask>("allDeps")
 }

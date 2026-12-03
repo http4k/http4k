@@ -18,6 +18,9 @@
         "sbom": {
           "verification": "not_available"
         },
+        "cbom": {
+          "verification": "not_available"
+        },
         "provenance": {
           "verification": "not_available"
         },

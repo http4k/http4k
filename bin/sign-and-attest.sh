@@ -11,7 +11,7 @@ set -euo pipefail
 #   - writes md5/sha1/sha256/sha512 for every placed file
 # The whole layout is then pushed to S3 with `aws s3 sync` (no Gradle).
 #
-# The build job's SBOM/license JSON are copied into the layout as the -cyclonedx / -license-report
+# The build job's SBOM/CBOM/license JSON are copied into the layout as the -cyclonedx / -cbom / -license-report
 # classified artifacts by bin/package-build-outputs.sh before this script runs.
 
 VERSION="$1"
@@ -134,6 +134,12 @@ while IFS='|' read -r GROUP ARTIFACT_ID MODULE_VERSION _BUILD_DIR; do
     if [ -f "$VDIR/$PREFIX-cyclonedx.json" ]; then
         publish_extra "$VDIR/$PREFIX-cyclonedx.json"
         sign_blob "$VDIR/$PREFIX-cyclonedx.json" "$VDIR/$PREFIX-cyclonedx-sigstore.json"
+    fi
+
+    # cbom (placed as <prefix>-cbom.json by package-build-outputs.sh)
+    if [ -f "$VDIR/$PREFIX-cbom.json" ]; then
+        publish_extra "$VDIR/$PREFIX-cbom.json"
+        sign_blob "$VDIR/$PREFIX-cbom.json" "$VDIR/$PREFIX-cbom-sigstore.json"
     fi
 
     # license report (placed as <prefix>-license-report.json)

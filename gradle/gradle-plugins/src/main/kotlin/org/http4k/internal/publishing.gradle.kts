@@ -4,6 +4,12 @@ import com.vanniktech.maven.publish.MavenPublishBaseExtension
 import groovy.namespace.QName
 import groovy.util.Node
 import org.http4k.internal.ModuleLicense.*
+import org.http4k.internal.cbom.CbomModule
+import org.http4k.internal.cbom.CryptoTable
+import org.http4k.internal.cbom.cbomJson
+import org.http4k.internal.cbom.cbomProblems
+import org.http4k.internal.cbom.cbomSchemaProblems
+import org.http4k.internal.cbom.cryptoSitesIn
 
 plugins {
     kotlin("jvm")
@@ -22,6 +28,13 @@ val isCommercialBranch = rootProject.file("LICENSE-APACHE").exists()
 val metadata = kotlin.runCatching {
     (project.extensions.getByName("metadata") as? ProjectMetadata.Extension)
 }.getOrNull() ?: rootProject.extensions.getByType<ProjectMetadata.Extension>()
+
+val mavenGroup = when (license) {
+    Apache2, Http4kEE -> "org.http4k"
+    Http4kCommercial -> "org.http4k.pro"
+}
+
+val mavenVersion = project.findProperty("releaseVersion")?.toString() ?: "LOCAL"
 
 apply(plugin = "com.vanniktech.maven.publish")
 
@@ -60,14 +73,7 @@ configure<MavenPublishBaseExtension> {
 
         publishToMavenCentral(automaticRelease = false)
 
-        coordinates(
-            when (license) {
-                Apache2, Http4kEE -> "org.http4k"
-                Http4kCommercial -> "org.http4k.pro"
-            },
-            project.name,
-            project.findProperty("releaseVersion")?.toString() ?: "LOCAL"
-        )
+        coordinates(mavenGroup, project.name, mavenVersion)
 
         pom {
             withXml {
@@ -122,6 +128,39 @@ tasks.withType<PublishToMavenRepository>().configureEach {
         }
     }
 }
+
+val cryptoTableFile = layout.projectDirectory.file("src/main/cbom/crypto.json").asFile
+val mainSources = layout.projectDirectory.dir("src/main/kotlin").asFile
+val cbomModule = CbomModule(mavenGroup, project.name, mavenVersion)
+
+fun cryptoTable() = if (cryptoTableFile.exists()) CryptoTable.parse(cryptoTableFile.readText()) else CryptoTable.NONE
+
+val checkCbom = tasks.register("checkCbom") {
+    group = "verification"
+    description = "Checks that the crypto algorithm catalogue knows every algorithm the main source names, and that src/main/cbom/crypto.json lists the ones picked at run time."
+    inputs.files(cryptoTableFile, mainSources)
+    doLast {
+        val problems = cbomProblems(cryptoTable(), cryptoSitesIn(mainSources))
+        if (problems.isNotEmpty()) throw GradleException(problems.joinToString("\n", "The crypto bill of materials is out of date:\n"))
+    }
+}
+
+tasks.register("generateCbom") {
+    description = "Writes the module's CycloneDX 1.7 crypto bill of materials."
+    dependsOn(checkCbom)
+    val cbomFile = layout.buildDirectory.file("reports/${project.name}-cbom.json")
+    inputs.files(cryptoTableFile, mainSources)
+    inputs.property("purl", cbomModule.purl)
+    outputs.file(cbomFile)
+    doLast {
+        val json = cbomJson(cbomModule, cryptoTable(), cryptoSitesIn(mainSources))
+        val problems = cbomSchemaProblems(json)
+        if (problems.isNotEmpty()) throw GradleException(problems.joinToString("\n", "CBOM fails the CycloneDX 1.7 schema:\n"))
+        cbomFile.get().asFile.writeText(json)
+    }
+}
+
+tasks.named("check") { dependsOn(checkCbom) }
 
 fun Node.childrenCalled(wanted: String) = children()
     .filterIsInstance<Node>()

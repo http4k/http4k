@@ -1,0 +1,52 @@
+{
+  "bomFormat" : "CycloneDX",
+  "specVersion" : "1.7",
+  "serialNumber" : "urn:uuid:e388751a-19fc-3aaf-bad3-d108f18e2559",
+  "version" : 1,
+  "metadata" : {
+    "component" : {
+      "type" : "library",
+      "bom-ref" : "pkg:maven/org.http4k/http4k-example@1.2.3.4",
+      "group" : "org.http4k",
+      "name" : "http4k-example",
+      "version" : "1.2.3.4",
+      "purl" : "pkg:maven/org.http4k/http4k-example@1.2.3.4"
+    }
+  },
+  "components" : [
+    {
+      "type" : "platform",
+      "bom-ref" : "jdk",
+      "isExternal" : true,
+      "name" : "Java SE platform (JCA/JSSE providers)",
+      "description" : "The JDK at run time. Its configured security providers implement every algorithm that this module names."
+    },
+    {
+      "type" : "cryptographic-asset",
+      "bom-ref" : "crypto/protocol/tls",
+      "name" : "TLS",
+      "cryptoProperties" : {
+        "assetType" : "protocol",
+        "protocolProperties" : {
+          "type" : "tls"
+        }
+      }
+    }
+  ],
+  "dependencies" : [
+    {
+      "ref" : "pkg:maven/org.http4k/http4k-example@1.2.3.4",
+      "dependsOn" : [
+        "jdk",
+        "crypto/protocol/tls"
+      ]
+    },
+    {
+      "ref" : "jdk",
+      "dependsOn" : [ ],
+      "provides" : [
+        "crypto/protocol/tls"
+      ]
+    }
+  ]
+}

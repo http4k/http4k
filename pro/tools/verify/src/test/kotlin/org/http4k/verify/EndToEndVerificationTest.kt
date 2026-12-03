@@ -60,6 +60,7 @@ class EndToEndVerificationTest {
     fun `verifies all artifact types with key resolved from provenance fingerprint`() {
         val jar = createArtifact("jar content")
         val sbom = createArtifact("""{"bomFormat":"CycloneDX"}""")
+        val cbom = createArtifact("""{"bomFormat":"CycloneDX","components":[]}""")
         val license = createArtifact("""{"licenses":[]}""")
         val provenance = createArtifact(provenanceJson(signingFingerprint, jar))
 
@@ -67,6 +68,8 @@ class EndToEndVerificationTest {
             "jar-sigstore" to createBundleFile(jar, signingKey),
             "cyclonedx" to sbom,
             "cyclonedx-sigstore" to createBundleFile(sbom, signingKey),
+            "cbom" to cbom,
+            "cbom-sigstore" to createBundleFile(cbom, signingKey),
             "provenance" to provenance,
             "provenance-sigstore" to createBundleFile(provenance, signingKey),
             "license-report" to license,
@@ -84,7 +87,7 @@ class EndToEndVerificationTest {
         val result = verifier.verify(testModuleId("org.http4k", "http4k-core", "5.0.0"), jar, outputDir)
 
         assertThat(result.allPassed, equalTo(true))
-        assertThat(result.verified, equalTo(4))
+        assertThat(result.verified, equalTo(5))
         assertThat(result.signingKeyFingerprint, equalTo(signingFingerprint))
 
         ArtifactType.entries.forEach { type ->

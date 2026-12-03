@@ -1,0 +1,130 @@
+{
+  "bomFormat" : "CycloneDX",
+  "specVersion" : "1.7",
+  "serialNumber" : "urn:uuid:e388751a-19fc-3aaf-bad3-d108f18e2559",
+  "version" : 1,
+  "metadata" : {
+    "component" : {
+      "type" : "library",
+      "bom-ref" : "pkg:maven/org.http4k/http4k-example@1.2.3.4",
+      "group" : "org.http4k",
+      "name" : "http4k-example",
+      "version" : "1.2.3.4",
+      "purl" : "pkg:maven/org.http4k/http4k-example@1.2.3.4"
+    }
+  },
+  "components" : [
+    {
+      "type" : "platform",
+      "bom-ref" : "jdk",
+      "isExternal" : true,
+      "name" : "Java SE platform (JCA/JSSE providers)",
+      "description" : "The JDK at run time. Its configured security providers implement every algorithm that this module names."
+    },
+    {
+      "type" : "library",
+      "bom-ref" : "pkg:maven/org.bouncycastle/bcprov-jdk18on",
+      "isExternal" : true,
+      "group" : "org.bouncycastle",
+      "name" : "bcprov-jdk18on",
+      "purl" : "pkg:maven/org.bouncycastle/bcprov-jdk18on"
+    },
+    {
+      "type" : "cryptographic-asset",
+      "bom-ref" : "crypto/algorithm/sha-256",
+      "name" : "SHA-256",
+      "cryptoProperties" : {
+        "assetType" : "algorithm",
+        "algorithmProperties" : {
+          "primitive" : "hash",
+          "algorithmFamily" : "SHA-2",
+          "parameterSetIdentifier" : "256",
+          "cryptoFunctions" : [
+            "digest"
+          ]
+        },
+        "oid" : "2.16.840.1.101.3.4.2.1"
+      }
+    },
+    {
+      "type" : "cryptographic-asset",
+      "bom-ref" : "crypto/algorithm/rsa",
+      "name" : "RSA",
+      "cryptoProperties" : {
+        "assetType" : "algorithm",
+        "algorithmProperties" : {
+          "primitive" : "pke",
+          "cryptoFunctions" : [
+            "keygen"
+          ]
+        },
+        "oid" : "1.2.840.113549.1.1.1"
+      }
+    },
+    {
+      "type" : "cryptographic-asset",
+      "bom-ref" : "crypto/algorithm/ecdsa-sha-256",
+      "name" : "ECDSA-SHA-256",
+      "cryptoProperties" : {
+        "assetType" : "algorithm",
+        "algorithmProperties" : {
+          "primitive" : "signature",
+          "algorithmFamily" : "ECDSA",
+          "parameterSetIdentifier" : "256",
+          "cryptoFunctions" : [
+            "sign",
+            "verify"
+          ]
+        },
+        "oid" : "1.2.840.10045.4.3.2"
+      }
+    },
+    {
+      "type" : "cryptographic-asset",
+      "bom-ref" : "crypto/algorithm/ml-dsa",
+      "name" : "ML-DSA",
+      "cryptoProperties" : {
+        "assetType" : "algorithm",
+        "algorithmProperties" : {
+          "primitive" : "signature",
+          "algorithmFamily" : "ML-DSA",
+          "cryptoFunctions" : [
+            "keygen",
+            "sign",
+            "verify"
+          ]
+        }
+      }
+    }
+  ],
+  "dependencies" : [
+    {
+      "ref" : "pkg:maven/org.http4k/http4k-example@1.2.3.4",
+      "dependsOn" : [
+        "jdk",
+        "pkg:maven/org.bouncycastle/bcprov-jdk18on",
+        "crypto/algorithm/sha-256",
+        "crypto/algorithm/rsa",
+        "crypto/algorithm/ecdsa-sha-256",
+        "crypto/algorithm/ml-dsa"
+      ]
+    },
+    {
+      "ref" : "jdk",
+      "dependsOn" : [ ],
+      "provides" : [
+        "crypto/algorithm/sha-256",
+        "crypto/algorithm/rsa"
+      ]
+    },
+    {
+      "ref" : "pkg:maven/org.bouncycastle/bcprov-jdk18on",
+      "dependsOn" : [ ],
+      "provides" : [
+        "crypto/algorithm/rsa",
+        "crypto/algorithm/ecdsa-sha-256",
+        "crypto/algorithm/ml-dsa"
+      ]
+    }
+  ]
+}

@@ -49,36 +49,39 @@ flowchart TD
     step5["Step 5: Generate SBOMs<br/>💻 bash"]
     style step5 fill:#f3e5f5,stroke:#7b1fa2
     step4 --> step5
-    step6["Step 6: Generate license reports<br/>💻 bash"]
+    step6["Step 6: Generate CBOMs<br/>💻 bash"]
     style step6 fill:#f3e5f5,stroke:#7b1fa2
     step5 --> step6
-    step7["Step 7: Build publish manifest<br/>💻 bash"]
+    step7["Step 7: Generate license reports<br/>💻 bash"]
     style step7 fill:#f3e5f5,stroke:#7b1fa2
     step6 --> step7
-    step8["Step 8: Configure AWS credentials (read)"]
-    style step8 fill:#f8f9fa,stroke:#495057
-    action8["🎬 aws-actions<br/>configure-aws-credentials<br/><br/>📝 Inputs:<br/>• aws-access-key-id: ${{ secrets.LTS_PUBLISHING_USE...<br/>• aws-secret-access-key: ${{ secrets.LTS_PUBLISHING_PAS...<br/>• aws-region: us-east-1"]
-    style action8 fill:#e1f5fe,stroke:#0277bd
-    step8 -.-> action8
+    step8["Step 8: Build publish manifest<br/>💻 bash"]
+    style step8 fill:#f3e5f5,stroke:#7b1fa2
     step7 --> step8
-    step9["Step 9: Pre-seed maven-metadata for merge<br/>💻 bash"]
-    style step9 fill:#f3e5f5,stroke:#7b1fa2
+    step9["Step 9: Configure AWS credentials (read)"]
+    style step9 fill:#f8f9fa,stroke:#495057
+    action9["🎬 aws-actions<br/>configure-aws-credentials<br/><br/>📝 Inputs:<br/>• aws-access-key-id: ${{ secrets.LTS_PUBLISHING_USE...<br/>• aws-secret-access-key: ${{ secrets.LTS_PUBLISHING_PAS...<br/>• aws-region: us-east-1"]
+    style action9 fill:#e1f5fe,stroke:#0277bd
+    step9 -.-> action9
     step8 --> step9
-    step10["Step 10: Build S3 Maven layout<br/>💻 bash"]
+    step10["Step 10: Pre-seed maven-metadata for merge<br/>💻 bash"]
     style step10 fill:#f3e5f5,stroke:#7b1fa2
     step9 --> step10
-    step11["Step 11: Publish to Maven Central<br/>🔐 if: ${{ !(endsWith(github.ref_name, '-ee') || endsWith(github.ref_name, '-lts')) }}<br/>💻 bash"]
+    step11["Step 11: Build S3 Maven layout<br/>💻 bash"]
     style step11 fill:#f3e5f5,stroke:#7b1fa2
     step10 --> step11
-    step12["Step 12: Package build outputs for signing<br/>💻 bash"]
+    step12["Step 12: Publish to Maven Central<br/>🔐 if: ${{ !(endsWith(github.ref_name, '-ee') || endsWith(github.ref_name, '-lts')) }}<br/>💻 bash"]
     style step12 fill:#f3e5f5,stroke:#7b1fa2
     step11 --> step12
-    step13["Step 13: Upload build outputs"]
-    style step13 fill:#f8f9fa,stroke:#495057
-    action13["🎬 actions<br/>upload-artifact<br/><br/>📝 Inputs:<br/>• name: build-outputs<br/>• path: build-outputs.tar.gz<br/>• retention-days: 1"]
-    style action13 fill:#e1f5fe,stroke:#0277bd
-    step13 -.-> action13
+    step13["Step 13: Package build outputs for signing<br/>💻 bash"]
+    style step13 fill:#f3e5f5,stroke:#7b1fa2
     step12 --> step13
+    step14["Step 14: Upload build outputs"]
+    style step14 fill:#f8f9fa,stroke:#495057
+    action14["🎬 actions<br/>upload-artifact<br/><br/>📝 Inputs:<br/>• name: build-outputs<br/>• path: build-outputs.tar.gz<br/>• retention-days: 1"]
+    style action14 fill:#e1f5fe,stroke:#0277bd
+    step14 -.-> action14
+    step13 --> step14
 ```
 
 **Step Types Legend:**

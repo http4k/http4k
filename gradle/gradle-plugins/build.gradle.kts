@@ -30,6 +30,16 @@ dependencies {
     api(lib("spotless-gradle-plugin"))
     api(lib("cyclonedx-gradle-plugin"))
     api(lib("detekt-gradle-plugin"))
+
+    testImplementation(platform(lib("junit-bom")))
+    testImplementation(lib("junit-jupiter-api"))
+    testImplementation(lib("hamkrest"))
+    testRuntimeOnly(lib("junit-jupiter-engine"))
+    testRuntimeOnly(lib("junit-platform-launcher"))
+}
+
+tasks.test {
+    useJUnitPlatform()
 }
 
 fun lib(s: String) = the<VersionCatalogsExtension>()

@@ -18,6 +18,9 @@
         "sbom": {
           "verification": "not_available"
         },
+        "cbom": {
+          "verification": "not_available"
+        },
         "provenance": {
           "verification": "not_available"
         },
@@ -37,6 +40,9 @@
           "verification": "not_available"
         },
         "sbom": {
+          "verification": "not_available"
+        },
+        "cbom": {
           "verification": "not_available"
         },
         "provenance": {

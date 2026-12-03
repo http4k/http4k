@@ -8,6 +8,7 @@ package org.http4k.verify
 enum class ArtifactType(val artifactClassifier: String?, val bundleClassifier: String) {
     jar(null, "jar-sigstore"),
     sbom("cyclonedx", "cyclonedx-sigstore"),
+    cbom("cbom", "cbom-sigstore"),
     provenance("provenance", "provenance-sigstore"),
     license("license-report", "license-report-sigstore")
 }

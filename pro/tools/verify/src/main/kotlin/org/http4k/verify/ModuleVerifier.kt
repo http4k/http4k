@@ -10,7 +10,8 @@ import java.io.File
 class ModuleVerifier(
     private val cache: VerificationCache,
     private val resolveBundleVerifier: (KeyFingerprint) -> BundleVerifier,
-    private val resolveClassified: (ModuleComponentIdentifier, String) -> File?
+    private val resolveClassified: (ModuleComponentIdentifier, String) -> File?,
+    private val requiredTypes: (ModuleComponentIdentifier) -> Set<ArtifactType> = { emptySet() }
 ) {
     fun verify(id: ModuleComponentIdentifier, jarFile: File, outputDir: File): ModuleVerification {
         val jarSha256 = jarFile.sha256Hex()
@@ -37,7 +38,7 @@ class ModuleVerifier(
 
         return ArtifactType.entries.fold(seed) { module, type ->
             val artifactToVerify = type.artifactClassifier?.let { resolveClassified(id, it) } ?: jarFile
-            val bundle = resolveClassified(id, type.bundleClassifier) ?: return@fold module
+            val bundle = resolveClassified(id, type.bundleClassifier) ?: return@fold module.withoutBundle(id, type, baseName)
 
             val exportPath = { classifier: String -> "${id.group}/${id.module}/${id.version}/$baseName-$classifier.json" }
 
@@ -64,4 +65,12 @@ class ModuleVerifier(
             withExports.withCheck(type, result)
         }
     }
+
+    private fun ModuleVerification.withoutBundle(id: ModuleComponentIdentifier, type: ArtifactType, baseName: String) =
+        when (type) {
+            in requiredTypes(id) ->
+                withCheck(type, VerificationResult("$baseName-${type.artifactClassifier ?: type.bundleClassifier}.json", false, "missing"))
+
+            else -> this
+        }
 }

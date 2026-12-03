@@ -1,0 +1,4 @@
+{
+  "provider": "pkg:maven/org.bouncycastle/bcprov-jdk18on",
+  "atRunTime": ["SHA-256", "SHA-384", "SHA-512", "RSASSA-PSS-SHA-256", "RSASSA-PSS-SHA-384", "RSASSA-PSS-SHA-512", "RSASSA-PKCS1-v1_5-SHA-256", "RSASSA-PKCS1-v1_5-SHA-384", "RSASSA-PKCS1-v1_5-SHA-512", "ECDSA-SHA-256", "ECDSA-SHA-384", "ECDSA-SHA-512", "ML-DSA"]
+}

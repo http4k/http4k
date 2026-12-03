@@ -21,6 +21,9 @@
           "bundle": "org.http4k/http4k-core/5.0.0/http4k-core-5.0.0-cyclonedx-sigstore.json",
           "verification": "passed"
         },
+        "cbom": {
+          "verification": "not_available"
+        },
         "provenance": {
           "verification": "not_available"
         },

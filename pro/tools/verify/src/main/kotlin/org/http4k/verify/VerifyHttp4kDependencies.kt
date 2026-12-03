@@ -95,10 +95,13 @@ abstract class VerifyHttp4kDependencies : DefaultTask() {
             resolveBundleVerifier = { fingerprint -> BundleVerifier(keyResolver.resolve(fingerprint).key) }
         }
 
+        val pluginInfo = pluginInfo()
+
         val verifier = ModuleVerifier(
             cache = VerificationCache(project.gradle.gradleUserHomeDir),
             resolveBundleVerifier = resolveBundleVerifier,
-            resolveClassified = ::resolveClassified
+            resolveClassified = ::resolveClassified,
+            requiredTypes = { id -> if (id.version == pluginInfo.version) setOf(ArtifactType.cbom) else emptySet() }
         )
 
         val modules = http4kArtifacts.map { (id, jarFile) ->
@@ -119,7 +122,6 @@ abstract class VerifyHttp4kDependencies : DefaultTask() {
         if (keyList != null) {
             File(outputDir, "cosign-keys.json").writeText(Moshi.asFormatString(keyList))
         }
-        val pluginInfo = pluginInfo()
         File(outputDir, "verification-report.json")
             .writeText(VerificationReport.generate(modules, pluginInfo))
 

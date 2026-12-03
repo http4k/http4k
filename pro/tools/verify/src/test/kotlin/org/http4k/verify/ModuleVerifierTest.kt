@@ -176,6 +176,34 @@ class ModuleVerifierTest {
         assertThat(result.signingKeyFingerprint, equalTo(fingerprint2))
     }
 
+    @Test
+    fun `a module without a required artifact fails`() {
+        val jarFile = createTempFile("hello jar")
+        val jarBundle = createBundle(jarFile)
+        val provenance = provenanceFile()
+
+        val verifier = ModuleVerifier(
+            cache = VerificationCache(cacheDir),
+            resolveBundleVerifier = { BundleVerifier(keyPair.public) },
+            resolveClassified = { _, classifier ->
+                when (classifier) {
+                    "jar-sigstore" -> createTempFile(jarBundle)
+                    "provenance" -> provenance
+                    else -> null
+                }
+            },
+            requiredTypes = { if (it.version == "5.0.0") setOf(ArtifactType.cbom) else emptySet() }
+        )
+
+        val required = verifier.verify(id, jarFile, outputDir)
+        assertThat(required.checks[ArtifactType.cbom], equalTo(VerificationResult("http4k-core-5.0.0-cbom.json", false, "missing")))
+        assertThat(required.allPassed, equalTo(false))
+
+        val older = verifier.verify(testModuleId("org.http4k", "http4k-core", "4.0.0"), jarFile, outputDir)
+        assertThat(older.checks[ArtifactType.cbom], absent())
+        assertThat(older.allPassed, equalTo(true))
+    }
+
     private fun createTempFile(content: String) =
         File.createTempFile("test", ".tmp").apply {
             deleteOnExit()

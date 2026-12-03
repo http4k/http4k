@@ -35,7 +35,7 @@ import java.security.spec.MGF1ParameterSpec.SHA512
 import java.security.spec.PSSParameterSpec
 
 sealed class KMSSigningAlgorithm(val javaAlgo: String, val digestAlgorithm: String? = null) {
-    val digestLength = digestAlgorithm?.let { MessageDigest.getInstance(it).digestLength }
+    val digestLength = digestAlgorithm?.let { MessageDigest.getInstance(it, BouncyCastleProvider()).digestLength }
 
     abstract fun verify(key: PublicKey, message: Base64Blob, signature: Base64Blob, messageType: MessageType = RAW): Boolean
 

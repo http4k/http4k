@@ -27,6 +27,8 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 - **http4k-connect-amazon-kms-fake**: `FakeKMS` creates ML-KEM keys, and encapsulates and decapsulates with them. `Encapsulate` or `Decapsulate` with a key that is not ML-KEM gives `InvalidKeyUsageException`.
 - **http4k-connect-amazon-kms-fake**: `FakeKMS` refuses `CreateKey` with a key spec it does not support, instead of storing a key with no key material. Elliptic curve keys now list only the one signing algorithm AWS allows for their curve, not all three.
 - **http4k-connect-amazon-kms-fake**: `FakeKMS` signs and verifies with ML-DSA keys, as `RAW` (up to 4096 bytes) or `EXTERNAL_MU` (exactly 64 bytes). `Sign` and `Verify` refuse what AWS refuses, a message type the key cannot use, and an external mu of the wrong length. `CreateKey` and `DescribeKey` return the key spec and signing algorithms.
+- **http4k-***: [New] Each module on maven.http4k.org has a signed CycloneDX 1.7 CBOM (cryptography bill of materials) next to its SBOM, as `<module>-<version>-cbom.json`. It lists the algorithms and protocols that the module's own code picks, and is empty for a module that uses no cryptography.
+- **http4k-tools-verify**: Verifies the signature of each module's CBOM. A module of the same version as the plugin fails verification when it has no CBOM.
 
 ### v6.66.0.0-ee
 - **http4k-***: Upgrade versions, including Forkhandles to v4.0.0.0.
