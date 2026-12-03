@@ -37,5 +37,5 @@ is protected. It is reviewed as the build/release process changes.
 | Unauthorized change to the trunk or release surface | Branch ruleset (required CI status check, code-owner review for external PRs, linear history, blocked force-push/deletion); CODEOWNERS routes sensitive paths (`.github/`, `src/typeflows/`, `bin/`, build scripts) to core maintainers. |
 | Unreviewed dependency introduces a vulnerability or malicious package | Dependabot + submitted dependency graph; documented remediation policy (see `SECURITY.md`). |
 | Undetected code vulnerability | CodeQL SAST on every push and PR. |
-| Consumer installs a tampered artifact | Artifacts are PGP-signed (Maven Central) and, for the enterprise distribution, cosign-signed with SLSA provenance + SBOMs; verification is documented in `VERIFYING.md`. |
+| Consumer installs a tampered artifact | Artifacts are PGP-signed (Maven Central) and, for the enterprise distribution, cosign-signed with SLSA provenance + SBOMs + CBOMs; verification is documented in `VERIFYING.md`. |
 | Leaked or misused secret | Secrets stored only as GitHub encrypted secrets, least-privilege access limited to core maintainers, rotated on team change / suspected exposure (see `SECURITY.md`). |

@@ -1,6 +1,6 @@
 <h2 class="github">http4k Distribution & Release Channels</h2>
 
-**Last updated: 8 October 2026**
+**Last updated: 3 December 2026**
 
 This document explains how http4k is distributed, what is changing, and what you may want to do about it. It is kept current as the situation develops.
 
@@ -13,7 +13,7 @@ substantially over those limits, so from that date:
 |---|---|---|
 | **Cadence** | approximately **quarterly** | every **1-2 weeks**, unchanged |
 | **Signing** | PGP signatures | cosign signatures with Sigstore trusted timestamps |
-| **Supply-chain evidence** | not published | SLSA Build L2 provenance, CycloneDX SBOMs, signed licence reports |
+| **Supply-chain evidence** | not published | SLSA Build L2 provenance, CycloneDX SBOMs and CBOMs, signed licence reports |
 | **Access** | public | [http4k Enterprise Edition](https://http4k.org/enterprise/) subscribers |
 
 Both channels are supported. The Apache-2.0 Community modules remain free and remain on Maven
@@ -22,7 +22,7 @@ Central.
 Note the two rows that are not about cadence. The **supply-chain evidence has never been published
 to Maven Central** and is not affected by this change - it is produced as part of the Enterprise
 distribution and published only to `maven.http4k.org`. If your build needs SLSA provenance,
-SBOMs or signed licence reports for http4k artifacts, that is a channel question rather than a
+SBOMs, CBOMs or signed licence reports for http4k artifacts, that is a channel question rather than a
 timing one.
 
 ## What is changing
@@ -70,7 +70,7 @@ you are subject to regulatory obligations such as the EU Cyber Resilience Act, o
 you would rather not wait - `maven.http4k.org` continues to publish every 1-2 weeks.
 
 **If you need supply-chain evidence for http4k artifacts** - SLSA Build L2 provenance, CycloneDX
-SBOMs, cosign signatures or signed per-module licence reports - these are published only to
+SBOMs and cryptography bills of materials (CBOMs), cosign signatures or signed per-module licence reports - these are published only to
 `maven.http4k.org`. They can be verified offline, and automatically at build time with
 [http4k Verify](https://verify.http4k.org), a single Gradle plugin that fails the build if any
 http4k artifact does not match what we signed.
