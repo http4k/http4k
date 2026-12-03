@@ -180,7 +180,7 @@ class PublishArtifacts : Builder<Workflow> {
 
             steps += UseAction(COSIGN_INSTALLER) {
                 name = "Install cosign"
-                with["cosign-release"] = "v2.4.2"
+                with["cosign-release"] = "v3.1.6"
             }
 
             steps += UseAction(CONFIGURE_AWS) {

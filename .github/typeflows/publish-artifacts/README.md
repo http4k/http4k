@@ -113,7 +113,7 @@ flowchart TD
     step1 -.-> action1
     step2["Step 2: Install cosign"]
     style step2 fill:#f8f9fa,stroke:#495057
-    action2["🎬 sigstore<br/>cosign-installer<br/><br/>📝 Inputs:<br/>• cosign-release: v2.4.2"]
+    action2["🎬 sigstore<br/>cosign-installer<br/><br/>📝 Inputs:<br/>• cosign-release: v3.1.6"]
     style action2 fill:#e1f5fe,stroke:#0277bd
     step2 -.-> action2
     step1 --> step2
