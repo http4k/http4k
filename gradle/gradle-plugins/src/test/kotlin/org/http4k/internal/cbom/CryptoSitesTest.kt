@@ -48,6 +48,21 @@ class CryptoSitesTest {
     }
 
     @Test
+    fun `a Jetty SslContextFactory names TLS`() {
+        val source = "SslContextFactory.Server().apply { keyStorePath = path }\nSslContextFactory.Client(true)"
+
+        assertThat(
+            cryptoSitesIn("Jetty.kt", source),
+            equalTo(
+                listOf(
+                    CryptoSite("Jetty.kt", 1, "SslContextFactory.Server()", "TLS"),
+                    CryptoSite("Jetty.kt", 2, "SslContextFactory.Client(true)", "TLS")
+                )
+            )
+        )
+    }
+
+    @Test
     fun `only a getInstance call with a second argument passes a provider`() {
         val source = listOf(
             "Signature.getInstance(javaAlgo, crypto)",

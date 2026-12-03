@@ -20,7 +20,7 @@ private val jcaFactories = listOf(
 )
 
 private val callStart = Regex(
-    """\b(?:${jcaFactories.joinToString("|")})\.getInstance(?:Strong)?\(|\b(?:SecureRandom|SecretKeySpec)\("""
+    """\b(?:${jcaFactories.joinToString("|")})\.getInstance(?:Strong)?\(|\b(?:SecureRandom|SecretKeySpec|SslContextFactory\.(?:Server|Client))\("""
 )
 
 private val literal = Regex(""""([^"$\\]*)"""")
@@ -44,8 +44,11 @@ fun cryptoSitesIn(file: String, source: String): List<CryptoSite> = callStart.fi
     }
     .toList()
 
-private fun jdkDefaultIn(call: String) =
-    "SecureRandom".takeIf { call.startsWith("SecureRandom(") || call.startsWith("SecureRandom.getInstanceStrong(") }
+private fun jdkDefaultIn(call: String) = when {
+    call.startsWith("SecureRandom(") || call.startsWith("SecureRandom.getInstanceStrong(") -> "SecureRandom"
+    call.startsWith("SslContextFactory.") -> "TLS"
+    else -> null
+}
 
 private tailrec fun hasSecondArgument(call: String, index: Int, depth: Int = 1, inString: Boolean = false): Boolean = when {
     index >= call.length || depth == 0 -> false
