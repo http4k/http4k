@@ -2,6 +2,8 @@ package org.http4k.security.digest
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
+import com.natpryce.hamkrest.has
+import com.natpryce.hamkrest.throws
 import org.http4k.core.Credentials
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
@@ -49,6 +51,11 @@ class DigestAuthReceiverTest {
     @Test
     fun `answers SHA-512-256-sess with the session HA1`() {
         assertThat(responseTo("SHA-512-256-sess"), equalTo(rfc7616Response("SHA-512/256", session = true)))
+    }
+
+    @Test
+    fun `refuses an algorithm RFC 7616 does not define`() {
+        assertThat({ responseTo("SHA-1") }, throws<IllegalArgumentException>(has(Throwable::message, equalTo("SHA-1 is not an RFC 7616 algorithm"))))
     }
 
     private fun responseTo(algorithm: String): String {

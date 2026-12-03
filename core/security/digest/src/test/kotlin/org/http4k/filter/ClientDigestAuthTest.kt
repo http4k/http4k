@@ -47,6 +47,24 @@ class ClientDigestAuthTest {
     }
 
     @Test
+    fun `returns the 401 for a challenge with an algorithm RFC 7616 does not define`() {
+        val received = mutableListOf<Request>()
+        val handler: HttpHandler = { request ->
+            received += request
+            Response(UNAUTHORIZED).header(
+                "WWW-Authenticate",
+                DigestChallenge("http4k", Nonce("1234abcd"), "SHA-1", listOf(Auth), null).toHeaderValue()
+            )
+        }
+
+        val response = ClientFilters.DigestAuth(Credentials("user", "password"), nonceGenerator)
+            .then(handler)(Request(Method.GET, "/"))
+
+        assertThat(response.status, equalTo(UNAUTHORIZED))
+        assertThat(received.map { it.header("Authorization") }, equalTo(listOf<String?>(null)))
+    }
+
+    @Test
     fun `respond to challenge and verify digest`() {
         val handler: HttpHandler = { request ->
             if (request.header("Authorization") == null) {

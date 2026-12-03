@@ -24,7 +24,7 @@ class DigestAuthReceiver(private val nonceGenerator: NonceGenerator, private val
 
     fun getChallengeHeader(response: Response): DigestChallenge? {
         val headerValue = response.header(digestMode.challengeHeaderName) ?: return null
-        return DigestChallenge.parse(headerValue)
+        return DigestChallenge.parse(headerValue)?.takeIf { hashFor(it.algorithm) != null }
     }
 
     /**
@@ -39,7 +39,7 @@ class DigestAuthReceiver(private val nonceGenerator: NonceGenerator, private val
             lastNonce = challenge.nonce
         }
 
-        val hash = hashFor(challenge.algorithm)
+        val hash = requireNotNull(hashFor(challenge.algorithm)) { "${challenge.algorithm} is not an RFC 7616 algorithm" }
         val digester = MessageDigest.getInstance(hash.jdkName)
 
         val charset = request.header(CREDENTIAL_CHARSET_HEADER)
@@ -94,5 +94,5 @@ private fun hashFor(algorithm: String?) = when (algorithm?.lowercase(ROOT)) {
     "sha-256-sess" -> Hash("SHA-256", session = true)
     "sha-512-256" -> Hash("SHA-512/256", session = false)
     "sha-512-256-sess" -> Hash("SHA-512/256", session = true)
-    else -> Hash(algorithm, session = false)
+    else -> null
 }
