@@ -55,7 +55,7 @@ import kotlin.byteArrayOf
 
 @Suppress("DEPRECATION")
 fun AwsJsonFake.createKey(keys: Storage<StoredCMK>, crypto: Provider, random: SecureRandom) = route<CreateKey> {
-    val keyId = byteArrayOf(8).also(random::nextBytes).let(Hex::hex).let(KMSKeyId::parse)
+    val keyId = ByteArray(16).also(random::nextBytes).let(Hex::hex).let(KMSKeyId::parse)
     val keySpec = it.KeySpec ?: SYMMETRIC_DEFAULT
     val spec = KMS_KEY_SPECS[keySpec] ?: return@route unsupported(keySpec)
     val keyPair = spec.keyPair(crypto, random)

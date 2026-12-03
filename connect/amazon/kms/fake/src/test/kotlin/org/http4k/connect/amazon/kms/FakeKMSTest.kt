@@ -29,4 +29,13 @@ class FakeKMSTest : KMSContract, FakeAwsContract {
         assertThat(kms1Storage[key1.toString()], present())
         assertThat(kms1Storage[key1.toString()], equalTo(kms2Storage[key2.toString()]))
     }
+
+    @Test
+    fun `every key gets its own id`() {
+        val kms = FakeKMS().client()
+
+        val keyIds = (1..257).map { kms.createKey().successValue().KeyMetadata.KeyId }
+
+        assertThat(keyIds.distinct().size, equalTo(257))
+    }
 }
