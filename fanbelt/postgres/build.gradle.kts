@@ -10,6 +10,7 @@ dependencies {
     implementation(libs.exposed.json)
 
     testFixturesApi(libs.testcontainers.postgresql)
+    testFixturesApi(testFixtures(project(":http4k-fanbelt")))
 
     testImplementation(testFixtures(project(":http4k-fanbelt-exposed")))
     testImplementation(testFixtures(project(":http4k-fanbelt")))

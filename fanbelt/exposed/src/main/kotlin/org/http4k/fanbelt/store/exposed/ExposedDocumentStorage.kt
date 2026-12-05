@@ -93,13 +93,13 @@ private class OneTenant(private val dialect: DocumentDialect) : Claim {
     override fun claim(tx: JdbcTransaction, tenant: TenantId, key: LockKey?) {
         check(owner == null || owner == tenant) { "A write belongs to one tenant: it has $owner, so it can't also write $tenant" }
         owner = tenant
-        tx.bound { dialect.lock(tx.jdbc(), tenant, key) }
+        dialect.lock(tx.jdbc(), tenant, key)
     }
 }
 
 private class ExposedStorage(override val locks: Locks, private val writes: ExposedTransactor, private val reads: ExposedTransactor) : DocumentStorage {
-    override fun <R> write(work: (Tenants) -> R) = writes.perform(work)
-    override fun <R> read(work: (Tenants) -> R) = reads.perform(work)
+    override fun <R> write(work: (Tenants) -> R) = writes.perform { tenants -> tenants.bound { work(tenants) } }
+    override fun <R> read(work: (Tenants) -> R) = reads.perform { tenants -> tenants.bound { work(tenants) } }
 }
 
 private class ExposedTransactor(
@@ -109,12 +109,12 @@ private class ExposedTransactor(
     private val dialect: DocumentDialect,
     private val open: (Database) -> JdbcTransaction,
     private val claims: () -> Claim,
-) : Transactor<JdbcTransaction, Tenants>() {
+) : Transactor<JdbcTransaction, ExposedTenants>() {
     override fun createResource() = open(db)
     override fun configureResource(resource: JdbcTransaction) = Unit
     override fun destroyResource(resource: JdbcTransaction) = resource.bound { resource.close() }
 
-    override fun createApi(resource: JdbcTransaction): Tenants = ExposedTenants(resource, json, dialect, claims())
+    override fun createApi(resource: JdbcTransaction) = ExposedTenants(resource, json, dialect, claims())
     override fun startTransaction(resource: JdbcTransaction) = Unit
     override fun commitTransaction(resource: JdbcTransaction) = resource.commit()
     override fun rollbackTransaction(resource: JdbcTransaction) = resource.rollback()
@@ -128,14 +128,16 @@ private class ExposedTenants(
     private val dialect: DocumentDialect,
     private val claim: Claim,
 ) : Tenants {
+    fun <R> bound(work: () -> R): R = tx.bound(work)
+
     override fun tables(tenant: TenantId, key: LockKey?): Tables {
         claim.claim(tx, tenant, key)
         return ExposedTables(tx, json, tenant, dialect)
     }
 
-    override fun <T> having(name: TableName, where: Where<T>): Set<TenantId> = tx.bound {
+    override fun <T> having(name: TableName, where: Where<T>): Set<TenantId> {
         val docs = dialect.schema(name)
-        docs.select(docs.tenant)
+        return docs.select(docs.tenant)
             .where(where.toOp(Op.TRUE, docs, json, dialect))
             .withDistinct()
             .map { TenantId.of(it[docs.tenant]) }
@@ -150,17 +152,16 @@ private class ExposedTables(
     private val dialect: DocumentDialect,
 ) : SqlTables {
     override fun <ID : Value<*>, T : Identified<ID>> invoke(name: TableName, type: KClass<T>): Table<ID, T> =
-        TenantDocumentTable(resource, json, dialect, dialect.schema(name), tenant.value, type)
+        TenantDocumentTable(json, dialect, dialect.schema(name), tenant.value, type)
 
-    override fun <R> sql(block: (TenantConnection) -> R): R = resource.bound {
+    override fun <R> sql(block: (TenantConnection) -> R): R {
         val connection = resource.jdbc()
         dialect.bind(connection, tenant)
-        block(TenantConnection(tenant, connection))
+        return block(TenantConnection(tenant, connection))
     }
 }
 
 private class TenantDocumentTable<ID : Value<*>, T : Identified<ID>>(
-    private val tx: JdbcTransaction,
     private val json: AutoMarshalling,
     private val dialect: DocumentDialect,
     private val docs: DocumentSchema,
@@ -172,13 +173,13 @@ private class TenantDocumentTable<ID : Value<*>, T : Identified<ID>>(
 
     private fun row(id: ID) = ownedRows() and (docs.id eq id.value.toString())
 
-    override fun page(where: Where<T>, order: Order<T>, after: Cursor?, limit: Int?): Rows<T> = tx.bound {
+    override fun page(where: Where<T>, order: Order<T>, after: Cursor?, limit: Int?): Rows<T> {
         order.checkPage(after, limit)
         val filtered = filtered(where)
         if (order is Order.By) {
             val sort = if (order.descending) DESC_NULLS_FIRST else ASC_NULLS_LAST
             val query = docs.selectAll().where(filtered).orderBy(dialect.sorted(docs.doc, listOf(order.field.name), order.type) to sort, docs.seq to ASC)
-            return@bound Rows((if (limit == null) query else query.limit(limit)).map { json.asA(it[docs.doc], rowType) }, null)
+            return Rows((if (limit == null) query else query.limit(limit)).map { json.asA(it[docs.doc], rowType) }, null)
         }
         val bounded = when {
             after == null -> filtered
@@ -187,35 +188,31 @@ private class TenantDocumentTable<ID : Value<*>, T : Identified<ID>>(
         }
         val query = docs.selectAll().where(bounded).orderBy(docs.seq, if (order == Order.Newest) DESC else ASC)
         val rows = (if (limit == null) query else query.limit(limit + 1)).toList()
-        pageOf(rows, limit, { it[docs.seq] }) { json.asA(it[docs.doc], rowType) }
+        return pageOf(rows, limit, { it[docs.seq] }) { json.asA(it[docs.doc], rowType) }
     }
 
-    override fun count(where: Where<T>) = tx.bound { docs.selectAll().where(filtered(where)).count().toInt() }
+    override fun count(where: Where<T>) = docs.selectAll().where(filtered(where)).count().toInt()
 
     private fun filtered(where: Where<T>) = where.toOp(ownedRows(), docs, json, dialect)
 
-    override fun get(id: ID) = tx.bound {
-        docs.selectAll().where(row(id)).singleOrNull()?.let { json.asA(it[docs.doc], rowType) }
-    }
+    override fun get(id: ID) = docs.selectAll().where(row(id)).singleOrNull()?.let { json.asA(it[docs.doc], rowType) }
 
     override fun insert(row: T) {
-        tx.bound {
-            docs.insert {
-                it[docs.tenant] = owner
-                it[docs.id] = row.id.value.toString()
-                it[docs.doc] = json.asFormatString(row)
-            }
+        docs.insert {
+            it[docs.tenant] = owner
+            it[docs.id] = row.id.value.toString()
+            it[docs.doc] = json.asFormatString(row)
         }
     }
 
     override fun update(id: ID, change: (T) -> T) {
         val current = get(id) ?: return
         val changed = change(current).sameId(id)
-        tx.bound { docs.update({ row(id) }) { it[docs.doc] = json.asFormatString(changed) } }
+        docs.update({ row(id) }) { it[docs.doc] = json.asFormatString(changed) }
     }
 
     override fun delete(id: ID) {
-        tx.bound { docs.deleteWhere { row(id) } }
+        docs.deleteWhere { row(id) }
     }
 }
 

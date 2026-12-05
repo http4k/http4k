@@ -275,6 +275,7 @@ tables.jooq { it.selectFrom(ROOM_STATS).fetch() }                              /
   ```
 
 - **Gotcha:** the app's database user must not own the table or have `BYPASSRLS`, or the policy is skipped.
+- **Gotcha:** on Postgres storage, Exposed code inside an operation or a read runs on that transaction. A `transaction(db) { }` on the storage's `Database` joins it and opens no connection: in a read it is read-only, and in an operation it commits or rolls back with the operation.
 
 ## Evolving stored rows
 
