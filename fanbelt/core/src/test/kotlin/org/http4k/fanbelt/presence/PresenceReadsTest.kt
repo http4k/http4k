@@ -72,17 +72,17 @@ class PresenceReadsTest {
     }
 
     @Test
-    fun `a read that finds presence runs once, and sees it`() {
+    fun `presence is read outside the storage transaction, and the read sees it`() {
         assertThat(scope.reading { ctx -> ctx.read(viewers) }.value, equalTo(setOf("alex")))
-        assertThat(reads.get(), equalTo(1))
+        assertThat(askedWhileReading.get(), equalTo(0))
     }
 
     @Test
-    fun `a read asks the backend for each presence topic once`() {
-        val seen = scope.reading { ctx -> listOf("a", "b", "a").map { ctx.read(Room.inRoom, Who.of(it)).size } }
+    fun `a read of many presence topics asks the backend once`() {
+        val seen = scope.reading { ctx -> listOf("a", "b", "c").map { ctx.read(Room.inRoom, Who.of(it)).size } }
 
         assertThat(seen.value, equalTo(listOf(1, 1, 1)))
-        assertThat(asked.get(), equalTo(2))
+        assertThat(asked.get(), equalTo(1))
     }
 
     @Test
@@ -90,7 +90,6 @@ class PresenceReadsTest {
         val region = Region("viewers", { """<p id="viewers">$it</p>""" }, viewers) { names -> Names(names) }
         region.watch(scope, Request(GET, "/"), Unit) {}
         reads.set(0)
-        askedWhileReading.set(0)
 
         scope.bus.publish(Topic.of("here"))
         scheduler.runUntilIdle()
