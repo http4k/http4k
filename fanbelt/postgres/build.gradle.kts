@@ -1,17 +1,15 @@
-description = "http4k Fanbelt document storage and backplane transport on Postgres"
+description = "http4k Fanbelt on Postgres: table DDL, write locking and a backplane transport"
 
 plugins {
     id("org.http4k.default-license")
 }
 
 dependencies {
-    api(project(":http4k-fanbelt-exposed"))
+    api(project(":http4k-fanbelt"))
     api(libs.postgresql)
-    implementation(libs.exposed.json)
 
     testFixturesApi(libs.testcontainers.postgresql)
     testFixturesApi(testFixtures(project(":http4k-fanbelt")))
 
-    testImplementation(testFixtures(project(":http4k-fanbelt-exposed")))
     testImplementation(testFixtures(project(":http4k-fanbelt")))
 }

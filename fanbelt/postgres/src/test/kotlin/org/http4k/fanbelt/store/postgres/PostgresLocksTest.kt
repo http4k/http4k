@@ -3,16 +3,14 @@ package org.http4k.fanbelt.store.postgres
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.http4k.fanbelt.store.LocksContract
-import org.http4k.format.Moshi
-import org.jetbrains.exposed.v1.jdbc.Database
 import org.junit.jupiter.api.Test
 import java.sql.Connection
 import java.sql.DriverManager
 import java.util.concurrent.CopyOnWriteArrayList
 
 class PostgresLocksTest : LocksContract() {
-    override val locks = PostgresDocumentStorage(Database.connect(postgresUrl), Moshi).locks
-    override val elsewhere = PostgresDocumentStorage(Database.connect(postgresUrl), Moshi).locks
+    override val locks = PostgresLocks { DriverManager.getConnection(postgresUrl) }
+    override val elsewhere = PostgresLocks { DriverManager.getConnection(postgresUrl) }
 
     private val opened = CopyOnWriteArrayList<Connection>()
     private val counted = PostgresLocks { DriverManager.getConnection(postgresUrl).also { opened += it } }

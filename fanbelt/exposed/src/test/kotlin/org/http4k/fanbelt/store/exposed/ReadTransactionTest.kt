@@ -1,8 +1,9 @@
-package org.http4k.fanbelt.store.postgres
+package org.http4k.fanbelt.store.exposed
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
-import org.http4k.fanbelt.store.exposed.provisioned
+import org.http4k.fanbelt.store.postgres.PostgresDatabase
+import org.http4k.fanbelt.store.postgres.postgresUrl
 import org.http4k.fanbelt.store.sql
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.format.Moshi
@@ -14,7 +15,7 @@ import java.sql.DriverManager
 
 class ReadTransactionTest {
     private val tenant = TenantId.of("reads-${System.nanoTime()}")
-    private val storage by lazy { PostgresDocumentStorage(provisioned(Database.connect(postgresUrl), PostgresDocumentStorage::schema), Moshi) }
+    private val storage by lazy { ExposedDocumentStorage(Database.connect(postgresUrl), Moshi, PostgresDatabase()) }
 
     @Test
     fun `a reader no longer aborts a contended writer`() {

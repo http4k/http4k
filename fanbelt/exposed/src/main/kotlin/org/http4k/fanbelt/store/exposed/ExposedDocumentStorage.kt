@@ -13,11 +13,13 @@ import org.http4k.fanbelt.store.Containing
 import org.http4k.fanbelt.store.Cursor
 import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.Identified
+import org.http4k.fanbelt.store.Isolation
 import org.http4k.fanbelt.store.LockKey
 import org.http4k.fanbelt.store.Locks
 import org.http4k.fanbelt.store.Order
 import org.http4k.fanbelt.store.Range
 import org.http4k.fanbelt.store.Rows
+import org.http4k.fanbelt.store.SqlDatabase
 import org.http4k.fanbelt.store.SqlTables
 import org.http4k.fanbelt.store.Table
 import org.http4k.fanbelt.store.TableName
@@ -56,30 +58,47 @@ import org.jetbrains.exposed.v1.core.not
 import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.core.stringParam
 import org.jetbrains.exposed.v1.core.transactions.withThreadLocalTransaction
+import org.jetbrains.exposed.v1.core.vendors.PostgreSQLDialect
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.transactions.transactionManager
 import org.jetbrains.exposed.v1.jdbc.update
 import java.sql.Connection
+import java.sql.SQLException
 import java.time.Duration
 import kotlin.reflect.KClass
 
 /**
- * Document storage in a SQL database through Exposed.
+ * Document storage in a SQL database through Exposed. It writes JSON paths in the SQL of the database [db] connects to, and refuses one it can't.
  */
 fun ExposedDocumentStorage(
     db: Database,
     json: AutoMarshallingJson<*>,
-    dialect: DocumentDialect,
+    database: SqlDatabase,
     retryPolicy: RetryPolicy = increasingBackoff(Duration.ofMillis(50)).withAdditiveJitter().maxAttempts(5),
-): DocumentStorage = ExposedStorage(
-    locks = dialect.locks(db),
-    writes = ExposedTransactor(db, json, retryPolicy, dialect, dialect::write) { OneTenant(dialect) },
-    reads = ExposedTransactor(db, json, retryPolicy, dialect, dialect::read) { AnyTenant },
-)
+): DocumentStorage {
+    val dialect = documentDialect(db)
+    return ExposedStorage(
+        locks = database.locks { db.jdbcConnection() },
+        writes = ExposedTransactor(db, json, retryPolicy, database, dialect, database.writeIsolation, readOnly = false) { OneTenant(database) },
+        reads = ExposedTransactor(db, json, retryPolicy, database, dialect, database.readIsolation, readOnly = true) { AnyTenant },
+    )
+}
+
+private fun documentDialect(db: Database): DocumentDialect = when (db.dialect) {
+    is PostgreSQLDialect -> PostgresDialect
+    else -> throw IllegalArgumentException("Exposed document storage has no SQL for ${db.vendor}")
+}
+
+private fun Database.jdbcConnection(): Connection {
+    val connection = connector().connection
+    check(connection is Connection) { "Expected a JDBC connection but got $connection" }
+    return connection
+}
 
 private fun interface Claim {
     fun claim(tx: JdbcTransaction, tenant: TenantId, key: LockKey?)
@@ -87,13 +106,13 @@ private fun interface Claim {
 
 private val AnyTenant = Claim { _, _, _ -> }
 
-private class OneTenant(private val dialect: DocumentDialect) : Claim {
+private class OneTenant(private val database: SqlDatabase) : Claim {
     private var owner: TenantId? = null
 
     override fun claim(tx: JdbcTransaction, tenant: TenantId, key: LockKey?) {
         check(owner == null || owner == tenant) { "A write belongs to one tenant: it has $owner, so it can't also write $tenant" }
         owner = tenant
-        dialect.lock(tx.jdbc(), tenant, key)
+        database.lock(tx.jdbc(), tenant, key)
     }
 }
 
@@ -106,25 +125,28 @@ private class ExposedTransactor(
     private val db: Database,
     private val json: AutoMarshalling,
     private val retryPolicy: RetryPolicy,
+    private val database: SqlDatabase,
     private val dialect: DocumentDialect,
-    private val open: (Database) -> JdbcTransaction,
+    private val isolation: Isolation,
+    private val readOnly: Boolean,
     private val claims: () -> Claim,
 ) : Transactor<JdbcTransaction, ExposedTenants>() {
-    override fun createResource() = open(db)
+    override fun createResource() = db.transactionManager.newTransaction(isolation.jdbc, readOnly, null)
     override fun configureResource(resource: JdbcTransaction) = Unit
     override fun destroyResource(resource: JdbcTransaction) = resource.bound { resource.close() }
 
-    override fun createApi(resource: JdbcTransaction) = ExposedTenants(resource, json, dialect, claims())
+    override fun createApi(resource: JdbcTransaction) = ExposedTenants(resource, json, database, dialect, claims())
     override fun startTransaction(resource: JdbcTransaction) = Unit
     override fun commitTransaction(resource: JdbcTransaction) = resource.commit()
     override fun rollbackTransaction(resource: JdbcTransaction) = resource.rollback()
-    override fun canRetry(e: Exception) = dialect.retryable(e)
+    override fun canRetry(e: Exception) = e is SQLException && database.retryable(e.sqlState)
     override fun retryBackoff(attempt: Int) = retryPolicy(attempt)
 }
 
 private class ExposedTenants(
     private val tx: JdbcTransaction,
     private val json: AutoMarshalling,
+    private val database: SqlDatabase,
     private val dialect: DocumentDialect,
     private val claim: Claim,
 ) : Tenants {
@@ -132,7 +154,7 @@ private class ExposedTenants(
 
     override fun tables(tenant: TenantId, key: LockKey?): Tables {
         claim.claim(tx, tenant, key)
-        return ExposedTables(tx, json, tenant, dialect)
+        return ExposedTables(tx, json, tenant, database, dialect)
     }
 
     override fun <T> having(name: TableName, where: Where<T>): Set<TenantId> {
@@ -149,6 +171,7 @@ private class ExposedTables(
     private val resource: JdbcTransaction,
     private val json: AutoMarshalling,
     private val tenant: TenantId,
+    private val database: SqlDatabase,
     private val dialect: DocumentDialect,
 ) : SqlTables {
     override fun <ID : Value<*>, T : Identified<ID>> invoke(name: TableName, type: KClass<T>): Table<ID, T> =
@@ -156,7 +179,7 @@ private class ExposedTables(
 
     override fun <R> sql(block: (TenantConnection) -> R): R {
         val connection = resource.jdbc()
-        dialect.bind(connection, tenant)
+        database.bind(connection, tenant)
         return block(TenantConnection(tenant, connection))
     }
 }

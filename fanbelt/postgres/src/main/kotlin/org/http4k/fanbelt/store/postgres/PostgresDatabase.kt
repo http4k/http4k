@@ -1,0 +1,29 @@
+package org.http4k.fanbelt.store.postgres
+
+import org.http4k.fanbelt.store.Isolation
+import org.http4k.fanbelt.store.LockKey
+import org.http4k.fanbelt.store.SqlDatabase
+import org.http4k.fanbelt.tenancy.TenantId
+import java.sql.Connection
+
+/**
+ * Postgres, with writes locked by [locking]. Create its tables with [PostgresSchema].
+ */
+class PostgresDatabase(private val locking: WriteLocking = TenantLocking) : SqlDatabase {
+    override val writeIsolation = locking.isolation
+    override val readIsolation = Isolation.RepeatableRead
+
+    override fun bind(connection: Connection, tenant: TenantId) = connection.statement("select set_config('fanbelt.tenant', ?, true)", tenant.value)
+
+    override fun lock(connection: Connection, tenant: TenantId, key: LockKey?) = locking.lock(connection, tenant, key)
+
+    override fun retryable(sqlState: String?) = sqlState in setOf("40001", "40P01")
+
+    override fun locks(connect: () -> Connection) = PostgresLocks(connect)
+}
+
+internal fun Connection.statement(sql: String, vararg keys: String) = prepareStatement(sql).use { statement ->
+    keys.forEachIndexed { index, key -> statement.setString(index + 1, key) }
+    statement.execute()
+    Unit
+}

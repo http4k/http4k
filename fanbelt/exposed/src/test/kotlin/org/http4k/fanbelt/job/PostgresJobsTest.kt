@@ -11,15 +11,14 @@ import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.infrastructure.Lifecycle
-import org.http4k.fanbelt.store.TableName
-import org.http4k.fanbelt.store.postgres.PostgresDocumentStorage
+import org.http4k.fanbelt.store.exposed.ExposedDocumentStorage
+import org.http4k.fanbelt.store.postgres.PostgresDatabase
 import org.http4k.fanbelt.store.postgres.postgresUrl
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.withFanbeltMappings
 import org.http4k.format.ConfigurableMoshi
 import org.http4k.format.standardConfig
 import org.jetbrains.exposed.v1.jdbc.Database
-import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -42,7 +41,7 @@ class PostgresJobsTest {
 
     private val app = "jobs-${System.nanoTime()}"
     private val db by lazy {
-        Database.connect("$postgresUrl&ApplicationName=$app").also { transaction(it) { SchemaUtils.create(PostgresDocumentStorage.schema(TableName.of("fanbelt_jobs"))) } }
+        Database.connect("$postgresUrl&ApplicationName=$app")
     }
     private val scheduler = Executors.newScheduledThreadPool(8)
     private val running = CopyOnWriteArrayList<Lifecycle>()
@@ -103,7 +102,7 @@ class PostgresJobsTest {
 
     private fun node() = AppInfra(
         AppRuntime(scheduler = scheduler, events = {}),
-        PostgresDocumentStorage(db, JobsJson),
+        ExposedDocumentStorage(db, JobsJson, PostgresDatabase()),
         PostgresTransport({ DriverManager.getConnection("$postgresUrl&ApplicationName=$app") }),
     ).also(::runs)
 

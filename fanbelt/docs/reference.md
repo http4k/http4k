@@ -67,7 +67,7 @@ class BoxOfficeTables(tables: Tables) {
 }
 ```
 
-- **Your migrations create the tables:** `PostgresDocumentStorage.schema(name)` for each `TableName`. Fanbelt never creates schema.
+- **Your migrations create the tables:** `PostgresSchema.documents(name)` gives the SQL for each `TableName`. Fanbelt never creates schema.
 - **The `Tables` you're handed is bound to one tenant.** Code can't choose another; a rule or derived state can read which one it is (`ctx.tenant`), to name it to a service outside the app.
 - A `Table` has `page`, `count`, `get`, `first(where, order)`, `insert`, `update` and `delete`.
 - **A write may run more than once,** so make no external calls with side effects inside one. A state's read is read-only; writing from it fails.
@@ -350,7 +350,7 @@ val workspace = Workspace(infra, "/theatres/{theatre}", theatres::exists)
 
 | Part | Choices |
 |---|---|
-| storage | `InMemoryDocumentStorage()`, `PostgresDocumentStorage(db, json)` (or `PostgresDocumentStorage(db, json, KeyLocking)`); each brings the locks `Jobs` takes |
+| storage | `InMemoryDocumentStorage()`, `ExposedDocumentStorage(db, json, PostgresDatabase())` (or `PostgresDatabase(KeyLocking)`); each brings the locks `Jobs` takes |
 | transport | none (one node), `PostgresTransport(connect)`, `RedisTransport(uri)` |
 | presence | `InMemoryPresenceBackend()`, `ExposedPresenceBackend(db)`, `RedisPresenceBackend(uri)` |
 | env | the `Environment` that `FanbeltSettings` are read from; empty by default |

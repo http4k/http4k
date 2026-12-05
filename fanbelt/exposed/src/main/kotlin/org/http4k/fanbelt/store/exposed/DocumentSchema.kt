@@ -7,7 +7,7 @@ import org.jetbrains.exposed.v1.core.Table
 /**
  * The columns of a document table.
  */
-class DocumentSchema(name: TableName, seqColumn: Table.(String) -> Column<Long>, docColumn: Table.(String) -> Column<String>) : Table(name.value) {
+internal class DocumentSchema(name: TableName, seqColumn: Table.(String) -> Column<Long>, docColumn: Table.(String) -> Column<String>) : Table(name.value) {
     val tenant = varchar("tenant", 100)
     val id = text("id")
     val seq = seqColumn("seq")

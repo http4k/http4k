@@ -1,37 +1,25 @@
 package org.http4k.fanbelt.store.exposed
 
-import org.http4k.fanbelt.store.LockKey
-import org.http4k.fanbelt.store.Locks
 import org.http4k.fanbelt.store.TableName
-import org.http4k.fanbelt.tenancy.TenantId
 import org.jetbrains.exposed.v1.core.Column
 import org.jetbrains.exposed.v1.core.Expression
 import org.jetbrains.exposed.v1.core.QueryBuilder
-import org.jetbrains.exposed.v1.jdbc.Database
-import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
-import java.sql.Connection
 
 /**
- * What document storage does differently per database.
+ * How document storage writes JSON paths and their tables in one database's SQL.
  */
-interface DocumentDialect {
+internal interface DocumentDialect {
     fun schema(name: TableName): DocumentSchema
     fun text(doc: Column<String>, path: List<String>): Expression<String>
     fun value(doc: Column<String>, path: List<String>): Expression<String>
     fun sorted(doc: Column<String>, path: List<String>, type: Class<*>): Expression<String>
     fun bound(doc: Column<String>, json: String, value: Any, type: Class<*>): Expression<String>
-    fun bind(connection: Connection, tenant: TenantId)
-    fun lock(connection: Connection, tenant: TenantId, key: LockKey?)
-    fun retryable(e: Exception): Boolean
-    fun write(db: Database): JdbcTransaction
-    fun read(db: Database): JdbcTransaction
-    fun locks(db: Database): Locks
 }
 
 /**
  * A raw SQL expression built from text and other expressions.
  */
-class Sql(private vararg val parts: Any) : Expression<String>() {
+internal class Sql(private vararg val parts: Any) : Expression<String>() {
     override fun toQueryBuilder(queryBuilder: QueryBuilder) = parts.forEach {
         when (it) {
             is Expression<*> -> queryBuilder.append(it)

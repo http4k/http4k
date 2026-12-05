@@ -108,6 +108,10 @@ What features share: storage, the bus and presence.
 One SQL library's way of keeping an app's data: its storage, its presence and its tenant SQL. An app picks one, Exposed or jOOQ, and the two are peers.
 _Avoid_: engine, adapter, driver
 
+**SQL database**:
+The database an app's data lives in, such as Postgres. A database backend keeps the data in one.
+_Avoid_: dialect, vendor
+
 **Node**:
 One running server: the app's handler, plus the parts with background work, started and stopped together.
 

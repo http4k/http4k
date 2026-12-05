@@ -679,7 +679,7 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
 **Swap in a shared bus and presence.** To run several nodes behind any load balancer, with no sticky sessions, `main` gives `AppInfra` a shared transport and presence backend. The features, the pages and `App` don't change. The [features example](../examples/features)'s `runDistributed` keeps storage in Postgres, with Redis for the bus and presence:
 
 ```kotlin
-val storage = PostgresDocumentStorage(database(), FeaturesJson)
+val storage = ExposedDocumentStorage(database(), FeaturesJson, PostgresDatabase())
 App(runtime, { runtime ->
     AppInfra(runtime, storage, RedisTransport(redis), RedisPresenceBackend(redis), ENV)
 }, statusService = statusService.uri())

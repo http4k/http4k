@@ -1,4 +1,4 @@
-package org.http4k.fanbelt.store.postgres
+package org.http4k.fanbelt.store.exposed
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
@@ -8,9 +8,11 @@ import org.http4k.fanbelt.store.LockKey
 import org.http4k.fanbelt.store.Note
 import org.http4k.fanbelt.store.RowId
 import org.http4k.fanbelt.store.eq
-import org.http4k.fanbelt.store.exposed.provisioned
 import org.http4k.fanbelt.store.invoke
 import org.http4k.fanbelt.store.notes
+import org.http4k.fanbelt.store.postgres.KeyLocking
+import org.http4k.fanbelt.store.postgres.PostgresDatabase
+import org.http4k.fanbelt.store.postgres.postgresUrl
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.format.Moshi
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -24,9 +26,9 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class TenantWritesTest {
     private val app = "writes-${System.nanoTime()}"
-    private val db by lazy { provisioned(Database.connect("$postgresUrl&ApplicationName=$app"), PostgresDocumentStorage::schema) }
-    private val storage by lazy { PostgresDocumentStorage(db, Moshi) }
-    private val keyed by lazy { PostgresDocumentStorage(db, Moshi, KeyLocking) }
+    private val db by lazy { Database.connect("$postgresUrl&ApplicationName=$app") }
+    private val storage by lazy { ExposedDocumentStorage(db, Moshi, PostgresDatabase()) }
+    private val keyed by lazy { ExposedDocumentStorage(db, Moshi, PostgresDatabase(KeyLocking)) }
     private val random = LockKey.of("random")
     private val eng = LockKey.of("eng")
     private val acme = TenantId.of("acme-${System.nanoTime()}")
