@@ -19,5 +19,5 @@ class ExposedBackend(dataSource: DataSource, private val database: SqlDatabase, 
 
     fun storage(json: AutoMarshallingJson<*>): DocumentStorage = ExposedDocumentStorage(db, json, database, events)
 
-    fun presence(table: TableName = TableName.of("fanbelt_presence")): PresenceBackend = ExposedPresenceBackend(db, PresenceTable(table))
+    fun presence(table: TableName = PresenceBackend.TABLE): PresenceBackend = ExposedPresenceBackend(db, PresenceTable(table))
 }

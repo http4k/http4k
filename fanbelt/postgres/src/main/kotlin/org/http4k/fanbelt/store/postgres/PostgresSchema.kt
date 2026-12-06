@@ -1,6 +1,7 @@
 package org.http4k.fanbelt.store.postgres
 
 import org.http4k.fanbelt.job.Jobs
+import org.http4k.fanbelt.presence.PresenceBackend
 import org.http4k.fanbelt.store.TableName
 
 /**
@@ -23,7 +24,7 @@ object PostgresSchema {
     /**
      * The presence table, when presence is kept in Postgres.
      */
-    fun presence(name: TableName = TableName.of("fanbelt_presence")) = listOf(
+    fun presence(name: TableName = PresenceBackend.TABLE) = listOf(
         "CREATE TABLE IF NOT EXISTS $name (key TEXT NOT NULL, connection VARCHAR(64) NOT NULL, who TEXT NOT NULL, expires_at BIGINT NOT NULL, value TEXT NULL, PRIMARY KEY (key, connection))",
     )
 }

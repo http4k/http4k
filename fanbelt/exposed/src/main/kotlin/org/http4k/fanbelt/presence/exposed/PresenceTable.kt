@@ -1,12 +1,13 @@
 package org.http4k.fanbelt.presence.exposed
 
+import org.http4k.fanbelt.presence.PresenceBackend
 import org.http4k.fanbelt.store.TableName
 import org.jetbrains.exposed.v1.core.Table
 
 /**
  * The presence table.
  */
-class PresenceTable(name: TableName = TableName.of("fanbelt_presence")) : Table(name.value) {
+class PresenceTable(name: TableName = PresenceBackend.TABLE) : Table(name.value) {
     val key = text("key")
     val connection = varchar("connection", 64)
     val who = text("who")

@@ -18,7 +18,7 @@ import javax.sql.DataSource
  */
 class JooqPresenceBackend(
     private val dataSource: DataSource,
-    name: TableName = TableName.of("fanbelt_presence"),
+    name: TableName = PresenceBackend.TABLE,
 ) : PresenceBackend {
     private val table = DSL.table(DSL.unquotedName(name.value))
     private val key = DSL.field(DSL.quotedName("key"), SQLDataType.VARCHAR)

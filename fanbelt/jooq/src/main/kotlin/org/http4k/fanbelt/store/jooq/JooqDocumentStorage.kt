@@ -2,9 +2,6 @@ package org.http4k.fanbelt.store.jooq
 
 import dev.forkhandles.tx.RetryPolicy
 import dev.forkhandles.tx.Transactor
-import dev.forkhandles.tx.increasingBackoff
-import dev.forkhandles.tx.maxAttempts
-import dev.forkhandles.tx.withAdditiveJitter
 import dev.forkhandles.values.Value
 import org.http4k.events.Events
 import org.http4k.fanbelt.store.Among
@@ -43,7 +40,6 @@ import org.jooq.impl.DSL
 import org.jooq.impl.SQLDataType
 import java.sql.Connection
 import java.sql.SQLException
-import java.time.Duration
 import javax.sql.DataSource
 import kotlin.reflect.KClass
 
@@ -55,7 +51,7 @@ fun JooqDocumentStorage(
     json: AutoMarshallingJson<*>,
     database: SqlDatabase,
     events: Events,
-    retryPolicy: RetryPolicy = increasingBackoff(Duration.ofMillis(50)).withAdditiveJitter().maxAttempts(5),
+    retryPolicy: RetryPolicy = SqlDatabase.RETRY,
 ): DocumentStorage {
     val dialect = DocumentDialect(database.documents)
     return JooqStorage(

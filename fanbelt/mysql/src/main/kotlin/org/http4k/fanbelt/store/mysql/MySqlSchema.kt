@@ -1,6 +1,7 @@
 package org.http4k.fanbelt.store.mysql
 
 import org.http4k.fanbelt.job.Jobs
+import org.http4k.fanbelt.presence.PresenceBackend
 import org.http4k.fanbelt.store.TableName
 
 /**
@@ -30,7 +31,7 @@ object MySqlSchema {
     /**
      * The presence table, when presence is kept in MySQL.
      */
-    fun presence(name: TableName = TableName.of("fanbelt_presence")) = listOf(
+    fun presence(name: TableName = PresenceBackend.TABLE) = listOf(
         "CREATE TABLE IF NOT EXISTS $name (" +
             "`key` TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, " +
             "key_hash BINARY(32) AS (UNHEX(SHA2(`key`, 256))) STORED NOT NULL, " +

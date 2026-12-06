@@ -15,5 +15,5 @@ import javax.sql.DataSource
 class JooqBackend(private val dataSource: DataSource, private val database: SqlDatabase, private val events: Events) {
     fun storage(json: AutoMarshallingJson<*>): DocumentStorage = JooqDocumentStorage(dataSource, json, database, events)
 
-    fun presence(table: TableName = TableName.of("fanbelt_presence")): PresenceBackend = JooqPresenceBackend(dataSource, table)
+    fun presence(table: TableName = PresenceBackend.TABLE): PresenceBackend = JooqPresenceBackend(dataSource, table)
 }

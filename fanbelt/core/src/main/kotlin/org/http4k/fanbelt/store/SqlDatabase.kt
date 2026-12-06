@@ -1,13 +1,25 @@
 package org.http4k.fanbelt.store
 
+import dev.forkhandles.tx.RetryPolicy
+import dev.forkhandles.tx.increasingBackoff
+import dev.forkhandles.tx.maxAttempts
+import dev.forkhandles.tx.withAdditiveJitter
 import org.http4k.events.Events
 import org.http4k.fanbelt.tenancy.TenantId
 import java.sql.Connection
+import java.time.Duration
 
 /**
  * The SQL database an app's data lives in.
  */
 interface SqlDatabase {
+    companion object {
+        /**
+         * How SQL storage retries a transaction the database refused, unless it's given another policy.
+         */
+        val RETRY: RetryPolicy = increasingBackoff(Duration.ofMillis(50)).withAdditiveJitter().maxAttempts(5)
+    }
+
     val writeIsolation: Isolation
     val readIsolation: Isolation
 
