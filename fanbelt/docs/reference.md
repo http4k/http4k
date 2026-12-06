@@ -351,7 +351,7 @@ val workspace = Workspace(infra, "/theatres/{theatre}", theatres::exists)
 | Part | Choices |
 |---|---|
 | storage | `InMemoryDocumentStorage()`, `ExposedBackend(dataSource, PostgresDatabase(), runtime.events).storage(json)` or `ExposedDocumentStorage(db, json, PostgresDatabase(), runtime.events)`, `JooqBackend(dataSource, PostgresDatabase(), runtime.events).storage(json)` or `JooqDocumentStorage(dataSource, json, PostgresDatabase(), runtime.events)` (each with `PostgresDatabase(KeyLocking)` too, or `MySqlDatabase()` on MySQL); each brings the locks `Jobs` takes, and SQL storage reports what it recovers from to the events it's built with |
-| transport | none (one node), `PostgresTransport(connect)`, `RedisTransport(uri)` |
+| transport | none (one node), `PostgresTransport(dataSource)`, which keeps two of the data source's connections while it runs, or `RedisTransport(uri)` |
 | presence | `InMemoryPresenceBackend()`, `ExposedBackend(…).presence()` or `ExposedPresenceBackend(db)`, `JooqBackend(…).presence()` or `JooqPresenceBackend(dataSource)`, `RedisPresenceBackend(uri)` |
 | env | the `Environment` that `FanbeltSettings` are read from; empty by default |
 

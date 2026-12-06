@@ -11,15 +11,18 @@ import java.sql.Connection
 import java.sql.SQLException
 import java.time.Duration
 import java.util.UUID
+import javax.sql.DataSource
 
 /**
- * A Transport over Postgres LISTEN/NOTIFY.
+ * A Transport over Postgres LISTEN/NOTIFY. It keeps two of the data source's connections while it runs: one listens, one sends.
  */
-class PostgresTransport(
-    private val connect: () -> Connection,
-    private val channel: ChannelName = ChannelName.default,
-    private val retryDelay: Duration = Duration.ofSeconds(1),
+class PostgresTransport internal constructor(
+    private val dataSource: DataSource,
+    private val channel: ChannelName,
+    private val retryDelay: Duration,
 ) : Transport {
+    constructor(dataSource: DataSource, channel: ChannelName = ChannelName.default) : this(dataSource, channel, RETRY_DELAY)
+
     private val node = UUID.randomUUID().toString()
 
     @Volatile
@@ -44,7 +47,7 @@ class PostgresTransport(
         }
     }
 
-    private fun publisher() = publishing ?: connect().apply { autoCommit = true }.also { publishing = it }
+    private fun publisher() = publishing ?: dataSource.connection.apply { autoCommit = true }.also { publishing = it }
 
     private fun Connection.notify(topics: Set<Topic>) {
         prepareStatement("SELECT pg_notify(?, ? || ' ' || topic) FROM unnest(?) AS topic").use {
@@ -98,7 +101,7 @@ class PostgresTransport(
     }
 
     private fun listen(): Connection {
-        val connection = connect().apply { autoCommit = true }
+        val connection = dataSource.connection.apply { autoCommit = true }
         connection.createStatement().use { it.execute("LISTEN $channel") }
         listening = connection
         reconnected()
@@ -107,3 +110,4 @@ class PostgresTransport(
 }
 
 private const val POLL_MILLIS = 1000
+private val RETRY_DELAY = Duration.ofSeconds(1)

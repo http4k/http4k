@@ -2,19 +2,23 @@ package org.http4k.fanbelt.bus.postgres
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
+import org.http4k.fanbelt.bus.ChannelName
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.bus.TransportContract
 import org.http4k.fanbelt.eventually
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.infrastructure.VirtualThreadScheduler
+import org.http4k.fanbelt.store.CountingDataSource
 import org.http4k.fanbelt.store.postgres.postgresUrl
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import org.postgresql.ds.PGSimpleDataSource
+import java.sql.Connection
 import java.sql.DriverManager
 import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicInteger
+import javax.sql.DataSource
 
 class PostgresTransportTest : TransportContract() {
     private val scheduler = VirtualThreadScheduler()
@@ -24,40 +28,44 @@ class PostgresTransportTest : TransportContract() {
         scheduler.close()
     }
 
-    override fun transport() =
-        PostgresTransport({ DriverManager.getConnection("$postgresUrl&ApplicationName=transport") }, retryDelay = Duration.ofMillis(50))
+    private fun postgres(app: String? = null) = PGSimpleDataSource().apply { setURL(app?.let { "$postgresUrl&ApplicationName=$it" } ?: postgresUrl) }
+
+    override fun transport() = PostgresTransport(postgres("transport"), ChannelName.default, Duration.ofMillis(50))
 
     @Test
     fun `topics sent together share one connection`() {
-        val connects = AtomicInteger()
-        val transport = PostgresTransport({ connects.incrementAndGet(); DriverManager.getConnection(postgresUrl) })
+        val connects = CountingDataSource(postgres())
+        val transport = PostgresTransport(connects)
 
         transport.send((1..5).map { Topic.of("acme/t$it") }.toSet())
 
-        assertThat(connects.get(), equalTo(1))
+        assertThat(connects.opened, equalTo(1))
     }
 
     @Test
     fun `publishes share one connection`() {
-        val connects = AtomicInteger()
-        PostgresTransport({ connects.incrementAndGet(); DriverManager.getConnection(postgresUrl) }).use { transport ->
+        val connects = CountingDataSource(postgres())
+        PostgresTransport(connects).use { transport ->
             transport.send(setOf(Topic.of("acme/first")))
             transport.send(setOf(Topic.of("acme/second")))
         }
 
-        assertThat(connects.get(), equalTo(1))
+        assertThat(connects.opened, equalTo(1))
     }
 
     @Test
     fun `connections that don't autocommit still deliver`() {
         val heard = CopyOnWriteArrayList<Topic>()
-        val connect = { DriverManager.getConnection(postgresUrl).apply { autoCommit = false } }
-        val listener = PostgresTransport(connect).apply { start(AppRuntime(scheduler = scheduler).withEvents {}, { heard += it }, {}) }
+        val base = postgres()
+        val manual = object : DataSource by base {
+            override fun getConnection(): Connection = base.connection.apply { autoCommit = false }
+        }
+        val listener = PostgresTransport(manual).apply { start(AppRuntime(scheduler = scheduler).withEvents {}, { heard += it }, {}) }
         val sent = Topic.of("acme/${UUID.randomUUID()}")
 
         try {
             eventually {
-                PostgresTransport(connect).use { it.send(setOf(sent)) }
+                PostgresTransport(manual).use { it.send(setOf(sent)) }
                 Thread.sleep(20)
                 sent in heard
             }
