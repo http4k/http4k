@@ -2,7 +2,6 @@ package org.http4k.fanbelt.job
 
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.store.Identified
-import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.Tables
 import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.store.eq
@@ -15,7 +14,7 @@ internal data class JobRow(override val id: Topic, val job: String, val key: Str
  * The job keys a tenant still owes.
  */
 internal class JobTables(tables: Tables) {
-    private val rows = tables(JOBS, JobRow::class)
+    private val rows = tables(Jobs.TABLE, JobRow::class)
 
     fun record(topics: Set<Topic>) = topics
         .filterIsInstance<JobTopic>()
@@ -40,12 +39,10 @@ internal class JobTables(tables: Tables) {
 
     companion object {
         fun recorded(tenants: Tenants): List<Pair<TenantId, JobTopic>> =
-            tenants.having(JOBS, everything<JobRow>()).flatMap { tenant -> JobTables(tenants.tables(tenant)).recorded().map { tenant to JobTopic.of(it.job, it.key) } }
+            tenants.having(Jobs.TABLE, everything<JobRow>()).flatMap { tenant -> JobTables(tenants.tables(tenant)).recorded().map { tenant to JobTopic.of(it.job, it.key) } }
 
-        fun owing(tenants: Tenants, topic: JobTopic) = tenants.having(JOBS, (JobRow::job eq topic.job) and (JobRow::key eq topic.key))
+        fun owing(tenants: Tenants, topic: JobTopic) = tenants.having(Jobs.TABLE, (JobRow::job eq topic.job) and (JobRow::key eq topic.key))
     }
 }
-
-private val JOBS = TableName.of("fanbelt_jobs")
 
 private val JobTopic.row get() = Topic.of(value)

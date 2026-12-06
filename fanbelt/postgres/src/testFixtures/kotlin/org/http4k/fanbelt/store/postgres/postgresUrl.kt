@@ -1,6 +1,5 @@
 package org.http4k.fanbelt.store.postgres
 
-import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.notes
 import org.http4k.fanbelt.store.stamped
 import org.http4k.fanbelt.store.tagged
@@ -21,8 +20,8 @@ val postgresUrl: String by lazy {
 }
 
 private fun provision(url: String) = DriverManager.getConnection(url).use { connection ->
-    val tables = listOf(notes, tagged, stamped, whispers, TableName.of("fanbelt_jobs"))
+    val tables = listOf(notes, tagged, stamped, whispers)
     connection.createStatement().use { statement ->
-        (tables.flatMap(PostgresSchema::documents) + PostgresSchema.presence()).forEach(statement::execute)
+        (tables.flatMap(PostgresSchema::documents) + PostgresSchema.jobs() + PostgresSchema.presence()).forEach(statement::execute)
     }
 }

@@ -6,6 +6,7 @@ import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.Lifecycle
 import org.http4k.fanbelt.infrastructure.at
+import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.tenancy.TenantId
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
@@ -25,6 +26,10 @@ class Jobs(private val infra: AppInfra, vararg jobs: Job<*>) : Lifecycle {
 
     @Volatile
     private var closed = false
+
+    companion object {
+        val TABLE = TableName.of("fanbelt_jobs")
+    }
 
     override fun start() {
         listening = jobs.keys.map { name -> infra.bus.listen(JobTopic.interest(name), ::heard, ::scan) }

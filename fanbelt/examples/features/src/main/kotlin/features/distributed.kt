@@ -13,7 +13,6 @@ import org.http4k.fanbelt.bus.redis.RedisTransport
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.presence.redis.RedisPresenceBackend
-import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.exposed.ExposedBackend
 import org.http4k.fanbelt.store.postgres.PostgresDatabase
 import org.http4k.fanbelt.store.postgres.PostgresSchema
@@ -41,6 +40,6 @@ fun main() {
 }
 
 private fun dataSource() = HikariDataSource(HikariConfig().apply { jdbcUrl = POSTGRES_URL }).apply {
-    val tables = listOf(SpaceTables.SPACES, GridTables.CELLS, BuildLog.BUILDS, Noticeboard.NOTES, Rooms.ROOMS, Rooms.LINES, Rooms.SEEN, TableName.of("fanbelt_jobs"))
-    connection.use { connection -> connection.createStatement().use { statement -> tables.flatMap(PostgresSchema::documents).forEach(statement::execute) } }
+    val tables = listOf(SpaceTables.SPACES, GridTables.CELLS, BuildLog.BUILDS, Noticeboard.NOTES, Rooms.ROOMS, Rooms.LINES, Rooms.SEEN)
+    connection.use { connection -> connection.createStatement().use { statement -> (tables.flatMap(PostgresSchema::documents) + PostgresSchema.jobs()).forEach(statement::execute) } }
 }

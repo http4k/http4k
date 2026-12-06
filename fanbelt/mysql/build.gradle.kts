@@ -11,3 +11,7 @@ dependencies {
     testFixturesApi(libs.testcontainers.mysql)
     testFixturesApi(testFixtures(project(":http4k-fanbelt")))
 }
+
+tasks.test {
+    inputs.file("../docs/reference.md").withPathSensitivity(PathSensitivity.RELATIVE)
+}

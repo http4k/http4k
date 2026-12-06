@@ -67,7 +67,7 @@ class BoxOfficeTables(tables: Tables) {
 }
 ```
 
-- **Your migrations create the tables:** `PostgresSchema.documents(name)` or `MySqlSchema.documents(name)` gives the SQL for each `TableName`. Fanbelt never creates schema.
+- **Your migrations create the tables:** the SQL for each `TableName` is in [Schema](#schema). Fanbelt never creates schema.
 - **The `Tables` you're handed is bound to one tenant.** Code can't choose another; a rule or derived state can read which one it is (`ctx.tenant`), to name it to a service outside the app.
 - A `Table` has `page`, `count`, `get`, `first(where, order)`, `insert`, `update` and `delete`.
 - **A write may run more than once,** so make no external calls with side effects inside one. A state's read is read-only; writing from it fails.
@@ -221,7 +221,7 @@ A job is work on one key ([guide step 19](guide.md#step-19-jobs)), a value type 
 - **At least once.** A node can make the outside call and die before the row is deleted, and the key runs again. Make outside calls idempotent, with a key the far end checks.
 - **A body can run when its work is already done,** so it reads current state first, as `charge` checks the order is still `Pending`.
 - **The key is a value type, and the job is given its factory** (`job(OrderId)`), which writes the key as text and turns the recorded text back into a key.
-- **SQL storage needs the `fanbelt_jobs` table.** Create it in your migrations like any other document table. If a large backlog is likely, index it: `CREATE INDEX ON fanbelt_jobs ((doc -> 'key'))`.
+- **SQL storage needs the `fanbelt_jobs` table.** Create it in your migrations: the SQL is in [Schema](#schema). If a large backlog is likely, index it: `CREATE INDEX ON fanbelt_jobs ((doc -> 'key'))`.
 - **A body waiting on a slow call holds one of the scheduler's threads** until it returns. Set a timeout on the client.
 - **A job's name is its property name,** unless given one: `job(OrderId, name = JobName.of("charge")) { … }`. `Jobs` refuses two jobs with the same name.
 - **Recorded rows hold the job's name and key as text.** So renaming a job's property, or narrowing its key's type, strands the rows waiting at deploy. To rename the property safely, keep the old name with `name =`.
@@ -387,11 +387,48 @@ Pass fakes for external services to `App`, so the UI driver stays deterministic.
 
 ## Production
 
-- **Schema:** your migrations create every table and an index for each filtered field.
+- **Schema:** your migrations create every table and an index for each filtered field. The SQL is in [Schema](#schema).
 - **Several nodes:** every node uses the same storage and the same transport. No sticky sessions.
 - **Health:** wrap the app in `ReportFailures(events)`, with no inner `CatchAll`.
 
 The rest (indexes, poolers, proxies, locking, presence leases) is in [Recipe: production](recipes.md#production).
+
+### Schema
+
+Fanbelt never creates schema. Your migrations run this SQL, and each statement runs again safely. For migrations written in Kotlin, `PostgresSchema` and `MySqlSchema` give the same statements: `documents(name)`, `jobs()`, `presence()`, and on MySQL `locks()`.
+
+**Postgres:**
+
+```sql
+-- A document table, one for each TableName: here `orders`
+CREATE TABLE IF NOT EXISTS orders (tenant VARCHAR(100) NOT NULL, id TEXT NOT NULL, seq BIGSERIAL NOT NULL, doc JSONB NOT NULL, PRIMARY KEY (tenant, id));
+CREATE INDEX IF NOT EXISTS orders_tenant_seq ON orders (tenant, seq);
+
+-- fanbelt_jobs, if the app runs jobs
+CREATE TABLE IF NOT EXISTS fanbelt_jobs (tenant VARCHAR(100) NOT NULL, id TEXT NOT NULL, seq BIGSERIAL NOT NULL, doc JSONB NOT NULL, PRIMARY KEY (tenant, id));
+CREATE INDEX IF NOT EXISTS fanbelt_jobs_tenant_seq ON fanbelt_jobs (tenant, seq);
+
+-- fanbelt_presence, if presence is kept in Postgres
+CREATE TABLE IF NOT EXISTS fanbelt_presence (key TEXT NOT NULL, connection VARCHAR(64) NOT NULL, who TEXT NOT NULL, expires_at BIGINT NOT NULL, value TEXT NULL, PRIMARY KEY (key, connection));
+```
+
+**MySQL:**
+
+```sql
+-- A document table, one for each TableName: here `orders`
+CREATE TABLE IF NOT EXISTS orders (tenant VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id_hash BINARY(32) AS (UNHEX(SHA2(id, 256))) STORED NOT NULL, seq BIGINT NOT NULL AUTO_INCREMENT, doc JSON NOT NULL, PRIMARY KEY (tenant, id_hash), UNIQUE KEY orders_seq (seq), KEY orders_tenant_seq (tenant, seq), KEY orders_tenant_id (tenant, id(255)));
+
+-- fanbelt_jobs, if the app runs jobs
+CREATE TABLE IF NOT EXISTS fanbelt_jobs (tenant VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id_hash BINARY(32) AS (UNHEX(SHA2(id, 256))) STORED NOT NULL, seq BIGINT NOT NULL AUTO_INCREMENT, doc JSON NOT NULL, PRIMARY KEY (tenant, id_hash), UNIQUE KEY fanbelt_jobs_seq (seq), KEY fanbelt_jobs_tenant_seq (tenant, seq), KEY fanbelt_jobs_tenant_id (tenant, id(255)));
+
+-- fanbelt_presence, if presence is kept in MySQL
+CREATE TABLE IF NOT EXISTS fanbelt_presence (`key` TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, key_hash BINARY(32) AS (UNHEX(SHA2(`key`, 256))) STORED NOT NULL, connection VARCHAR(64) NOT NULL, who TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, expires_at BIGINT NOT NULL, value TEXT NULL, PRIMARY KEY (key_hash, connection), KEY fanbelt_presence_key (`key`(255)));
+
+-- fanbelt_locks, which queues each tenant's writes
+CREATE TABLE IF NOT EXISTS fanbelt_locks (tenant VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL PRIMARY KEY);
+```
+
+Add an index for each field you filter or sort on: see [Recipe: production](recipes.md#production).
 
 ### Settings
 

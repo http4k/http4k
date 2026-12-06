@@ -1,5 +1,6 @@
 package org.http4k.fanbelt.store.mysql
 
+import org.http4k.fanbelt.job.Jobs
 import org.http4k.fanbelt.store.TableName
 
 /**
@@ -9,7 +10,7 @@ import org.http4k.fanbelt.store.TableName
  */
 object MySqlSchema {
     /**
-     * A document table: one per `TableName`, and `fanbelt_jobs` if the app runs jobs.
+     * A document table: one for each `TableName`.
      */
     fun documents(name: TableName) = listOf(
         "CREATE TABLE IF NOT EXISTS $name (" +
@@ -20,6 +21,11 @@ object MySqlSchema {
             "doc JSON NOT NULL, " +
             "PRIMARY KEY (tenant, id_hash), UNIQUE KEY ${name}_seq (seq), KEY ${name}_tenant_seq (tenant, seq), KEY ${name}_tenant_id (tenant, id(255)))",
     )
+
+    /**
+     * The table where jobs record the work they still owe, if the app runs jobs.
+     */
+    fun jobs() = documents(Jobs.TABLE)
 
     /**
      * The presence table, when presence is kept in MySQL.
