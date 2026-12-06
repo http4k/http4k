@@ -112,6 +112,10 @@ _Avoid_: engine, adapter, driver
 The database an app's data lives in, such as Postgres. A database backend keeps the data in one.
 _Avoid_: dialect, vendor
 
+**Document SQL**:
+How one SQL database reads and writes documents: the SQL for a path inside a document, for its JSON, and for comparing times and text in order. Each SQL database has one, and every database backend uses it.
+_Avoid_: dialect
+
 **Node**:
 One running server: the app's handler, plus the parts with background work, started and stopped together.
 

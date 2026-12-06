@@ -80,7 +80,7 @@ fun ExposedDocumentStorage(
     database: SqlDatabase,
     retryPolicy: RetryPolicy = increasingBackoff(Duration.ofMillis(50)).withAdditiveJitter().maxAttempts(5),
 ): DocumentStorage {
-    val dialect = PostgresDialect
+    val dialect = DocumentDialect(database.documents)
     return ExposedStorage(
         locks = database.locks { db.jdbcConnection() },
         writes = ExposedTransactor(db, json, retryPolicy, database, dialect, Access.Write),
@@ -230,14 +230,14 @@ private class TenantDocumentTable<ID : Value<*>, T : Identified<ID>>(
         docs.insert {
             it[docs.tenant] = owner
             it[docs.id] = row.id.value.toString()
-            it[docs.doc] = json.asFormatString(row)
+            it[docs.doc] = dialect.document(json.asFormatString(row))
         }
     }
 
     override fun update(id: ID, change: (T) -> T) {
         val current = get(id) ?: return
         val changed = change(current).sameId(id)
-        docs.update({ row(id) }) { it[docs.doc] = json.asFormatString(changed) }
+        docs.update({ row(id) }) { it[docs.doc] = dialect.document(json.asFormatString(changed)) }
     }
 
     override fun delete(id: ID) {
@@ -257,7 +257,7 @@ private fun <T> Where<T>.toOp(start: Op<Boolean>, docs: DocumentSchema, json: Au
 
 private fun <T> Range<T>.toOp(docs: DocumentSchema, json: AutoMarshalling, dialect: DocumentDialect): Op<Boolean> {
     val field = dialect.sorted(docs.doc, path, type)
-    val limit = dialect.bound(docs.doc, json.asFormatString(bound), bound, type)
+    val limit = dialect.bound(json.asFormatString(bound), bound, type)
     val compared = when {
         above && inclusive -> GreaterEqOp(field, limit)
         above -> GreaterOp(field, limit)
@@ -276,7 +276,7 @@ private fun <T> Containing<T>.toOp(docs: DocumentSchema, dialect: DocumentDialec
 private fun <T> Among<T>.toOp(docs: DocumentSchema, json: AutoMarshalling, dialect: DocumentDialect): Op<Boolean> {
     val missing = IsNullOp(dialect.text(docs.doc, field.path))
     val value = dialect.value(docs.doc, field.path)
-    val matching = if (values.isEmpty()) Op.FALSE else values.map { if (it == null) missing else EqOp(value, QueryParameter(json.asFormatString(it), docs.doc.columnType)) }.compoundOr()
+    val matching = if (values.isEmpty()) Op.FALSE else values.map { if (it == null) missing else EqOp(value, dialect.document(json.asFormatString(it))) }.compoundOr()
     return when {
         !negated -> matching
         null in values -> not(matching)

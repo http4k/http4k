@@ -1,38 +1,25 @@
 package org.http4k.fanbelt.store.jooq
 
+import org.http4k.fanbelt.store.DocumentSql
 import org.jooq.Field
 import org.jooq.impl.DSL
 import org.jooq.impl.SQLDataType
-import java.time.Instant
-import java.time.OffsetDateTime
 
 /**
- * How document storage writes JSON paths in one database's SQL.
+ * A database's document SQL, as jOOQ fields.
  */
-internal interface DocumentDialect {
-    fun text(path: List<String>): Field<String>
-    fun value(path: List<String>): Field<Any>
-    fun sorted(path: List<String>, type: Class<*>): Field<Any>
-    fun bound(json: String, value: Any, type: Class<*>): Field<Any>
-    fun document(json: String): Field<String>
-}
+internal class DocumentDialect(private val sql: DocumentSql) {
+    private val doc = DSL.field(DSL.unquotedName("doc"), SQLDataType.VARCHAR)
 
-internal object PostgresDialect : DocumentDialect {
-    override fun text(path: List<String>) = DSL.field("(doc${path.dropLast(1).joinToString("") { " -> ${literal(it)}" }} ->> ${literal(path.last())})", SQLDataType.VARCHAR)
+    fun text(path: List<String>): Field<String> = DSL.field(sql.text(path), SQLDataType.VARCHAR, doc)
 
-    override fun value(path: List<String>) = DSL.field("(doc${path.joinToString("") { " -> ${literal(it)}" }})", Any::class.java)
+    fun value(path: List<String>): Field<Any> = DSL.field(sql.value(path), Any::class.java, doc)
 
-    override fun sorted(path: List<String>, type: Class<*>) = comparable(type, text(path)) ?: value(path)
+    fun sorted(path: List<String>, type: Class<*>) = comparable(type, text(path)) ?: value(path)
 
-    override fun bound(json: String, value: Any, type: Class<*>) = comparable(type, DSL.`val`(value.toString())) ?: DSL.field("CAST({0} AS jsonb)", Any::class.java, DSL.`val`(json))
+    fun bound(json: String, value: Any, type: Class<*>) = comparable(type, DSL.`val`(value.toString())) ?: DSL.field(sql.json, Any::class.java, DSL.`val`(json))
 
-    override fun document(json: String) = DSL.field("CAST({0} AS jsonb)", SQLDataType.VARCHAR, DSL.`val`(json))
+    fun document(json: String): Field<String> = DSL.field(sql.json, SQLDataType.VARCHAR, DSL.`val`(json))
 
-    private fun literal(segment: String) = "'${segment.replace("'", "''")}'"
-
-    private fun comparable(type: Class<*>, text: Field<String>): Field<Any>? = when (type) {
-        Instant::class.java, OffsetDateTime::class.java -> DSL.field("CAST({0} AS timestamptz)", Any::class.java, text)
-        String::class.java -> DSL.field("({0}) COLLATE \"C\"", Any::class.java, text)
-        else -> null
-    }
+    private fun comparable(type: Class<*>, text: Field<String>): Field<Any>? = sql.comparable(type)?.let { DSL.field(it, Any::class.java, text) }
 }

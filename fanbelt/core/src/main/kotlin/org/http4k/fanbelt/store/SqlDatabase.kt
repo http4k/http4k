@@ -11,6 +11,11 @@ interface SqlDatabase {
     val readIsolation: Isolation
 
     /**
+     * How this database reads and writes documents.
+     */
+    val documents: DocumentSql
+
+    /**
      * Names the transaction's tenant to the database, for row-level security.
      */
     fun bind(connection: Connection, tenant: TenantId)

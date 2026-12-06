@@ -39,6 +39,7 @@ import org.jooq.SQLDialect
 import org.jooq.exception.DataAccessException
 import org.jooq.impl.DSL
 import org.jooq.impl.SQLDataType
+import org.jooq.tools.jdbc.JDBCUtils
 import java.sql.Connection
 import java.sql.SQLException
 import java.time.Duration
@@ -54,12 +55,11 @@ fun JooqDocumentStorage(
     database: SqlDatabase,
     retryPolicy: RetryPolicy = increasingBackoff(Duration.ofMillis(50)).withAdditiveJitter().maxAttempts(5),
 ): DocumentStorage {
-    val sqlDialect = SQLDialect.POSTGRES
-    val dialect = PostgresDialect
+    val dialect = DocumentDialect(database.documents)
     return JooqStorage(
         locks = database.locks(dataSource::getConnection),
-        writes = JooqTransactor(dataSource, sqlDialect, json, retryPolicy, database, dialect, Access.Write),
-        reads = JooqTransactor(dataSource, sqlDialect, json, retryPolicy, database, dialect, Access.Read),
+        writes = JooqTransactor(dataSource, json, retryPolicy, database, dialect, Access.Write),
+        reads = JooqTransactor(dataSource, json, retryPolicy, database, dialect, Access.Read),
     )
 }
 
@@ -100,7 +100,6 @@ private class JooqStorage(override val locks: Locks, private val writes: JooqTra
 
 private class JooqTransactor(
     private val dataSource: DataSource,
-    private val sqlDialect: SQLDialect,
     private val json: AutoMarshalling,
     private val retryPolicy: RetryPolicy,
     private val database: SqlDatabase,
@@ -117,7 +116,7 @@ private class JooqTransactor(
 
     override fun destroyResource(resource: Connection) = resource.close()
 
-    override fun createApi(resource: Connection) = JooqTenants(dataSource, resource, DSL.using(resource, sqlDialect), json, database, dialect, access.claim(database))
+    override fun createApi(resource: Connection) = JooqTenants(dataSource, resource, DSL.using(resource, JDBCUtils.dialect(resource)), json, database, dialect, access.claim(database))
     override fun startTransaction(resource: Connection) = Unit
     override fun commitTransaction(resource: Connection) = resource.commit()
     override fun rollbackTransaction(resource: Connection) = resource.rollback()

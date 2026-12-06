@@ -10,11 +10,12 @@ import org.jooq.DSLContext
 import org.jooq.SQLDialect
 import org.jooq.impl.DSL
 import org.jooq.impl.SQLDataType
+import org.jooq.tools.jdbc.JDBCUtils
 import java.time.Instant
 import javax.sql.DataSource
 
 /**
- * Presence in a SQL table through jOOQ, shared by every node. Over the data source of a jOOQ storage, it joins a storage block's transaction. Create its table with `PostgresSchema.presence()`.
+ * Presence in a SQL table through jOOQ, shared by every node. Over the data source of a jOOQ storage, it joins a storage block's transaction. Create its table with the SQL database's schema, such as `PostgresSchema.presence()`.
  */
 class JooqPresenceBackend(
     private val dataSource: DataSource,
@@ -77,6 +78,6 @@ class JooqPresenceBackend(
     private fun unexpired(now: Instant) = expiresAt.gt(now.toEpochMilli())
 
     private fun <R> transaction(work: (DSLContext) -> R): R =
-        HeldConnections[dataSource]?.let { work(DSL.using(it, SQLDialect.POSTGRES)) }
-            ?: DSL.using(dataSource, SQLDialect.POSTGRES).transactionResult { configuration -> work(configuration.dsl()) }
+        HeldConnections[dataSource]?.let { work(DSL.using(it, JDBCUtils.dialect(it))) }
+            ?: dataSource.connection.use { connection -> DSL.using(connection, JDBCUtils.dialect(connection)).transactionResult { configuration -> work(configuration.dsl()) } }
 }

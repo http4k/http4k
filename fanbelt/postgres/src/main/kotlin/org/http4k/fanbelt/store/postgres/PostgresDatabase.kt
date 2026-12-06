@@ -12,6 +12,7 @@ import java.sql.Connection
 class PostgresDatabase(private val locking: WriteLocking = TenantLocking) : SqlDatabase {
     override val writeIsolation = locking.isolation
     override val readIsolation = RepeatableRead
+    override val documents = PostgresDocumentSql
 
     override fun bind(connection: Connection, tenant: TenantId) = connection.statement("select set_config('fanbelt.tenant', ?, true)", tenant.value)
 

@@ -5,6 +5,7 @@ import com.natpryce.hamkrest.equalTo
 import org.http4k.fanbelt.presence.exposed.PresenceTable
 import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.notes
+import org.http4k.fanbelt.store.postgres.PostgresDocumentSql
 import org.http4k.fanbelt.store.postgres.postgresUrl
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
@@ -14,7 +15,7 @@ import org.junit.jupiter.api.Test
 class PostgresSchemaTest {
     @Test
     fun `Exposed finds nothing to change in tables made from the Postgres schema`() {
-        val tables = listOf(PostgresDialect.schema(notes), PostgresDialect.schema(TableName.of("fanbelt_jobs")), PresenceTable())
+        val tables = listOf(DocumentDialect(PostgresDocumentSql).schema(notes), DocumentDialect(PostgresDocumentSql).schema(TableName.of("fanbelt_jobs")), PresenceTable())
 
         val changes = transaction(Database.connect(postgresUrl)) { SchemaUtils.statementsRequiredToActualizeScheme(*tables.toTypedArray()) }
 
