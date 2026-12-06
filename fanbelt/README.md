@@ -18,7 +18,7 @@ Like http4k, Fanbelt is a technology-free core, one module per technology, and a
 |---|---|---|
 | `http4k-fanbelt` | Features, states, rules and operations; regions, pages and routes; tenancy; the bus; presence; jobs; in-memory storage, bus and presence for one node | http4k, values4k, tx4k |
 | `http4k-fanbelt-exposed` | Document storage over Exposed, presence in a database table, and `tables.exposed { }` for your own tables | Exposed |
-| `http4k-fanbelt-jooq` | `tables.jooq { }` for your own tables | jOOQ |
+| `http4k-fanbelt-jooq` | Document storage over jOOQ, and `tables.jooq { }` for your own tables | jOOQ |
 | `http4k-fanbelt-postgres` | `PostgresDatabase` for storage, the tables' SQL (`PostgresSchema`), and a bus over `LISTEN/NOTIFY` | the Postgres driver |
 | `http4k-fanbelt-redis` | A bus over Redis pub/sub, and presence in Redis | Lettuce |
 | `http4k-fanbelt-testing` | The test kit: `TestTenant`, an emulated Datastar browser, a real-browser driver, several nodes in memory, and marble diagrams | |

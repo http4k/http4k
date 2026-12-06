@@ -58,7 +58,6 @@ import org.jetbrains.exposed.v1.core.not
 import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.core.stringParam
 import org.jetbrains.exposed.v1.core.transactions.withThreadLocalTransaction
-import org.jetbrains.exposed.v1.core.vendors.PostgreSQLDialect
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
@@ -73,7 +72,7 @@ import java.time.Duration
 import kotlin.reflect.KClass
 
 /**
- * Document storage in a SQL database through Exposed. It writes JSON paths in the SQL of the database [db] connects to, and refuses one it can't.
+ * Document storage in a SQL database through Exposed.
  */
 fun ExposedDocumentStorage(
     db: Database,
@@ -81,17 +80,12 @@ fun ExposedDocumentStorage(
     database: SqlDatabase,
     retryPolicy: RetryPolicy = increasingBackoff(Duration.ofMillis(50)).withAdditiveJitter().maxAttempts(5),
 ): DocumentStorage {
-    val dialect = documentDialect(db)
+    val dialect = PostgresDialect
     return ExposedStorage(
         locks = database.locks { db.jdbcConnection() },
         writes = ExposedTransactor(db, json, retryPolicy, database, dialect, database.writeIsolation, readOnly = false) { OneTenant(database) },
         reads = ExposedTransactor(db, json, retryPolicy, database, dialect, database.readIsolation, readOnly = true) { AnyTenant },
     )
-}
-
-private fun documentDialect(db: Database): DocumentDialect = when (db.dialect) {
-    is PostgreSQLDialect -> PostgresDialect
-    else -> throw IllegalArgumentException("Exposed document storage has no SQL for ${db.vendor}")
 }
 
 private fun Database.jdbcConnection(): Connection {
