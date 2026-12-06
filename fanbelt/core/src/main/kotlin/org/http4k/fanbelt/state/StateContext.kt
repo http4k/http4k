@@ -52,7 +52,7 @@ class StateContext<Domain> internal constructor(internal val tracker: Tracker, v
 internal class Tracker(
     internal val tenant: TenantId,
     internal val tables: Tables,
-    private val known: Map<Topic, Map<PresenceMember, String?>>?,
+    private val view: PresenceView,
     private val now: Instant,
 ) {
     private val watched = mutableSetOf<Topic>()
@@ -73,11 +73,7 @@ internal class Tracker(
         if (at > now) staleAt = staleAt?.let { minOf(it, at) } ?: at
     }
 
-    internal fun present(topic: Topic): Map<PresenceMember, String?> {
-        checkNotNull(known) { "$topic is presence, which an operation can't see" }
-        presenceRead += topic
-        return known[topic].orEmpty()
-    }
+    internal fun present(topic: Topic) = view.present(topic).also { presenceRead += topic }
 }
 
 fun <R> Scope.reading(block: (StateContext<Unit>) -> R): Snapshot<R> = snapshot(emptySet(), block)

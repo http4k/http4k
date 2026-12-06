@@ -26,6 +26,7 @@ import org.http4k.fanbelt.job.JobTables
 import org.http4k.fanbelt.presence.Presence
 import org.http4k.fanbelt.presence.PresenceMember
 import org.http4k.fanbelt.state.PresenceState
+import org.http4k.fanbelt.state.PresenceView
 import org.http4k.fanbelt.state.Reads
 import org.http4k.fanbelt.state.State
 import org.http4k.fanbelt.state.Tracker
@@ -94,7 +95,7 @@ class Scope internal constructor(
         val outcome = try {
             storage.write { tenants ->
                 val tables = tenants.tables(tenant, operation.key(input)?.let { LockKey.of(it.toString()) })
-                when (val decided = operation.decide(Tracker(tenant, tables, null, runtime.clock.instant()), actor, input)) {
+                when (val decided = operation.decide(Tracker(tenant, tables, PresenceView.Hidden, runtime.clock.instant()), actor, input)) {
                     is Changes -> decided.also { JobTables(tables).record(it.topics) }
                     is Rejected -> throw Refused(decided)
                     Denied -> throw Refused(Denied)
