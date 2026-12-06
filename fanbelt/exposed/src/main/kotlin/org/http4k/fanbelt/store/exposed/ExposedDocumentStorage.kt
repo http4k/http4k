@@ -103,12 +103,13 @@ private class ExposedTransactor(
     private val access: SqlAccess,
     private val events: Events,
 ) : Transactor<JdbcTransaction, ExposedTenants>() {
-    override fun createResource() = db.transactionManager.newTransaction(access.isolation(database).jdbc, access.readOnly, null)
+    // -1 is Exposed's "not set": it leaves the connection as the pool gave it, without looking up the data source's default; begin sets the transaction's own.
+    override fun createResource() = db.transactionManager.newTransaction(-1, false, null)
     override fun configureResource(resource: JdbcTransaction) = Unit
     override fun destroyResource(resource: JdbcTransaction) = resource.bound { database.release(resource.jdbc(), events, resource::close) }
 
     override fun createApi(resource: JdbcTransaction) = ExposedTenants(resource, json, database, dialect, access.claim(database) { resource.jdbc() })
-    override fun startTransaction(resource: JdbcTransaction) = Unit
+    override fun startTransaction(resource: JdbcTransaction) = access.begin(resource.jdbc(), database)
     override fun commitTransaction(resource: JdbcTransaction) = resource.commit()
     override fun rollbackTransaction(resource: JdbcTransaction) = resource.rollback()
     override fun canRetry(e: Exception) = e is SQLException && database.retryable(e.sqlState)

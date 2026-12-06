@@ -83,6 +83,13 @@ enum class SqlAccess(val readOnly: Boolean) {
     fun isolation(database: SqlDatabase) = if (readOnly) database.readIsolation else database.writeIsolation
 
     /**
+     * Sets the transaction just begun on [connection] to this access, for that transaction only, so a pool has nothing to reset.
+     */
+    fun begin(connection: Connection, database: SqlDatabase) {
+        connection.createStatement().use { it.execute("SET TRANSACTION ISOLATION LEVEL ${isolation(database).sql}, ${if (readOnly) "READ ONLY" else "READ WRITE"}") }
+    }
+
+    /**
      * A new claim for one transaction, locking a write's tenant on its [connection].
      */
     fun claim(database: SqlDatabase, connection: () -> Connection) =

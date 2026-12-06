@@ -79,14 +79,12 @@ private class JooqTransactor(
 
     override fun configureResource(resource: Connection) {
         resource.autoCommit = false
-        resource.transactionIsolation = access.isolation(database).jdbc
-        resource.isReadOnly = access.readOnly
     }
 
     override fun destroyResource(resource: Connection) = database.release(resource, events, resource::close)
 
     override fun createApi(resource: Connection) = JooqTenants(dataSource, resource, resource.dsl(), json, database, dialect, access.claim(database) { resource })
-    override fun startTransaction(resource: Connection) = Unit
+    override fun startTransaction(resource: Connection) = access.begin(resource, database)
     override fun commitTransaction(resource: Connection) = resource.commit()
     override fun rollbackTransaction(resource: Connection) = resource.rollback()
 
