@@ -4,7 +4,7 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import dev.forkhandles.values.StringValue
 import dev.forkhandles.values.StringValueFactory
-import org.http4k.fanbelt.bus.postgres.PostgresTransport
+import org.http4k.fanbelt.bus.memory.InMemoryBroker
 import org.http4k.fanbelt.eventually
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Feature
@@ -12,7 +12,8 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.infrastructure.Lifecycle
 import org.http4k.fanbelt.store.DocumentStorage
-import org.http4k.fanbelt.store.postgres.postgresUrl
+import org.http4k.fanbelt.store.SqlDatabase
+import org.http4k.fanbelt.store.SqlTestDatabase
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.withFanbeltMappings
 import org.http4k.format.AutoMarshallingJson
@@ -20,17 +21,15 @@ import org.http4k.format.ConfigurableMoshi
 import org.http4k.format.standardConfig
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
-import org.postgresql.ds.PGSimpleDataSource
-import java.sql.DriverManager
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import javax.sql.DataSource
 
 /**
- * How recorded jobs run across nodes on Postgres, over a storage.
+ * How recorded jobs run across nodes, over a storage in a SQL database.
  */
-abstract class PostgresJobsContract {
-    abstract fun storage(dataSource: DataSource, json: AutoMarshallingJson<*>): DocumentStorage
+abstract class SqlJobsContract(private val sql: SqlTestDatabase) {
+    abstract fun storage(dataSource: DataSource, database: SqlDatabase, json: AutoMarshallingJson<*>): DocumentStorage
 
     class OrderId private constructor(value: String) : StringValue(value) {
         companion object : StringValueFactory<OrderId>(::OrderId)
@@ -44,8 +43,8 @@ abstract class PostgresJobsContract {
         val checkout by operation { _, _, id: String -> Changes.of(charge.topic(OrderId.of(id))) }
     }
 
-    private val app = "jobs-${System.nanoTime()}"
-    private val dataSource = PGSimpleDataSource().apply { setURL("$postgresUrl&ApplicationName=$app") }
+    private val dataSource = sql.dataSource()
+    private val broker = InMemoryBroker()
     private val scheduler = Executors.newScheduledThreadPool(8)
     private val running = CopyOnWriteArrayList<Lifecycle>()
     private val acme = TenantId.of("acme-${System.nanoTime()}")
@@ -105,8 +104,8 @@ abstract class PostgresJobsContract {
 
     private fun node() = AppInfra(
         AppRuntime(scheduler = scheduler, events = {}),
-        storage(dataSource, JobsJson),
-        PostgresTransport({ DriverManager.getConnection("$postgresUrl&ApplicationName=$app") }),
+        storage(dataSource, sql.database, JobsJson),
+        broker.transport(),
     ).also(::runs)
 
     private fun runs(lifecycle: Lifecycle) {
