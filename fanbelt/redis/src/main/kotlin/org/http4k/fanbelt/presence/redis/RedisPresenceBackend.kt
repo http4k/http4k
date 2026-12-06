@@ -6,6 +6,7 @@ import io.lettuce.core.Range
 import io.lettuce.core.RedisClient
 import io.lettuce.core.RedisFuture
 import io.lettuce.core.ScoredValue
+import io.lettuce.core.SetArgs
 import io.lettuce.core.ZRange
 import io.lettuce.core.api.StatefulRedisConnection
 import io.lettuce.core.api.async.RedisAsyncCommands
@@ -27,6 +28,7 @@ import java.util.concurrent.TimeUnit.MILLISECONDS
 class RedisPresenceBackend internal constructor(
     private val supplier: RedisSupplier,
     private val prefix: KeyPrefix,
+    private val sweepWindow: Duration = SWEEP_WINDOW,
 ) : PresenceBackend {
     constructor(uri: Uri, prefix: KeyPrefix = KeyPrefix.default) : this(RedisSupplier.Owned(uri), prefix)
 
@@ -53,8 +55,9 @@ class RedisPresenceBackend internal constructor(
     }
 
     override fun leave(connection: PresenceConnection, now: Instant) {
-        redis.zrem(zset(connection.topic), PresenceEntry.of(connection.id, connection.member).value)
-        forget(connection.topic, now)
+        val removed = pipelined.zrem(zset(connection.topic), PresenceEntry.of(connection.id, connection.member).value)
+        forget(setOf(connection.topic), now)
+        removed.waited()
     }
 
     override fun set(topic: Topic, member: PresenceMember, value: String, now: Instant) =
@@ -75,13 +78,14 @@ class RedisPresenceBackend internal constructor(
     }
 
     override fun sweep(now: Instant): Set<Topic> {
+        if (redis.set(sweeping, "1", SetArgs.Builder.nx().px(sweepWindow.toMillis())) == null) return emptySet()
         val trimmed = redis.smembers(index).map(Topic::of).associateWith { topic ->
             pipelined.zremrangebyscore(zset(topic), Range.create(Double.NEGATIVE_INFINITY, now.toEpochMilli().toDouble())) to pipelined.zcard(zset(topic))
         }
         val emptied = trimmed.filterValues { (_, remaining) -> remaining.waited() == 0L }.keys
         if (emptied.isNotEmpty()) redis.srem(index, *emptied.map { it.value }.toTypedArray())
         val swept = trimmed.filterValues { (removed, _) -> removed.waited() > 0 }.keys
-        swept.forEach { forget(it, now) }
+        forget(swept, now)
         return swept
     }
 
@@ -89,10 +93,14 @@ class RedisPresenceBackend internal constructor(
 
     private fun stillLive(now: Instant) = ZRange.byScore(now.toEpochMilli().toDouble(), Double.POSITIVE_INFINITY)
 
-    private fun forget(topic: Topic, now: Instant) {
-        val here = live(topic, now).map { it.value }.toSet()
-        val gone = redis.hkeys(values(topic)).filter { it !in here }
-        if (gone.isNotEmpty()) redis.hdel(values(topic), *gone.toTypedArray())
+    private fun forget(topics: Set<Topic>, now: Instant) {
+        val reads = topics.associateWith { pipelined.zrange(zset(it), stillLive(now)) to pipelined.hkeys(values(it)) }
+        reads.mapNotNull { (topic, read) ->
+            val (entries, carried) = read
+            val here = entries.waited().map { PresenceEntry.of(it).member.value }.toSet()
+            val gone = carried.waited().filter { it !in here }
+            if (gone.isEmpty()) null else pipelined.hdel(values(topic), *gone.toTypedArray())
+        }.forEach { it.waited() }
     }
 
     override fun close() {
@@ -101,6 +109,8 @@ class RedisPresenceBackend internal constructor(
     }
 
     private val index = "$prefix:keys"
+
+    private val sweeping = "$prefix:sweeping"
 
     private fun zset(topic: Topic) = "$prefix:${topic.value}"
 
@@ -116,5 +126,8 @@ private class PresenceEntry private constructor(value: String) : StringValue(val
 }
 
 private val WAIT = Duration.ofSeconds(1)
+
+// Nodes sharing a prefix sweep once per window between them. Reads skip expired entries, so a skipped sweep only delays the redraw.
+private val SWEEP_WINDOW = Duration.ofSeconds(5)
 
 private fun <T> RedisFuture<T>.waited(): T = get(WAIT.toMillis(), MILLISECONDS)

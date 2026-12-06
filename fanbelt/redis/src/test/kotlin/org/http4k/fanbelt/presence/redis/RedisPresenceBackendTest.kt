@@ -9,6 +9,7 @@ import org.http4k.fanbelt.presence.ConnectionId
 import org.http4k.fanbelt.presence.PresenceBackendContract
 import org.http4k.fanbelt.presence.PresenceConnection
 import org.http4k.fanbelt.presence.PresenceMember
+import org.http4k.fanbelt.redis.RedisSupplier
 import org.http4k.fanbelt.redisUrl
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -17,8 +18,25 @@ import java.util.UUID
 
 class RedisPresenceBackendTest : PresenceBackendContract() {
 
-    override fun backend(): RedisPresenceBackend {
-        return RedisPresenceBackend(Uri.of(redisUrl))
+    override fun backend(): RedisPresenceBackend = RedisPresenceBackend(Uri.of(redisUrl), KeyPrefix.of("presence-${UUID.randomUUID()}"))
+
+    @Test
+    fun `nodes sharing a Redis sweep once per window between them`() {
+        val prefix = KeyPrefix.of("presence-${UUID.randomUUID()}")
+        val (first, second) = List(2) { RedisPresenceBackend(RedisSupplier.Owned(Uri.of(redisUrl)), prefix, WINDOW).apply { start() } }
+        val room = Topic.of("room-${UUID.randomUUID()}")
+        var now = Instant.parse("2026-01-01T09:00:00Z")
+        try {
+            first.join(listOf(PresenceConnection(room, ConnectionId.of(UUID.randomUUID()), PresenceMember.of("alex"))), now + Duration.ofSeconds(30))
+            first.sweep(now)
+            now += Duration.ofSeconds(40)
+
+            assertThat(second.sweep(now), equalTo(emptySet()))
+            Thread.sleep(WINDOW.toMillis())
+            assertThat(second.sweep(now), equalTo(setOf(room)))
+        } finally {
+            listOf(first, second).forEach { it.close() }
+        }
     }
 
     @Test
@@ -56,3 +74,5 @@ class RedisPresenceBackendTest : PresenceBackendContract() {
 }
 
 private val PAUSE = Duration.ofSeconds(3)
+
+private val WINDOW = Duration.ofMillis(500)
