@@ -42,8 +42,8 @@ class Jobs(private val infra: AppInfra, vararg jobs: Job<*>) : Lifecycle {
     }
 
     private fun heard(placed: Topic) {
-        val topic = JobTopic.parse(placed.value)
-        reporting { infra.storage.read { JobTables.owing(it, topic) }.forEach { wake(it, topic) } }
+        val (tenant, topic) = JobTopic.placed(placed.value)
+        wake(tenant, topic)
     }
 
     private fun scan() {

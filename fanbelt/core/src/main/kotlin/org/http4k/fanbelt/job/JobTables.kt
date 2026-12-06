@@ -4,7 +4,6 @@ import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.store.Identified
 import org.http4k.fanbelt.store.Tables
 import org.http4k.fanbelt.store.Tenants
-import org.http4k.fanbelt.store.eq
 import org.http4k.fanbelt.store.everything
 import org.http4k.fanbelt.tenancy.TenantId
 
@@ -40,8 +39,6 @@ internal class JobTables(tables: Tables) {
     companion object {
         fun recorded(tenants: Tenants): List<Pair<TenantId, JobTopic>> =
             tenants.having(Jobs.TABLE, everything<JobRow>()).flatMap { tenant -> JobTables(tenants.tables(tenant)).recorded().map { tenant to JobTopic.of(it.job, it.key) } }
-
-        fun owing(tenants: Tenants, topic: JobTopic) = tenants.having(Jobs.TABLE, (JobRow::job eq topic.job) and (JobRow::key eq topic.key))
     }
 }
 

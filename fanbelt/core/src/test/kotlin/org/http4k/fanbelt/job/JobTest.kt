@@ -16,7 +16,9 @@ import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.store.DocumentStorage
+import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.Tenants
+import org.http4k.fanbelt.store.Where
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.TenantId
 import org.junit.jupiter.api.Test
@@ -24,6 +26,7 @@ import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 class JobTest {
@@ -294,7 +297,29 @@ class JobTest {
     }
 
     @Test
-    fun `a wake whose owing tenants can't be read is reported, not lost silently`() {
+    fun `a wake reads only its own tenant's work, not every tenant's`() {
+        val searched = AtomicInteger()
+        val counting = object : DocumentStorage by storage {
+            override fun <R> read(work: (Tenants) -> R): R = storage.read { tenants ->
+                work(object : Tenants by tenants {
+                    override fun <T> having(name: TableName, where: Where<T>) = tenants.having(name, where).also { searched.incrementAndGet() }
+                })
+            }
+        }
+        val infra = AppInfra(AppRuntime(clock = scheduler.toClock(), scheduler = scheduler)) { counting }.apply { start() }
+        val orders = Orders()
+        Jobs(infra, orders.charge).start()
+        scheduler.runUntilIdle()
+        searched.set(0)
+
+        infra.scope(TenantId.of("acme")).execute(orders.checkout, listOf("42"))
+        scheduler.runUntilIdle()
+
+        assertThat(orders.ran.toList() to searched.get(), equalTo(listOf("order 42 in acme") to 0))
+    }
+
+    @Test
+    fun `a wake whose work can't be read is reported, not lost silently`() {
         val events = CopyOnWriteArrayList<Event>()
         val readFails = AtomicBoolean(false)
         val flaky = object : DocumentStorage by storage {
