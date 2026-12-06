@@ -15,14 +15,16 @@ internal object PostgresDialect : DocumentDialect {
 
     override fun schema(name: TableName): DocumentSchema = schemas.computeIfAbsent(name) { DocumentSchema(it, { long(it).autoIncrement() }, { column -> jsonb<String>(column, { it }, { it }) }) }
 
-    override fun text(doc: Column<String>, path: List<String>) = Sql("(", doc, path.dropLast(1).joinToString("") { " -> '$it'" }, " ->> '${path.last()}')")
+    override fun text(doc: Column<String>, path: List<String>) = Sql("(", doc, path.dropLast(1).joinToString("") { " -> ${literal(it)}" }, " ->> ${literal(path.last())})")
 
-    override fun value(doc: Column<String>, path: List<String>) = Sql("(", doc, path.joinToString("") { " -> '$it'" }, ")")
+    override fun value(doc: Column<String>, path: List<String>) = Sql("(", doc, path.joinToString("") { " -> ${literal(it)}" }, ")")
 
     override fun sorted(doc: Column<String>, path: List<String>, type: Class<*>) = comparable(type, text(doc, path)) ?: value(doc, path)
 
     override fun bound(doc: Column<String>, json: String, value: Any, type: Class<*>) =
         comparable(type, QueryParameter(value.toString(), TextColumnType())) ?: Sql(QueryParameter(json, doc.columnType))
+
+    private fun literal(segment: String) = "'${segment.replace("'", "''")}'"
 
     private fun comparable(type: Class<*>, text: Expression<*>) = when (type) {
         Instant::class.java, OffsetDateTime::class.java -> Sql("CAST(", text, " AS timestamptz)")

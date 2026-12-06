@@ -32,6 +32,8 @@ data class Tagged(override val id: RowId, val tag: Tag, val size: Int) : Identif
 
 val tagged = TableName.of("tagged")
 
+data class Quoted(override val id: RowId, val `it's`: String, val `o'clock`: Tag) : Identified<RowId>
+
 class Stamp private constructor(value: Instant) : AbstractValue<Instant>(value) {
     companion object : InstantValueFactory<Stamp>(::Stamp)
 }

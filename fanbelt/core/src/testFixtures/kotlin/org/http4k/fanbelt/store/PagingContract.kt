@@ -378,4 +378,16 @@ abstract class PagingContract {
         assertThat(on(tenant) { it.count(Note::pinned neq true) }, equalTo(7))
         assertThat(storage.read { it.tables(tenant)<RowId, Tagged>(tagged).page(where = Tagged::tag eq Tag("odd", 3)).map(Tagged::id) }, equalTo(ids("t3")))
     }
+
+    @Test
+    fun `a field whose name holds a quote filters and orders like any other`() {
+        val tenant = newTenant()
+        val quoted = { block: (Table<RowId, Quoted>) -> Any? -> storage.write { block(it.tables(tenant)<RowId, Quoted>(notes)) } }
+        quoted { table -> listOf("b" to 2, "a" to 1, "c" to 3).forEach { (text, n) -> table.insert(Quoted(RowId.of("q$n"), text, Tag(text, n))) } }
+
+        assertThat(quoted { it.page(where = Quoted::`it's` eq "b").map(Quoted::id) }, equalTo(ids("q2")))
+        assertThat(quoted { it.page(where = Quoted::`o'clock` / Tag::topic eq "c").map(Quoted::id) }, equalTo(ids("q3")))
+        assertThat(quoted { it.page(where = Quoted::`o'clock` eq Tag("a", 1)).map(Quoted::id) }, equalTo(ids("q1")))
+        assertThat(quoted { it.page(order = ascending(Quoted::`it's`)).map(Quoted::id) }, equalTo(ids("q1", "q2", "q3")))
+    }
 }

@@ -18,15 +18,17 @@ internal interface DocumentDialect {
 }
 
 internal object PostgresDialect : DocumentDialect {
-    override fun text(path: List<String>) = DSL.field("(doc${path.dropLast(1).joinToString("") { " -> '$it'" }} ->> '${path.last()}')", SQLDataType.VARCHAR)
+    override fun text(path: List<String>) = DSL.field("(doc${path.dropLast(1).joinToString("") { " -> ${literal(it)}" }} ->> ${literal(path.last())})", SQLDataType.VARCHAR)
 
-    override fun value(path: List<String>) = DSL.field("(doc${path.joinToString("") { " -> '$it'" }})", Any::class.java)
+    override fun value(path: List<String>) = DSL.field("(doc${path.joinToString("") { " -> ${literal(it)}" }})", Any::class.java)
 
     override fun sorted(path: List<String>, type: Class<*>) = comparable(type, text(path)) ?: value(path)
 
     override fun bound(json: String, value: Any, type: Class<*>) = comparable(type, DSL.`val`(value.toString())) ?: DSL.field("CAST({0} AS jsonb)", Any::class.java, DSL.`val`(json))
 
     override fun document(json: String) = DSL.field("CAST({0} AS jsonb)", SQLDataType.VARCHAR, DSL.`val`(json))
+
+    private fun literal(segment: String) = "'${segment.replace("'", "''")}'"
 
     private fun comparable(type: Class<*>, text: Field<String>): Field<Any>? = when (type) {
         Instant::class.java, OffsetDateTime::class.java -> DSL.field("CAST({0} AS timestamptz)", Any::class.java, text)
