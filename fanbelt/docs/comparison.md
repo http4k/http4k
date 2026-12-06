@@ -41,7 +41,7 @@ The biggest difference is **what you have to keep right by hand**. In Orion you 
 | | Orion | Fanbelt |
 |---|---|---|
 | Model | plain SQL over a small synchronous `Store`; no ORM | JSON documents behind typed tables, with filters, ordering and paging; your own SQL tables alongside |
-| Databases | SQLite; SQLite in Durable Objects on Cloudflare | in memory, Postgres |
+| Databases | SQLite; SQLite in Durable Objects on Cloudflare | in memory, Postgres, MySQL |
 | Postgres | "a documented redesign", because the render path is synchronous | built in |
 | Schema | migrations per feature | your migrations; the library never creates schema |
 | Tenancy | a database per tenant, or a shared one with generated `tenant_id` filters and an escape hatch | one shared database with a `tenant` column, and no way to reach another tenant's rows |

@@ -109,7 +109,7 @@ One SQL library's way of keeping an app's data: its storage, its presence and it
 _Avoid_: engine, adapter, driver
 
 **SQL database**:
-The database an app's data lives in, such as Postgres. A database backend keeps the data in one.
+The database an app's data lives in, such as Postgres or MySQL. A database backend keeps the data in one.
 _Avoid_: dialect, vendor
 
 **Document SQL**:

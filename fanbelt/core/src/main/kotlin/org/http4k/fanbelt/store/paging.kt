@@ -37,7 +37,11 @@ fun <S, T> pageOf(fetched: List<S>, limit: Int?, seq: (S) -> Long, row: (S) -> T
 sealed interface Order<in T> {
     data object Oldest : Order<Any?>
     data object Newest : Order<Any?>
-    class By<T> @PublishedApi internal constructor(val field: KProperty1<T, *>, val descending: Boolean, val type: Class<*>, val key: (T) -> Comparable<*>?) : Order<T>
+    class By<T> @PublishedApi internal constructor(val field: KProperty1<T, *>, val descending: Boolean, val type: Class<*>, val key: (T) -> Comparable<*>?) : Order<T> {
+        init {
+            requireNameable(field.name)
+        }
+    }
 }
 
 inline fun <T, reified V : Comparable<*>> ascending(field: KProperty1<T, V?>): Order<T> = Order.By(field, false, V::class.java, field::get)
@@ -61,7 +65,11 @@ inline fun <T, reified P : Comparable<*>, V> descending(field: KProperty1<T, V?>
 /**
  * A path to a field of a stored document.
  */
-class Field<T, V> internal constructor(val path: List<String>, val get: (T) -> V)
+class Field<T, V> internal constructor(val path: List<String>, val get: (T) -> V) {
+    init {
+        path.forEach(::requireNameable)
+    }
+}
 
 operator fun <T, V : Any, W> KProperty1<T, V>.div(next: KProperty1<V, W>): Field<T, W> = Field(listOf(name, next.name)) { next.get(get(it)) }
 
@@ -99,6 +107,10 @@ class Range<T> @PublishedApi internal constructor(
     val type: Class<*>,
     private val key: (T) -> Comparable<*>?,
 ) : Clause<T> {
+    init {
+        path.forEach(::requireNameable)
+    }
+
     @Suppress("UNCHECKED_CAST")
     override fun matches(row: T): Boolean {
         val compared = (key(row) as Comparable<Any>? ?: return false).compareTo(bound)
@@ -180,3 +192,11 @@ inline infix fun <T, reified P : Comparable<*>, V> KProperty1<T, V?>.lt(value: V
 @JvmName("betweenComparableValue")
 inline fun <T, reified P : Comparable<*>, V> KProperty1<T, V?>.between(low: V, high: V): Where<T> where V : Value<P>, V : Comparable<V> =
     range(low.value, true, true, P::class.java) { get(it)?.value } and range(high.value, false, false, P::class.java) { get(it)?.value }
+
+private val nameable = Regex("""[\p{L}\p{Nl}_][\p{L}\p{Nl}\p{Nd}_]*""")
+
+/**
+ * A field's name goes into SQL as it is, so only a name Kotlin writes without backticks can be filtered, ranged or ordered on.
+ */
+private fun requireNameable(name: String) =
+    require(nameable.matches(name)) { "`$name` can't be filtered, ranged or ordered on: a field needs a name you can write without backticks" }

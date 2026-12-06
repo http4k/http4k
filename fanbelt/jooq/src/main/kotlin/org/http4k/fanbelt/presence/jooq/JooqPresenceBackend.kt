@@ -22,29 +22,30 @@ class JooqPresenceBackend(
     name: TableName = TableName.of("fanbelt_presence"),
 ) : PresenceBackend {
     private val table = DSL.table(DSL.unquotedName(name.value))
-    private val key = DSL.field(DSL.unquotedName("key"), SQLDataType.VARCHAR)
-    private val connection = DSL.field(DSL.unquotedName("connection"), SQLDataType.VARCHAR)
-    private val who = DSL.field(DSL.unquotedName("who"), SQLDataType.VARCHAR)
-    private val expiresAt = DSL.field(DSL.unquotedName("expires_at"), SQLDataType.BIGINT)
-    private val value = DSL.field(DSL.unquotedName("value"), SQLDataType.VARCHAR)
+    private val key = DSL.field(DSL.quotedName("key"), SQLDataType.VARCHAR)
+    private val connection = DSL.field(DSL.quotedName("connection"), SQLDataType.VARCHAR)
+    private val who = DSL.field(DSL.quotedName("who"), SQLDataType.VARCHAR)
+    private val expiresAt = DSL.field(DSL.quotedName("expires_at"), SQLDataType.BIGINT)
+    private val value = DSL.field(DSL.quotedName("value"), SQLDataType.VARCHAR)
+    private val stored = DSL.field(DSL.name(DSL.unquotedName(name.value), DSL.quotedName("value")), SQLDataType.VARCHAR)
 
     override fun join(connections: List<PresenceConnection>, expiresAt: Instant) {
         if (connections.isEmpty()) return
         val ordered = connections.sortedWith(compareBy({ it.topic.value }, { it.id.toString() }))
         transaction { dsl ->
+            val carried = dsl.select(key, who, DSL.max(value)).from(table)
+                .where(DSL.row(key, who).`in`(ordered.map { DSL.row(it.topic.value, it.member.value) }.distinct()))
+                .groupBy(key, who)
+                .associate { (it.value1() to it.value2()) to it.value3() }
             ordered
-                .fold(dsl.insertInto(table, key, connection, who, this.expiresAt)) { insert, joining ->
-                    insert.values(joining.topic.value, joining.id.toString(), joining.member.value, expiresAt.toEpochMilli())
+                .fold(dsl.insertInto(table, key, connection, who, this.expiresAt, value)) { insert, joining ->
+                    insert.values(joining.topic.value, joining.id.toString(), joining.member.value, expiresAt.toEpochMilli(), carried[joining.topic.value to joining.member.value])
                 }
                 .onConflict(key, connection).doUpdate()
                 .set(who, DSL.excluded(who))
                 .set(this.expiresAt, DSL.excluded(this.expiresAt))
+                .set(value, DSL.coalesce(stored, DSL.excluded(value)))
                 .execute()
-            dsl.execute(
-                "UPDATE $table SET value = (SELECT MAX(s.value) FROM $table s WHERE s.key = $table.key AND s.who = $table.who) " +
-                    "WHERE value IS NULL AND connection IN (${ordered.joinToString { "?" }})",
-                *ordered.map { it.id.toString() }.toTypedArray(),
-            )
         }
     }
 

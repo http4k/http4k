@@ -67,7 +67,7 @@ class BoxOfficeTables(tables: Tables) {
 }
 ```
 
-- **Your migrations create the tables:** `PostgresSchema.documents(name)` gives the SQL for each `TableName`. Fanbelt never creates schema.
+- **Your migrations create the tables:** `PostgresSchema.documents(name)` or `MySqlSchema.documents(name)` gives the SQL for each `TableName`. Fanbelt never creates schema.
 - **The `Tables` you're handed is bound to one tenant.** Code can't choose another; a rule or derived state can read which one it is (`ctx.tenant`), to name it to a service outside the app.
 - A `Table` has `page`, `count`, `get`, `first(where, order)`, `insert`, `update` and `delete`.
 - **A write may run more than once,** so make no external calls with side effects inside one. A state's read is read-only; writing from it fails.
@@ -87,7 +87,7 @@ lines.count(Line::room eq reader.room)
 - **Order:** `Oldest` (the default), `Newest`, or `ascending(field)` / `descending(field)`. A field order takes a `limit` but has no cursor: it's for "the top N".
 - **How fields sort:** numbers and times as you'd expect, value types as what they wrap, and text by code point, so upper case comes before lower (`"Zebra" < "apple"`). A `ZonedDateTime` doesn't sort as a time, so store an `Instant` or `OffsetDateTime` instead.
 - **Cursors** are safe to put in a URL (`notes?before={cursor}`). A cursor marks the next page, not "everything up to here": with `KeyLocking`, a row can commit after one written later, so fetching "everything since" a saved cursor can miss rows.
-- **Gotchas:** a field is named by its Kotlin property, so `@Json(name = …)` doesn't rename it. Every filtered field needs an index ([production](recipes.md#production)), and on Postgres no index serves an `Instant` or `OffsetDateTime` range or sort: for "latest first", use `Newest`.
+- **Gotchas:** a field is named by its Kotlin property, so `@Json(name = …)` doesn't rename it, and a field you filter, range or order on needs a name you can write without backticks. Every filtered field needs an index ([production](recipes.md#production)), and on Postgres no index serves an `Instant` or `OffsetDateTime` range or sort: for "latest first", use `Newest`.
 
 ## The domain class
 
@@ -213,7 +213,7 @@ A job is work on one key ([guide step 19](guide.md#step-19-jobs)), a value type 
 - **Recorded work is found again:** at start-up and once per heal (`FANBELT_BACKPLANE_HEAL`, five minutes by default), `Jobs` reads every recorded row and runs it.
 - **One node per key:** each run takes a lock on its job, tenant and key, without waiting. A node that can't take it leaves the key to the holder, which runs it again if it was named during the run. A key named just as the run finishes waits for the next heal.
 - **The lock keeps runners apart, and nothing else.** Operations never take it, so the key's state can change while the body runs (a fan cancels mid-charge), and the operation that records the result decides from the state as it is then. To make "in progress" something others can see, see [showing work in progress](recipes.md#showing-work-in-progress).
-- **Locks come from the storage.** Postgres storage takes advisory locks, which hold across nodes and go with a dead node's connection. If a live node's lock connection fails, its running jobs carry on while another node may start the same keys, so a key can run twice at once. In-memory storage locks within the process.
+- **Locks come from the storage.** SQL storage takes the database's session locks (advisory locks on Postgres, `GET_LOCK` on MySQL), which hold across nodes and go with a dead node's connection. If a live node's lock connection fails, its running jobs carry on while another node may start the same keys, so a key can run twice at once. In-memory storage locks within the process.
 - **Run them:** add `Jobs(infra, orders.charge)` to the `Node`. A node runs only the jobs it's given, so a worker process can run them over the same storage and transport while the web nodes leave them out.
 
 **Gotchas:**
@@ -350,12 +350,12 @@ val workspace = Workspace(infra, "/theatres/{theatre}", theatres::exists)
 
 | Part | Choices |
 |---|---|
-| storage | `InMemoryDocumentStorage()`, `ExposedBackend(dataSource, PostgresDatabase()).storage(json)` or `ExposedDocumentStorage(db, json, PostgresDatabase())`, `JooqBackend(dataSource, PostgresDatabase()).storage(json)` or `JooqDocumentStorage(dataSource, json, PostgresDatabase())` (each with `PostgresDatabase(KeyLocking)` too); each brings the locks `Jobs` takes |
+| storage | `InMemoryDocumentStorage()`, `ExposedBackend(dataSource, PostgresDatabase()).storage(json)` or `ExposedDocumentStorage(db, json, PostgresDatabase())`, `JooqBackend(dataSource, PostgresDatabase()).storage(json)` or `JooqDocumentStorage(dataSource, json, PostgresDatabase())` (each with `PostgresDatabase(KeyLocking)` too, or `MySqlDatabase()` on MySQL); each brings the locks `Jobs` takes |
 | transport | none (one node), `PostgresTransport(connect)`, `RedisTransport(uri)` |
 | presence | `InMemoryPresenceBackend()`, `ExposedBackend(…).presence()` or `ExposedPresenceBackend(db)`, `JooqBackend(…).presence()` or `JooqPresenceBackend(dataSource)`, `RedisPresenceBackend(uri)` |
 | env | the `Environment` that `FanbeltSettings` are read from; empty by default |
 
-Mix and match the parts. For storage in SQL, pick the backend for the library your own tables use (`tables.exposed { }` or `tables.jooq { }`): `ExposedBackend` or `JooqBackend`. Both keep the same tables, so a change of backend is a change of wiring. **Gotcha:** for storage and presence in one SQL database, build both over one Exposed `Database` (one `ExposedBackend` does this), or over one `DataSource` on jOOQ. Otherwise each read that shows presence holds two connections.
+Mix and match the parts. For storage in SQL, pick the backend for the library your own tables use (`tables.exposed { }` or `tables.jooq { }`): `ExposedBackend` or `JooqBackend`. Both keep the same tables, so a change of backend is a change of wiring. **Gotcha:** for storage and presence in one SQL database, build both over one Exposed `Database` (one `ExposedBackend` does this), or over one `DataSource` on jOOQ. Otherwise each read that shows presence holds two connections. **Gotcha:** MySQL has no transport, so several nodes on MySQL need `RedisTransport`.
 
 - **A backend is built from its connection details only.** A transport is handed the node's runtime when it starts; presence is told the time on each call, so one presence backend can be shared by nodes in one process.
 

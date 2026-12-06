@@ -251,7 +251,7 @@ Anything the server renders from goes in the URL instead.
 
 ## Your own SQL tables
 
-For joins, aggregates or a table another system owns, use your own tables inside the operation's transaction. `tables.sql { }` gives the tenant and the JDBC connection, on Postgres storage only.
+For joins, aggregates or a table another system owns, use your own tables inside the operation's transaction. `tables.sql { }` gives the tenant and the JDBC connection, on SQL storage only.
 
 ```kotlin
 object RoomStats : TenantTable("room_stats") {
@@ -275,6 +275,7 @@ tables.jooq { it.selectFrom(ROOM_STATS).fetch() }                              /
   ```
 
 - **Gotcha:** the app's database user must not own the table or have `BYPASSRLS`, or the policy is skipped.
+- **Gotcha:** MySQL has no row-level security, so on MySQL raw SQL must filter by tenant itself.
 - **Gotcha:** on Postgres storage, Exposed code inside an operation or a read runs on that transaction. A `transaction(db) { }` on the storage's `Database` joins it and opens no connection: in a read it is read-only, and in an operation it commits or rolls back with the operation.
 
 ## Evolving stored rows
@@ -322,7 +323,7 @@ bob #seats @nyc              ---------------------●------------------
 ## Production
 
 - **JSON:** database storage writes rows as JSON, so register every value type the rows use in one JSON object (`object TodoJson : ConfigurableMoshi(standardConfig().withFanbeltMappings().value(TodoId).value(TodoTitle).done())`), and pass it to `storage(json)`. A missing one only fails at runtime.
-- **Schema:** your migrations create one document table per `TableName`, `fanbelt_jobs` if you run jobs, and `fanbelt_presence` if presence is in Postgres. `PostgresSchema.documents(name)` and `PostgresSchema.presence()` give the SQL for each, and every statement runs again safely. Add an expression index for every field you filter on: `CREATE INDEX ON journal ((doc -> 'ticket'))` (`eq`, `neq` and `oneOf` compare `doc -> 'field'`; a nested field is `doc -> 'address' -> 'city'`). A text field you sort or range on needs `CREATE INDEX ON people (((doc ->> 'name') COLLATE "C"))`. Without one, every redraw scans the table. Fanbelt never creates schema.
+- **Schema:** your migrations create one document table per `TableName`, `fanbelt_jobs` if you run jobs, and `fanbelt_presence` if presence is in SQL. `PostgresSchema` or `MySqlSchema` gives the SQL for each (`documents(name)`, `presence()`), and every statement runs again safely. On MySQL, also run `MySqlSchema.locks()`: its table queues each tenant's writes. On Postgres, add an expression index for every field you filter on: `CREATE INDEX ON journal ((doc -> 'ticket'))` (`eq`, `neq` and `oneOf` compare `doc -> 'field'`; a nested field is `doc -> 'address' -> 'city'`). A text field you sort or range on needs `CREATE INDEX ON people (((doc ->> 'name') COLLATE "C"))`. Without one, every redraw scans the table. Fanbelt never creates schema.
 - **Several nodes:** point every node at the same storage and the same transport. No sticky sessions.
 - **Postgres behind a pooler:** `PostgresTransport` needs a direct or session-mode connection. A transaction-mode pooler (the default URL on Neon, Supabase, Heroku and others) silently delivers nothing.
 - **Proxies:** every stream is pinged every `FANBELT_STREAM_KEEPALIVE` (default 2 s), which keeps it open through a proxy and notices a closed tab within about two intervals. Keep idle timeouts above 15 seconds, don't buffer `text/event-stream`, and serve browsers HTTP/2.

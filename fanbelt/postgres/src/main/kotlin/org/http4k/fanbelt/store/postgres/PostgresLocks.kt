@@ -1,54 +1,17 @@
 package org.http4k.fanbelt.store.postgres
 
-import org.http4k.fanbelt.store.Locks
+import org.http4k.fanbelt.store.SessionLocks
 import java.sql.Connection
-import java.sql.SQLException
-import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Locks shared by every node on one Postgres.
+ * Locks shared by every node on one Postgres, as session advisory locks.
  */
-class PostgresLocks(private val connect: () -> Connection) : Locks {
-    private var session: Connection? = null
+class PostgresLocks(connect: () -> Connection) : SessionLocks(connect) {
+    override fun Connection.take(name: String) = advisory("pg_try_advisory_lock", name)
 
-    private val held = ConcurrentHashMap.newKeySet<String>()
-
-    override fun invoke(name: String, block: () -> Unit): Boolean {
-        if (!held.add(name)) return false
-        try {
-            return acrossNodes(name, block)
-        } finally {
-            held.remove(name)
-        }
+    override fun Connection.release(name: String) {
+        advisory("pg_advisory_unlock", name)
     }
-
-    private fun acrossNodes(name: String, block: () -> Unit): Boolean {
-        if (!lock(name)) return false
-        try {
-            block()
-        } finally {
-            unlock(name)
-        }
-        return true
-    }
-
-    @Synchronized
-    private fun lock(name: String) = advisory("pg_try_advisory_lock", name)
-
-    @Synchronized
-    private fun unlock(name: String) {
-        runCatching { advisory("pg_advisory_unlock", name) }
-    }
-
-    private fun advisory(function: String, name: String) = try {
-        session().advisory(function, name)
-    } catch (_: SQLException) {
-        session?.runCatching { close() }
-        session = null
-        session().advisory(function, name)
-    }
-
-    private fun session() = session ?: connect().also { session = it }
 }
 
 private fun Connection.advisory(function: String, name: String) =

@@ -5,6 +5,7 @@ import org.http4k.fanbelt.presence.PresenceBackend
 import org.http4k.fanbelt.presence.PresenceConnection
 import org.http4k.fanbelt.presence.PresenceMember
 import org.jetbrains.exposed.v1.core.and
+import org.jetbrains.exposed.v1.core.coalesce
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.inList
@@ -16,7 +17,6 @@ import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
-import java.sql.Connection
 import java.time.Instant
 
 /**
@@ -31,25 +31,24 @@ class ExposedPresenceBackend(
         if (connections.isEmpty()) return
         val ordered = connections.sortedWith(compareBy({ it.topic.value }, { it.id.toString() }))
         transaction(db) {
-            presence.batchUpsert(ordered) { connection ->
+            val carried = presence.value.max()
+            val values = presence.select(presence.key, presence.who, carried)
+                .where { (presence.key to presence.who) inList ordered.map { it.topic.value to it.member.value }.distinct() }
+                .groupBy(presence.key, presence.who)
+                .associate { (it[presence.key] to it[presence.who]) to it[carried] }
+            presence.batchUpsert(
+                ordered,
+                onUpdate = {
+                    it[presence.who] = insertValue(presence.who)
+                    it[presence.expiresAt] = insertValue(presence.expiresAt)
+                    it[presence.value] = coalesce(presence.value, insertValue(presence.value))
+                },
+            ) { connection ->
                 this[presence.key] = connection.topic.value
                 this[presence.connection] = connection.id.toString()
                 this[presence.who] = connection.member.value
                 this[presence.expiresAt] = expiresAt.toEpochMilli()
-            }
-            val table = identity(presence)
-            val key = identity(presence.key)
-            val who = identity(presence.who)
-            val value = identity(presence.value)
-            val own = identity(presence.connection)
-            val jdbc = connection.connection
-            check(jdbc is Connection) { "Expected a JDBC connection but got $jdbc" }
-            jdbc.prepareStatement(
-                "UPDATE $table SET $value = (SELECT MAX(s.$value) FROM $table s WHERE s.$key = $table.$key AND s.$who = $table.$who) " +
-                    "WHERE $value IS NULL AND $own IN (${ordered.joinToString { "?" }})",
-            ).use {
-                ordered.forEachIndexed { index, connection -> it.setString(index + 1, connection.id.toString()) }
-                it.executeUpdate()
+                this[presence.value] = values[connection.topic.value to connection.member.value]
             }
         }
     }

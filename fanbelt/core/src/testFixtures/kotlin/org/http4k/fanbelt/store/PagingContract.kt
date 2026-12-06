@@ -380,14 +380,14 @@ abstract class PagingContract {
     }
 
     @Test
-    fun `a field whose name holds a quote filters and orders like any other`() {
+    fun `a field named in any script filters and orders like any other`() {
         val tenant = newTenant()
-        val quoted = { block: (Table<RowId, Quoted>) -> Any? -> storage.write { block(it.tables(tenant)<RowId, Quoted>(notes)) } }
-        quoted { table -> listOf("b" to 2, "a" to 1, "c" to 3).forEach { (text, n) -> table.insert(Quoted(RowId.of("q$n"), text, Tag(text, n))) } }
+        val named = { block: (Table<RowId, Named>) -> Any? -> storage.write { block(it.tables(tenant)<RowId, Named>(notes)) } }
+        named { table -> listOf("b" to 2, "a" to 1, "c" to 3).forEach { (text, n) -> table.insert(Named(RowId.of("q$n"), text, Tag(text, n))) } }
 
-        assertThat(quoted { it.page(where = Quoted::`it's` eq "b").map(Quoted::id) }, equalTo(ids("q2")))
-        assertThat(quoted { it.page(where = Quoted::`o'clock` / Tag::topic eq "c").map(Quoted::id) }, equalTo(ids("q3")))
-        assertThat(quoted { it.page(where = Quoted::`o'clock` eq Tag("a", 1)).map(Quoted::id) }, equalTo(ids("q1")))
-        assertThat(quoted { it.page(order = ascending(Quoted::`it's`)).map(Quoted::id) }, equalTo(ids("q1", "q2", "q3")))
+        assertThat(named { it.page(where = Named::größe eq "b").map(Named::id) }, equalTo(ids("q2")))
+        assertThat(named { it.page(where = Named::名前 / Tag::topic eq "c").map(Named::id) }, equalTo(ids("q3")))
+        assertThat(named { it.page(where = Named::名前 eq Tag("a", 1)).map(Named::id) }, equalTo(ids("q1")))
+        assertThat(named { it.page(order = ascending(Named::größe)).map(Named::id) }, equalTo(ids("q1", "q2", "q3")))
     }
 }

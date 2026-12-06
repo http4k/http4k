@@ -8,10 +8,10 @@ dependencies {
     api(project(":http4k-fanbelt"))
     api(libs.exposed.core)
     api(libs.exposed.jdbc)
-    implementation(libs.exposed.json)
 
     testFixturesApi(testFixtures(project(":http4k-fanbelt")))
     testFixturesApi(testFixtures(project(":http4k-fanbelt-postgres")))
 
     testImplementation(project(":http4k-fanbelt-postgres"))
+    testImplementation(testFixtures(project(":http4k-fanbelt-mysql")))
 }

@@ -11,4 +11,5 @@ dependencies {
     testImplementation(testFixtures(project(":http4k-fanbelt")))
     testImplementation(project(":http4k-fanbelt-postgres"))
     testImplementation(testFixtures(project(":http4k-fanbelt-postgres")))
+    testImplementation(testFixtures(project(":http4k-fanbelt-mysql")))
 }
