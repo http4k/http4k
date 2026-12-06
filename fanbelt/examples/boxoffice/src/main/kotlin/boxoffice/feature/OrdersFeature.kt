@@ -4,7 +4,9 @@ import boxoffice.domain.Actor
 import boxoffice.domain.Basket
 import boxoffice.domain.Order
 import boxoffice.domain.OrderId
-import boxoffice.domain.OrderStatus
+import boxoffice.domain.OrderStatus.Confirmed
+import boxoffice.domain.OrderStatus.Declined
+import boxoffice.domain.OrderStatus.Pending
 import boxoffice.domain.Shopper
 import boxoffice.domain.ShowId
 import boxoffice.domain.ViewerId
@@ -17,8 +19,8 @@ import org.http4k.core.Status.Companion.PAYMENT_REQUIRED
 import org.http4k.core.body.form
 import org.http4k.fanbelt.feature.Allowed
 import org.http4k.fanbelt.feature.Changes
-import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.feature.Denied
+import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.tenancy.Scope
@@ -43,13 +45,13 @@ class OrdersFeature(boxOffice: BoxOfficeFeature, private val runtime: AppRuntime
 
     val paid by operation(system) { orders, _, id: OrderId, _ ->
         val order = orders.order(id) ?: return@operation Changes.none()
-        orders.mark(id, OrderStatus.Confirmed)
+        orders.mark(id, Confirmed)
         Changes.of(tickets.topic(order.fan))
     }
 
     val declined by operation(system) { orders, _, id: OrderId, _ ->
         val order = orders.order(id) ?: return@operation Changes.none()
-        orders.mark(id, OrderStatus.Declined)
+        orders.mark(id, Declined)
         orders.release(order)
         Changes.of(boxOffice.bookings.topic(order.show), tickets.topic(order.fan))
     }
@@ -57,7 +59,7 @@ class OrdersFeature(boxOffice: BoxOfficeFeature, private val runtime: AppRuntime
     val order by state(OrderId) { orders, id -> orders.order(id) }
 
     val charge by job(OrderId) { scope, id ->
-        scope.read(order, id)?.takeIf { it.status == OrderStatus.Pending }?.let { take(scope, it) }
+        scope.read(order, id)?.takeIf { it.status == Pending }?.let { take(scope, it) }
     }
 
     private fun take(scope: Scope, order: Order) {
