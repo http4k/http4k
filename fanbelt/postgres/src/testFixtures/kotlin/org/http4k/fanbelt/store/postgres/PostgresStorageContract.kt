@@ -11,9 +11,11 @@ import org.http4k.fanbelt.store.SqlDatabase
 import org.http4k.fanbelt.store.eq
 import org.http4k.fanbelt.store.invoke
 import org.http4k.fanbelt.store.notes
+import org.http4k.fanbelt.store.sql
 import org.http4k.fanbelt.tenancy.TenantId
 import org.junit.jupiter.api.Test
 import org.postgresql.ds.PGSimpleDataSource
+import java.sql.Connection
 import java.sql.DriverManager
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CyclicBarrier
@@ -23,9 +25,9 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.sql.DataSource
 
 /**
- * How a storage's writes lock and retry on Postgres, with each `WriteLocking`.
+ * What a storage promises on Postgres: how its writes lock and retry with each `WriteLocking`, and that it names the tenant for row-level security.
  */
-abstract class PostgresWritesContract {
+abstract class PostgresStorageContract {
     abstract fun storage(dataSource: DataSource, database: SqlDatabase): DocumentStorage
 
     private val app = "writes-${System.nanoTime()}"
@@ -139,6 +141,42 @@ abstract class PostgresWritesContract {
         assertThat(keyed.read { it.tables(acme)<RowId, Note>(notes).get(RowId.of("counter")) }?.size, equalTo(2))
     }
 
+    @Test
+    fun `a raw query that forgets the tenant still sees only the tenant's rows`() {
+        val mine = TenantId.of("rls-mine-${System.nanoTime()}")
+        provisionRowLevelSecurity(mine, TenantId.of("rls-theirs-${System.nanoTime()}"))
+        val asApp = storage(PGSimpleDataSource().apply { setURL(postgresUrl.substringBefore('?')); user = APP_USER }, PostgresDatabase())
+
+        val seen = asApp.write { tenants -> tenants.tables(mine).sql { ids(it.connection) } }
+
+        assertThat(seen, equalTo(setOf("$mine-1")))
+    }
+
+    @Test
+    fun `a connection that never set the tenant sees nothing`() {
+        provisionRowLevelSecurity(TenantId.of("rls-mine-${System.nanoTime()}"), TenantId.of("rls-theirs-${System.nanoTime()}"))
+
+        val seen = DriverManager.getConnection(postgresUrl.substringBefore('?'), APP_USER, "").use(::ids)
+
+        assertThat(seen, equalTo(emptySet<String>()))
+    }
+
+    private fun provisionRowLevelSecurity(mine: TenantId, theirs: TenantId) = DriverManager.getConnection(postgresUrl).use { admin ->
+        admin.createStatement().use {
+            it.execute("create table if not exists rls_notes (tenant varchar(100) not null, id varchar(100) not null, primary key (tenant, id))")
+            it.execute("alter table rls_notes enable row level security")
+            it.execute("drop policy if exists tenant_rows on rls_notes")
+            it.execute("create policy tenant_rows on rls_notes using (tenant = current_setting('fanbelt.tenant', true))")
+            it.execute("do $$ begin if not exists (select from pg_roles where rolname = '$APP_USER') then create role $APP_USER login; end if; end $$")
+            it.execute("grant select on rls_notes to $APP_USER")
+            it.execute("insert into rls_notes values ('$mine', '$mine-1'), ('$theirs', '$theirs-1')")
+        }
+    }
+
+    private fun ids(connection: Connection) = connection.createStatement().use { statement ->
+        statement.executeQuery("select id from rls_notes").use { rows -> generateSequence { if (rows.next()) rows.getString(1) else null }.toSet() }
+    }
+
     private fun DocumentStorage.waits(holding: LockKey?, wanting: LockKey?): Boolean {
         val held = CountDownLatch(1)
         val release = CountDownLatch(1)
@@ -170,3 +208,5 @@ abstract class PostgresWritesContract {
         }
     }
 }
+
+private const val APP_USER = "fanbelt_rls_app"
