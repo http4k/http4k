@@ -15,6 +15,9 @@ import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.page.Region
 import org.http4k.fanbelt.state.DerivedState
 import org.http4k.fanbelt.state.reading
+import org.http4k.fanbelt.store.DocumentStorage
+import org.http4k.fanbelt.store.Tenants
+import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.template.ViewModel
 import org.junit.jupiter.api.Test
 import java.time.Instant
@@ -34,6 +37,8 @@ class PresenceReadsTest {
     private val reading = AtomicBoolean(false)
     private val asked = AtomicInteger()
     private val askedWhileReading = AtomicInteger()
+    private val inTransaction = AtomicBoolean(false)
+    private val askedOutsideTransaction = AtomicInteger()
     private val reads = AtomicInteger()
 
     private val presence = object : PresenceBackend {
@@ -50,6 +55,7 @@ class PresenceReadsTest {
         private fun ask() {
             asked.incrementAndGet()
             if (reading.get()) askedWhileReading.incrementAndGet()
+            if (!inTransaction.get()) askedOutsideTransaction.incrementAndGet()
         }
 
         override fun join(connections: List<PresenceConnection>, expiresAt: Instant) {}
@@ -59,7 +65,19 @@ class PresenceReadsTest {
     }
 
     private val scheduler = DeterministicScheduler(Instant.EPOCH)
-    private val scope = AppInfra(AppRuntime(scheduler = scheduler), presenceBackend = presence).apply { start() }.scope(acme)
+    private val storage = InMemoryDocumentStorage().let { real ->
+        object : DocumentStorage by real {
+            override fun <R> read(work: (Tenants) -> R) = real.read { tenants ->
+                inTransaction.set(true)
+                try {
+                    work(tenants)
+                } finally {
+                    inTransaction.set(false)
+                }
+            }
+        }
+    }
+    private val scope = AppInfra(AppRuntime(scheduler = scheduler), presenceBackend = presence) { storage }.apply { start() }.scope(acme)
 
     private val viewers = DerivedState<Unit, Set<String>>("viewers") { ctx, _ ->
         reads.incrementAndGet()
@@ -97,6 +115,18 @@ class PresenceReadsTest {
 
         assertThat(reads.get(), equalTo(1))
         assertThat(askedWhileReading.get(), equalTo(0))
+    }
+
+    @Test
+    fun `a redraw fetches the presence it remembered inside its read transaction`() {
+        val region = Region("viewers", { """<p id="viewers">$it</p>""" }, viewers) { names -> Names(names) }
+        region.watch(scope, Request(GET, "/"), Unit) {}
+        askedOutsideTransaction.set(0)
+
+        scope.bus.publish(Topic.of("here"))
+        scheduler.runUntilIdle()
+
+        assertThat(askedOutsideTransaction.get(), equalTo(0))
     }
 
     private data class Names(val names: Set<String>) : ViewModel

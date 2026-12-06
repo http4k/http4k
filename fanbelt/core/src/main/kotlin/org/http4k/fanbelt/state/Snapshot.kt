@@ -10,9 +10,8 @@ import java.time.Instant
 class Snapshot<R> internal constructor(val value: R, val topics: Set<Topic>, internal val presence: Set<Topic>, val staleAt: Instant?)
 
 internal fun <R> Scope.snapshot(prefetch: Set<Topic>, block: (StateContext<Unit>) -> R): Snapshot<R> {
-    val memo = PresenceMemo(presence, prefetch)
     val (result, tracker) = tables { tables ->
-        val tracker = Tracker(tenant, tables, memo, runtime.clock.instant())
+        val tracker = Tracker(tenant, tables, PresenceMemo(presence, prefetch), runtime.clock.instant())
         block(StateContext(tracker, Unit)) to tracker
     }
     return Snapshot(result, tracker.topics, tracker.presence, tracker.staleAt)
