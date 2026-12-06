@@ -18,6 +18,7 @@ import org.http4k.fanbelt.store.Rows
 import org.http4k.fanbelt.store.Table
 import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.Tables
+import org.http4k.fanbelt.store.TenantClaim
 import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.store.Where
 import org.http4k.fanbelt.store.checkPage
@@ -45,11 +46,10 @@ private class InMemoryStorage(private val transactor: Transactional<InMemoryTena
 }
 
 private class OneTenant(private val tenants: InMemoryTenants) : Tenants by tenants {
-    private var owner: TenantId? = null
+    private val claim = TenantClaim.OneTenant { _, _ -> }
 
     override fun tables(tenant: TenantId, key: LockKey?): Tables {
-        check(owner == null || owner == tenant) { "A write belongs to one tenant: it has $owner, so it can't also write $tenant" }
-        owner = tenant
+        claim.claim(tenant, key)
         return tenants.writing(tenant)
     }
 }

@@ -59,3 +59,20 @@ private fun SqlDatabase.unbindOrAbort(connection: Connection) = try {
     connection.abort(Runnable::run)
     throw e
 }
+
+/**
+ * Whether a SQL transaction reads or writes: its isolation, and how it claims tenants.
+ */
+enum class SqlAccess(val readOnly: Boolean) {
+    Read(readOnly = true),
+    Write(readOnly = false),
+    ;
+
+    fun isolation(database: SqlDatabase) = if (readOnly) database.readIsolation else database.writeIsolation
+
+    /**
+     * A new claim for one transaction, locking a write's tenant on its [connection].
+     */
+    fun claim(database: SqlDatabase, connection: () -> Connection) =
+        if (readOnly) TenantClaim.AnyTenant else TenantClaim.OneTenant { tenant, key -> database.lock(connection(), tenant, key) }
+}

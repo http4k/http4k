@@ -14,17 +14,18 @@ import org.http4k.fanbelt.store.Containing
 import org.http4k.fanbelt.store.Cursor
 import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.Identified
-import org.http4k.fanbelt.store.Isolation
 import org.http4k.fanbelt.store.LockKey
 import org.http4k.fanbelt.store.Locks
 import org.http4k.fanbelt.store.Order
 import org.http4k.fanbelt.store.Range
 import org.http4k.fanbelt.store.Rows
+import org.http4k.fanbelt.store.SqlAccess
 import org.http4k.fanbelt.store.SqlDatabase
 import org.http4k.fanbelt.store.SqlTables
 import org.http4k.fanbelt.store.Table
 import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.Tables
+import org.http4k.fanbelt.store.TenantClaim
 import org.http4k.fanbelt.store.TenantConnection
 import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.store.Where
@@ -85,42 +86,12 @@ fun ExposedDocumentStorage(
     val dialect = DocumentDialect(database.documents)
     return ExposedStorage(
         locks = database.locks({ db.jdbcConnection() }, events),
-        writes = ExposedTransactor(db, json, retryPolicy, database, dialect, Access.Write, events),
-        reads = ExposedTransactor(db, json, retryPolicy, database, dialect, Access.Read, events),
+        writes = ExposedTransactor(db, json, retryPolicy, database, dialect, SqlAccess.Write, events),
+        reads = ExposedTransactor(db, json, retryPolicy, database, dialect, SqlAccess.Read, events),
     )
 }
 
 private fun Database.jdbcConnection() = connector().connection.asJdbc()
-
-private fun interface Claim {
-    fun claim(tx: JdbcTransaction, tenant: TenantId, key: LockKey?)
-}
-
-private val AnyTenant = Claim { _, _, _ -> }
-
-private class OneTenant(private val database: SqlDatabase) : Claim {
-    private var owner: TenantId? = null
-
-    override fun claim(tx: JdbcTransaction, tenant: TenantId, key: LockKey?) {
-        check(owner == null || owner == tenant) { "A write belongs to one tenant: it has $owner, so it can't also write $tenant" }
-        owner = tenant
-        database.lock(tx.jdbc(), tenant, key)
-    }
-}
-
-private enum class Access(val readOnly: Boolean) {
-    Read(readOnly = true) {
-        override fun isolation(database: SqlDatabase) = database.readIsolation
-        override fun claim(database: SqlDatabase) = AnyTenant
-    },
-    Write(readOnly = false) {
-        override fun isolation(database: SqlDatabase) = database.writeIsolation
-        override fun claim(database: SqlDatabase): Claim = OneTenant(database)
-    };
-
-    abstract fun isolation(database: SqlDatabase): Isolation
-    abstract fun claim(database: SqlDatabase): Claim
-}
 
 private class ExposedStorage(override val locks: Locks, private val writes: ExposedTransactor, private val reads: ExposedTransactor) : DocumentStorage {
     override fun <R> write(work: (Tenants) -> R) = writes.perform { tenants -> tenants.bound { work(tenants) } }
@@ -133,14 +104,14 @@ private class ExposedTransactor(
     private val retryPolicy: RetryPolicy,
     private val database: SqlDatabase,
     private val dialect: DocumentDialect,
-    private val access: Access,
+    private val access: SqlAccess,
     private val events: Events,
 ) : Transactor<JdbcTransaction, ExposedTenants>() {
     override fun createResource() = db.transactionManager.newTransaction(access.isolation(database).jdbc, access.readOnly, null)
     override fun configureResource(resource: JdbcTransaction) = Unit
     override fun destroyResource(resource: JdbcTransaction) = resource.bound { database.release(resource.jdbc(), events, resource::close) }
 
-    override fun createApi(resource: JdbcTransaction) = ExposedTenants(resource, json, database, dialect, access.claim(database))
+    override fun createApi(resource: JdbcTransaction) = ExposedTenants(resource, json, database, dialect, access.claim(database) { resource.jdbc() })
     override fun startTransaction(resource: JdbcTransaction) = Unit
     override fun commitTransaction(resource: JdbcTransaction) = resource.commit()
     override fun rollbackTransaction(resource: JdbcTransaction) = resource.rollback()
@@ -153,12 +124,12 @@ private class ExposedTenants(
     private val json: AutoMarshalling,
     private val database: SqlDatabase,
     private val dialect: DocumentDialect,
-    private val claim: Claim,
+    private val claim: TenantClaim,
 ) : Tenants {
     fun <R> bound(work: () -> R): R = tx.bound(work)
 
     override fun tables(tenant: TenantId, key: LockKey?): Tables {
-        claim.claim(tx, tenant, key)
+        claim.claim(tenant, key)
         return ExposedTables(tx, json, tenant, database, dialect)
     }
 

@@ -22,7 +22,4 @@ internal class DocumentDialect(private val sql: DocumentSql) {
     private fun comparable(type: Class<*>, text: Field<String>): Field<Any>? = sql.comparable(type)?.let { DSL.field(it, Any::class.java, text) }
 }
 
-/**
- * The `doc` column every document table has.
- */
 internal val docColumn: Field<String> = DSL.field(DSL.unquotedName("doc"), SQLDataType.VARCHAR)
