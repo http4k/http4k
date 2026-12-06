@@ -4,6 +4,7 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import dev.forkhandles.values.StringValue
 import dev.forkhandles.values.StringValueFactory
+import org.http4k.events.Events
 import org.http4k.fanbelt.bus.memory.InMemoryBroker
 import org.http4k.fanbelt.eventually
 import org.http4k.fanbelt.feature.Changes
@@ -29,7 +30,7 @@ import javax.sql.DataSource
  * How recorded jobs run across nodes, over a storage in a SQL database.
  */
 abstract class SqlJobsContract(private val sql: SqlTestDatabase) {
-    abstract fun storage(dataSource: DataSource, database: SqlDatabase, json: AutoMarshallingJson<*>): DocumentStorage
+    abstract fun storage(dataSource: DataSource, database: SqlDatabase, events: Events, json: AutoMarshallingJson<*>): DocumentStorage
 
     class OrderId private constructor(value: String) : StringValue(value) {
         companion object : StringValueFactory<OrderId>(::OrderId)
@@ -105,7 +106,7 @@ abstract class SqlJobsContract(private val sql: SqlTestDatabase) {
     private fun node() = AppInfra(
         AppRuntime(scheduler = scheduler, events = {}),
         broker.transport(),
-    ) { storage(dataSource, sql.database, JobsJson) }.also(::runs)
+    ) { storage(dataSource, sql.database, it.events, JobsJson) }.also(::runs)
 
     private fun runs(lifecycle: Lifecycle) {
         lifecycle.start()
