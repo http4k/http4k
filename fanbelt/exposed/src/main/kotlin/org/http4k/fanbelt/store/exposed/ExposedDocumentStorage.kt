@@ -6,6 +6,7 @@ import dev.forkhandles.tx.increasingBackoff
 import dev.forkhandles.tx.maxAttempts
 import dev.forkhandles.tx.withAdditiveJitter
 import dev.forkhandles.values.Value
+import org.http4k.events.Events
 import org.http4k.fanbelt.store.Among
 import org.http4k.fanbelt.store.AnyOf
 import org.http4k.fanbelt.store.Clause
@@ -29,8 +30,8 @@ import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.store.Where
 import org.http4k.fanbelt.store.checkPage
 import org.http4k.fanbelt.store.pageOf
+import org.http4k.fanbelt.store.release
 import org.http4k.fanbelt.store.sameId
-import org.http4k.fanbelt.store.unbindOrAbort
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.format.AutoMarshalling
 import org.http4k.format.AutoMarshallingJson
@@ -79,13 +80,14 @@ fun ExposedDocumentStorage(
     db: Database,
     json: AutoMarshallingJson<*>,
     database: SqlDatabase,
+    events: Events,
     retryPolicy: RetryPolicy = increasingBackoff(Duration.ofMillis(50)).withAdditiveJitter().maxAttempts(5),
 ): DocumentStorage {
     val dialect = DocumentDialect(database.documents)
     return ExposedStorage(
-        locks = database.locks { db.jdbcConnection() },
-        writes = ExposedTransactor(db, json, retryPolicy, database, dialect, Access.Write),
-        reads = ExposedTransactor(db, json, retryPolicy, database, dialect, Access.Read),
+        locks = database.locks({ db.jdbcConnection() }, events),
+        writes = ExposedTransactor(db, json, retryPolicy, database, dialect, Access.Write, events),
+        reads = ExposedTransactor(db, json, retryPolicy, database, dialect, Access.Read, events),
     )
 }
 
@@ -137,16 +139,11 @@ private class ExposedTransactor(
     private val database: SqlDatabase,
     private val dialect: DocumentDialect,
     private val access: Access,
+    private val events: Events,
 ) : Transactor<JdbcTransaction, ExposedTenants>() {
     override fun createResource() = db.transactionManager.newTransaction(access.isolation(database).jdbc, access.readOnly, null)
     override fun configureResource(resource: JdbcTransaction) = Unit
-    override fun destroyResource(resource: JdbcTransaction) = resource.bound {
-        try {
-            database.unbindOrAbort(resource.jdbc())
-        } finally {
-            resource.close()
-        }
-    }
+    override fun destroyResource(resource: JdbcTransaction) = resource.bound { database.release(resource.jdbc(), events, resource::close) }
 
     override fun createApi(resource: JdbcTransaction) = ExposedTenants(resource, json, database, dialect, access.claim(database))
     override fun startTransaction(resource: JdbcTransaction) = Unit

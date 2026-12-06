@@ -8,6 +8,6 @@ import org.jetbrains.exposed.v1.jdbc.Database
 
 class PostgresTenantSqlTest : ExposedTenantSqlContract() {
     override val storage by lazy {
-        ExposedDocumentStorage(Database.connect(postgresUrl), Moshi, PostgresDatabase())
+        ExposedDocumentStorage(Database.connect(postgresUrl), Moshi, PostgresDatabase(), {})
     }
 }

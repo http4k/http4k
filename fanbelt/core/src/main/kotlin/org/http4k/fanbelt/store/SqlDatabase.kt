@@ -1,5 +1,6 @@
 package org.http4k.fanbelt.store
 
+import org.http4k.events.Events
 import org.http4k.fanbelt.tenancy.TenantId
 import java.sql.Connection
 
@@ -36,15 +37,23 @@ interface SqlDatabase {
     fun retryable(sqlState: String?): Boolean
 
     /**
-     * Locks shared by every node on this database.
+     * Locks shared by every node on this database, reporting what they recover from to [events].
      */
-    fun locks(connect: () -> Connection): Locks
+    fun locks(connect: () -> Connection, events: Events): Locks
 }
 
 /**
- * For a database backend, when a transaction ends: clears the tenant, and aborts a connection whose tenant can't be cleared, so its pool discards it.
+ * For a database backend, when a transaction ends: clears the tenant and closes the connection. A connection whose tenant can't be cleared is aborted, so its pool discards it. The first failure is reported as [StorageConnectionDiscarded], then thrown.
  */
-fun SqlDatabase.unbindOrAbort(connection: Connection) = try {
+fun SqlDatabase.release(connection: Connection, events: Events, close: () -> Unit) {
+    val failure = listOf({ unbindOrAbort(connection) }, close)
+        .mapNotNull { step -> runCatching(step).exceptionOrNull() }
+        .reduceOrNull { first, later -> first.apply { addSuppressed(later) } } ?: return
+    events(StorageConnectionDiscarded(failure))
+    throw failure
+}
+
+private fun SqlDatabase.unbindOrAbort(connection: Connection) = try {
     unbind(connection)
 } catch (e: Exception) {
     connection.abort(Runnable::run)

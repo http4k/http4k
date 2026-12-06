@@ -7,5 +7,5 @@ import org.http4k.format.Moshi
 import javax.sql.DataSource
 
 class ExposedPostgresWritesTest : SqlWritesContract(PostgresTestDatabase) {
-    override fun storage(dataSource: DataSource, database: SqlDatabase) = ExposedBackend(dataSource, database).storage(Moshi)
+    override fun storage(dataSource: DataSource, database: SqlDatabase) = ExposedBackend(dataSource, database) {}.storage(Moshi)
 }

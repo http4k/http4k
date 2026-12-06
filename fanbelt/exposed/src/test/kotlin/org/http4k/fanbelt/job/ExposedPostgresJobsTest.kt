@@ -7,5 +7,5 @@ import org.http4k.format.AutoMarshallingJson
 import javax.sql.DataSource
 
 class ExposedPostgresJobsTest : SqlJobsContract(PostgresTestDatabase) {
-    override fun storage(dataSource: DataSource, database: SqlDatabase, json: AutoMarshallingJson<*>) = ExposedBackend(dataSource, database).storage(json)
+    override fun storage(dataSource: DataSource, database: SqlDatabase, json: AutoMarshallingJson<*>) = ExposedBackend(dataSource, database) {}.storage(json)
 }

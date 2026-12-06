@@ -1,5 +1,6 @@
 package org.http4k.fanbelt.store.postgres
 
+import org.http4k.events.Events
 import org.http4k.fanbelt.store.Isolation.RepeatableRead
 import org.http4k.fanbelt.store.LockKey
 import org.http4k.fanbelt.store.SqlDatabase
@@ -20,7 +21,7 @@ class PostgresDatabase(private val locking: WriteLocking = TenantLocking) : SqlD
 
     override fun retryable(sqlState: String?) = sqlState in setOf("40001", "40P01")
 
-    override fun locks(connect: () -> Connection) = PostgresLocks(connect)
+    override fun locks(connect: () -> Connection, events: Events) = PostgresLocks(connect, events)
 }
 
 internal fun Connection.statement(sql: String, vararg keys: String) = prepareStatement(sql).use { statement ->

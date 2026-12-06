@@ -1,5 +1,6 @@
 package org.http4k.fanbelt.store
 
+import org.http4k.events.Events
 import java.sql.Connection
 import java.sql.SQLException
 import java.util.concurrent.ConcurrentHashMap
@@ -7,7 +8,7 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Locks shared by every node on one SQL database. A node holds them all on one session connection, opened again if it drops; the database says how a session takes and releases one.
  */
-abstract class SessionLocks(private val connect: () -> Connection) : Locks {
+abstract class SessionLocks(private val connect: () -> Connection, private val events: Events) : Locks {
     private var session: Connection? = null
 
     private val held = ConcurrentHashMap.newKeySet<String>()
@@ -43,15 +44,15 @@ abstract class SessionLocks(private val connect: () -> Connection) : Locks {
 
     @Synchronized
     private fun unlock(name: String) {
-        runCatching { onSession { it.release(name) } }
+        runCatching { onSession { it.release(name) } }.onFailure { events(LockReleaseFailed(name, it)) }
     }
 
     private fun <R> onSession(work: (Connection) -> R) = try {
         work(session())
-    } catch (_: SQLException) {
+    } catch (e: SQLException) {
         session?.runCatching { close() }
         session = null
-        work(session())
+        work(session()).also { events(LockSessionReopened(e)) }
     }
 
     private fun session() = session ?: connect().also { session = it }

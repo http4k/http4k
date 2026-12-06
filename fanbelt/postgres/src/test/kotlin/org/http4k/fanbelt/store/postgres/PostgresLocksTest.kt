@@ -2,6 +2,9 @@ package org.http4k.fanbelt.store.postgres
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
+import org.http4k.events.Event
+import org.http4k.fanbelt.store.LockReleaseFailed
+import org.http4k.fanbelt.store.LockSessionReopened
 import org.http4k.fanbelt.store.LocksContract
 import org.junit.jupiter.api.Test
 import java.sql.Connection
@@ -9,11 +12,12 @@ import java.sql.DriverManager
 import java.util.concurrent.CopyOnWriteArrayList
 
 class PostgresLocksTest : LocksContract() {
-    override val locks = PostgresLocks { DriverManager.getConnection(postgresUrl) }
-    override val elsewhere = PostgresLocks { DriverManager.getConnection(postgresUrl) }
+    override val locks = PostgresLocks({ DriverManager.getConnection(postgresUrl) }, {})
+    override val elsewhere = PostgresLocks({ DriverManager.getConnection(postgresUrl) }, {})
 
     private val opened = CopyOnWriteArrayList<Connection>()
-    private val counted = PostgresLocks { DriverManager.getConnection(postgresUrl).also { opened += it } }
+    private val reported = CopyOnWriteArrayList<Event>()
+    private val counted = PostgresLocks({ DriverManager.getConnection(postgresUrl).also { opened += it } }, { reported += it })
     private val prefix = "held/${System.nanoTime()}"
 
     @Test
@@ -31,6 +35,20 @@ class PostgresLocksTest : LocksContract() {
         val after = counted("$prefix/after") {}
 
         assertThat(after to opened.size, equalTo(true to 2))
+        assertThat(reported.map { it::class }, equalTo(listOf(LockSessionReopened::class)))
+    }
+
+    @Test
+    fun `a lock whose release fails is reported, naming the lock`() {
+        var reachable = true
+        val unreachable = PostgresLocks({ check(reachable) { "database unreachable" }; DriverManager.getConnection(postgresUrl).also { opened += it } }, { reported += it })
+
+        unreachable("$prefix/lost") {
+            terminate(opened.single())
+            reachable = false
+        }
+
+        assertThat(reported.map { (it as LockReleaseFailed).name to it.cause.message }, equalTo(listOf("$prefix/lost" to "database unreachable")))
     }
 
     private fun terminate(connection: Connection) {

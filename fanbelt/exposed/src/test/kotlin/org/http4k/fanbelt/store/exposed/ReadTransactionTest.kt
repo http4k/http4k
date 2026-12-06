@@ -15,7 +15,7 @@ import java.sql.DriverManager
 
 class ReadTransactionTest {
     private val tenant = TenantId.of("reads-${System.nanoTime()}")
-    private val storage by lazy { ExposedDocumentStorage(Database.connect(postgresUrl), Moshi, PostgresDatabase()) }
+    private val storage by lazy { ExposedDocumentStorage(Database.connect(postgresUrl), Moshi, PostgresDatabase(), {}) }
 
     @Test
     fun `a reader no longer aborts a contended writer`() {

@@ -7,5 +7,5 @@ import org.http4k.format.AutoMarshallingJson
 import javax.sql.DataSource
 
 class JooqMySqlJobsTest : SqlJobsContract(MySqlTestDatabase) {
-    override fun storage(dataSource: DataSource, database: SqlDatabase, json: AutoMarshallingJson<*>) = JooqBackend(dataSource, database).storage(json)
+    override fun storage(dataSource: DataSource, database: SqlDatabase, json: AutoMarshallingJson<*>) = JooqBackend(dataSource, database) {}.storage(json)
 }

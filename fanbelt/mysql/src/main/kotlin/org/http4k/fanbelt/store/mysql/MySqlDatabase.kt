@@ -1,5 +1,6 @@
 package org.http4k.fanbelt.store.mysql
 
+import org.http4k.events.Events
 import org.http4k.fanbelt.store.Isolation.ReadCommitted
 import org.http4k.fanbelt.store.Isolation.RepeatableRead
 import org.http4k.fanbelt.store.LockKey
@@ -29,5 +30,5 @@ class MySqlDatabase : SqlDatabase {
 
     override fun retryable(sqlState: String?) = sqlState == "40001"
 
-    override fun locks(connect: () -> Connection) = MySqlLocks(connect)
+    override fun locks(connect: () -> Connection, events: Events) = MySqlLocks(connect, events)
 }

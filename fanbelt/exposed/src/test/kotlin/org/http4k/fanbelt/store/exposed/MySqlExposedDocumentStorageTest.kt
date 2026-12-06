@@ -5,5 +5,5 @@ import org.http4k.fanbelt.store.PagingJson
 import org.http4k.fanbelt.store.mysql.MySqlTestDatabase
 
 class MySqlExposedDocumentStorageTest : DocumentStorageContract() {
-    override val storage = ExposedBackend(MySqlTestDatabase.dataSource(), MySqlTestDatabase.database).storage(PagingJson)
+    override val storage = ExposedBackend(MySqlTestDatabase.dataSource(), MySqlTestDatabase.database) {}.storage(PagingJson)
 }

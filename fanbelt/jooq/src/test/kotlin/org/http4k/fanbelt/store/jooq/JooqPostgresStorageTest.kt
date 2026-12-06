@@ -6,5 +6,5 @@ import org.http4k.format.Moshi
 import javax.sql.DataSource
 
 class JooqPostgresStorageTest : PostgresStorageContract() {
-    override fun storage(dataSource: DataSource, database: SqlDatabase) = JooqBackend(dataSource, database).storage(Moshi)
+    override fun storage(dataSource: DataSource, database: SqlDatabase) = JooqBackend(dataSource, database) {}.storage(Moshi)
 }

@@ -28,10 +28,10 @@ private const val REDIS_URL = "redis://localhost:6379"
 fun main() {
     val runtime = AppRuntime()
     val redis = RedisClient.create(REDIS_URL)
-    val storage = ExposedBackend(dataSource(), PostgresDatabase()).storage(FeaturesJson)
-    Spaces(storage).create(TenantId.of("demo"), SpaceDetails(runtime.clock.instant()))
     val statusService = StandInStatusService().start()
     val server = App(runtime, { runtime ->
+        val storage = ExposedBackend(dataSource(), PostgresDatabase(), runtime.events).storage(FeaturesJson)
+        Spaces(storage).create(TenantId.of("demo"), SpaceDetails(runtime.clock.instant()))
         AppInfra(runtime, storage, RedisTransport(redis), RedisPresenceBackend(redis), ENV)
     }, statusService = statusService.uri()).asServer(Jetty(0)).start()
     val ci = StandInCi(Uri.of("http://localhost:${server.port()}/spaces/demo/"))

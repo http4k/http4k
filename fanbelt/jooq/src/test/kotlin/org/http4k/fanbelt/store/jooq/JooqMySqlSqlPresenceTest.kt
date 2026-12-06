@@ -7,5 +7,5 @@ import org.http4k.fanbelt.store.mysql.MySqlTestDatabase
 import javax.sql.DataSource
 
 class JooqMySqlSqlPresenceTest : SqlPresenceContract(MySqlTestDatabase) {
-    override fun storageAndPresence(dataSource: DataSource, database: SqlDatabase) = JooqBackend(dataSource, database).let { it.storage(PagingJson) to it.presence() }
+    override fun storageAndPresence(dataSource: DataSource, database: SqlDatabase) = JooqBackend(dataSource, database) {}.let { it.storage(PagingJson) to it.presence() }
 }
