@@ -367,7 +367,7 @@ Mix and match the parts. For storage in SQL, pick the backend for the library yo
 
 Write scenarios once as a contract, against a driver interface of verbs (`adds`, `watches`, `sees`) that returns a `Verdict` (`Accepted`, `Rejected(reasons)`, `Denied`, `Hidden`, or `Unavailable` when the page offered no way to try). Make one user act and *another*, already watching, see; the domain driver reads the same states, with the same keys, as the regions show. Wrap checks on other people's screens in `eventually { }`. The test kit is the `testing` module.
 
-**Domain driver: `TestTenant()`.** One tenant on a deterministic `TestRuntime`, in memory unless given `storage` (`TestTenant(storage = postgres)`); build features from `tenant.clock` and `tenant.random`.
+**Domain driver: `TestTenant()`.** One tenant on a deterministic `TestRuntime`, in memory unless the last argument builds storage from its runtime, as `AppInfra`'s does (`TestTenant { runtime -> storage }`); build features from `tenant.clock` and `tenant.random`.
 - **Steps run inside the tenant,** with the operation or state as the first argument: `tenant { execute(boxOffice.reserve, actor, seat) }` returns a `Verdict`; `read(seatMap, show)`, `join(watching, actor, show)` and `carry(here, actor, key, value)` (no key: `read(state)`, `join(presence, actor)`, `carry(presence, actor, value)`). Inside the block only these verbs are added, so the tenant's own fields can't shadow yours.
 - **Arrange with `given(operation, actor, input)`:** it returns the operation's result, and fails the test if it is refused. Seed with `tenant.storage` and `tenant.id`. Inside the tenant, `tables { … }` reads rows no state shows, `tick(duration)` moves the clock and `settle()` runs what's pending.
 - `tenant.runtime.events` records events, so a test can check a failure path.
@@ -379,7 +379,7 @@ Write scenarios once as a contract, against a driver interface of verbs (`adds`,
 
 **Real browser: `Http4kBrowser(chromium, uri)`,** from `http4k-testing-playwright`. `browser.newPage(cookie)` gives each user a page in a context of its own; close the `Playwright` when done; `page.verdictAt`, `page.navigates` and `page.posting` mirror the emulator.
 
-**Several nodes: `InMemoryCluster`.** Build each app with `App(cluster.runtime, cluster.node())`. Its nodes share one storage, in memory unless given (`InMemoryCluster(storage = postgres)`). `node.dies()` kills one.
+**Several nodes: `InMemoryCluster`.** Build each app with `App(cluster.runtime, cluster.node())`. Its nodes share one storage, in memory unless the last argument builds it from the cluster's runtime (`InMemoryCluster { runtime -> storage }`). `node.dies()` kills one.
 
 Pass fakes for external services to `App`, so the UI driver stays deterministic.
 

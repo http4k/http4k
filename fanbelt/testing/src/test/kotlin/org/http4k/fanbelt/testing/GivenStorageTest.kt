@@ -35,7 +35,7 @@ class GivenStorageTest {
 
     @Test
     fun `a test tenant keeps its rows in the storage it's given`() {
-        val tenant = TestTenant(storage = storage)
+        val tenant = TestTenant { storage }
 
         tenant { execute(Board.pin, "p1") }
 
@@ -53,7 +53,7 @@ class GivenStorageTest {
 
     @Test
     fun `a cluster's nodes keep their rows in the storage it's given`() {
-        val cluster = InMemoryCluster(storage = storage)
+        val cluster = InMemoryCluster { storage }
 
         cluster.node()(cluster.runtime).apply { start() }.scope(TenantId.of("acme")).execute(Board.pin, "p1")
 

@@ -6,6 +6,7 @@ import org.http4k.fanbelt.bus.Subscription
 import org.http4k.fanbelt.feature.Operation
 import org.http4k.fanbelt.feature.Visit
 import org.http4k.fanbelt.infrastructure.AppInfra
+import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.job.Job
 import org.http4k.fanbelt.job.Jobs
 import org.http4k.fanbelt.state.PresenceState
@@ -24,8 +25,8 @@ import java.time.Instant
 /**
  * Drives features for one tenant in a test, without HTTP.
  */
-class TestTenant(val runtime: TestRuntime = TestRuntime(), storage: DocumentStorage = InMemoryDocumentStorage()) {
-    private val infra = AppInfra(runtime, env = EMPTY) { storage }.apply { start() }
+class TestTenant(val runtime: TestRuntime = TestRuntime(), storage: (AppRuntime) -> DocumentStorage = { InMemoryDocumentStorage() }) {
+    private val infra = AppInfra(runtime, env = EMPTY, storage = storage).apply { start() }
     val storage = infra.storage
     val clock = runtime.clock
     val random = runtime.random
