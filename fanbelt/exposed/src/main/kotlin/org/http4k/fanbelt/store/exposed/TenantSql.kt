@@ -52,4 +52,4 @@ class TenantSql internal constructor(private val owner: TenantId) {
     }
 }
 
-fun <R> Tables.exposed(block: TenantSql.() -> R): R = sql { TenantSql(it.tenant).block() }
+fun <R> Tables.exposed(block: (TenantSql) -> R): R = sql { block(TenantSql(it.tenant)) }

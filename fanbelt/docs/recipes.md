@@ -259,10 +259,10 @@ object RoomStats : TenantTable("room_stats") {
     val count = integer("count")
 }
 
-tables.exposed { query { RoomStats.selectAll() } }                                // filtered by tenant
-tables.exposed { insert(RoomStats) { it[status] = "private"; it[count] = 1 } }    // tenant stamped
+tables.exposed { it.query { RoomStats.selectAll() } }                                          // filtered by tenant
+tables.exposed { it.insert(RoomStats) { row -> row[status] = "private"; row[count] = 1 } }    // tenant stamped
 
-tables.jooq { it.selectFrom(ROOM_STATS).fetch() }                              // every table needs a tenant column
+tables.jooq { it.selectFrom(ROOM_STATS).fetch() }                                              // every table needs a tenant column
 ```
 
 - **Exposed** covers `TenantTable`s in reads, joins (outer ones included), subqueries, inserts, updates and deletes, but not raw SQL. It can't filter an aliased `TenantTable`, so `query { }` refuses one in its FROM or joins (self-joins included); an alias inside a subquery isn't caught. **jOOQ** covers aliases and self-joins too, and refuses an insert from a select.
