@@ -9,11 +9,9 @@ import org.jooq.impl.SQLDataType
  * A database's document SQL, as jOOQ fields.
  */
 internal class DocumentDialect(private val sql: DocumentSql) {
-    private val doc = DSL.field(DSL.unquotedName("doc"), SQLDataType.VARCHAR)
+    fun text(path: List<String>): Field<String> = DSL.field(sql.text(path), SQLDataType.VARCHAR, docColumn)
 
-    fun text(path: List<String>): Field<String> = DSL.field(sql.text(path), SQLDataType.VARCHAR, doc)
-
-    fun value(path: List<String>): Field<Any> = DSL.field(sql.value(path), Any::class.java, doc)
+    fun value(path: List<String>): Field<Any> = DSL.field(sql.value(path), Any::class.java, docColumn)
 
     fun sorted(path: List<String>, type: Class<*>) = comparable(type, text(path)) ?: value(path)
 
@@ -23,3 +21,8 @@ internal class DocumentDialect(private val sql: DocumentSql) {
 
     private fun comparable(type: Class<*>, text: Field<String>): Field<Any>? = sql.comparable(type)?.let { DSL.field(it, Any::class.java, text) }
 }
+
+/**
+ * The `doc` column every document table has.
+ */
+internal val docColumn: Field<String> = DSL.field(DSL.unquotedName("doc"), SQLDataType.VARCHAR)

@@ -8,8 +8,6 @@ import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.events.Executed
 import org.http4k.fanbelt.events.Published
 import org.http4k.fanbelt.events.eventTenant
-import org.http4k.fanbelt.feature.Access
-import org.http4k.fanbelt.feature.ActorKey
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Denied
 import org.http4k.fanbelt.feature.Hidden
@@ -19,7 +17,6 @@ import org.http4k.fanbelt.feature.Outcome
 import org.http4k.fanbelt.feature.Refusal
 import org.http4k.fanbelt.feature.Refused
 import org.http4k.fanbelt.feature.Rejected
-import org.http4k.fanbelt.feature.Rule
 import org.http4k.fanbelt.feature.Visit
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.job.JobTables

@@ -38,8 +38,10 @@ class InMemoryPresenceBackend : PresenceBackend {
 
     override fun sweep(now: Instant): Set<Topic> {
         val swept = topics.filter { (_, entries) -> entries.values.removeIf { it.expiresAt <= now } }.keys.toSet()
-        swept.forEach { topic -> topics.computeIfPresent(topic) { _, entries -> entries.takeIf { it.isNotEmpty() } } }
-        swept.forEach { forget(it, now) }
+        swept.forEach { topic ->
+            topics.computeIfPresent(topic) { _, entries -> entries.takeIf { it.isNotEmpty() } }
+            forget(topic, now)
+        }
         return swept
     }
 

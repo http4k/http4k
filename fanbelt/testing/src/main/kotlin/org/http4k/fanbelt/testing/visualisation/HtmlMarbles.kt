@@ -57,8 +57,8 @@ $rows
 
     private fun String.escaped() = replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
-    const val ROW = 44
-    const val COLUMN = 34
-    const val RADIUS = 12
-    const val CHAR = 8
+    private const val ROW = 44
+    private const val COLUMN = 34
+    private const val RADIUS = 12
+    private const val CHAR = 8
 }

@@ -9,6 +9,7 @@ import org.http4k.core.cookie.Cookie
 import org.http4k.fanbelt.infrastructure.FanbeltSettings.FANBELT_STREAM_KEEPALIVE
 import org.http4k.fanbelt.testing.Verdict
 import org.http4k.fanbelt.testing.refusedBy
+import org.http4k.fanbelt.testing.shown
 import org.http4k.fanbelt.testing.shownAs
 import org.http4k.playwright.Http4kBrowser
 import org.http4k.playwright.HttpPage
@@ -27,7 +28,7 @@ fun Http4kBrowser.newPage(cookie: Cookie): HttpPage = newPage().apply {
  */
 fun Page.posting(action: () -> Unit): Response {
     evaluate(AWAIT_NEXT_FETCH)
-    val response = waitForResponse({ it.request().method() == "POST" }, action)
+    val response = waitForResponse(::isPost, action)
     response.finished()
     evaluate("() => window.fanbeltFetched")
     return response
@@ -40,12 +41,12 @@ fun Page.verdictAt(error: String, action: () -> Unit): Verdict {
 
 fun Page.navigates(error: String, to: String, action: () -> Unit): Verdict {
     val from = url()
-    refusedBy(waitForResponse({ it.request().method() == "POST" }, action).status())?.let { return it }
+    refusedBy(waitForResponse(::isPost, action).status())?.let { return it }
     return try {
         waitForURL({ it != from && it.endsWith(to) }, Page.WaitForURLOptions().setTimeout(1000.0))
         Verdict.Accepted
     } catch (_: TimeoutError) {
-        Verdict.Rejected(locator(error).allInnerTexts().filter { it.isNotBlank() }.toSet())
+        Verdict.Rejected(shown(locator(error).allInnerTexts()))
     }
 }
 
@@ -84,3 +85,5 @@ private const val AWAIT_NEXT_FETCH = """() => {
         document.addEventListener("datastar-fetch", seen)
     })
 }"""
+
+private fun isPost(response: Response) = response.request().method() == "POST"

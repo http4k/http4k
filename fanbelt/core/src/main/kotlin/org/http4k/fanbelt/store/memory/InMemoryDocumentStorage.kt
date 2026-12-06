@@ -107,8 +107,7 @@ private class InMemoryTables(
 
             private fun matching(where: Where<T>) = stored().filter { where.matches(it.row()) }
 
-            @Suppress("UNCHECKED_CAST")
-            private fun Stored.row() = row as T
+            private fun Stored.row() = type.java.cast(row)
 
             private fun write(change: (List<Stored>) -> List<Stored>) {
                 check(writable) { "A read is read-only: it can't write $name for $tenant" }

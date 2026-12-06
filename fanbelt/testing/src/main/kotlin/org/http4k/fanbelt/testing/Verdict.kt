@@ -38,9 +38,11 @@ internal fun refusedBy(status: Int): Verdict? = when (status) {
 }
 
 internal fun shownAs(texts: List<String>): Verdict {
-    val shown = texts.filter { it.isNotBlank() }.toSet()
+    val shown = shown(texts)
     return if (shown.isEmpty()) Accepted else Rejected(shown)
 }
+
+internal fun shown(texts: List<String>) = texts.filter { it.isNotBlank() }.toSet()
 
 fun refusedAs(refusal: Verdict): Matcher<Verdict> = anyOf(equalTo(refusal), equalTo(Verdict.Unavailable))
 

@@ -46,7 +46,6 @@ import org.jetbrains.exposed.v1.core.LikeEscapeOp
 import org.jetbrains.exposed.v1.core.LikePattern
 import org.jetbrains.exposed.v1.core.LowerCase
 import org.jetbrains.exposed.v1.core.Op
-import org.jetbrains.exposed.v1.core.QueryParameter
 import org.jetbrains.exposed.v1.core.SortOrder.ASC
 import org.jetbrains.exposed.v1.core.SortOrder.ASC_NULLS_LAST
 import org.jetbrains.exposed.v1.core.SortOrder.DESC
@@ -91,11 +90,7 @@ fun ExposedDocumentStorage(
     )
 }
 
-private fun Database.jdbcConnection(): Connection {
-    val connection = connector().connection
-    check(connection is Connection) { "Expected a JDBC connection but got $connection" }
-    return connection
-}
+private fun Database.jdbcConnection() = connector().connection.asJdbc()
 
 private fun interface Claim {
     fun claim(tx: JdbcTransaction, tenant: TenantId, key: LockKey?)
@@ -291,8 +286,6 @@ private fun <T> Among<T>.toOp(docs: DocumentSchema, json: AutoMarshalling, diale
 @OptIn(InternalApi::class)
 private fun <R> JdbcTransaction.bound(block: () -> R): R = withThreadLocalTransaction(this, block)
 
-private fun JdbcTransaction.jdbc(): Connection {
-    val connection = connection.connection
-    check(connection is Connection) { "Expected a JDBC connection but got $connection" }
-    return connection
-}
+private fun JdbcTransaction.jdbc() = connection.connection.asJdbc()
+
+private fun Any.asJdbc() = this as? Connection ?: error("Expected a JDBC connection but got $this")

@@ -4,7 +4,6 @@ import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.feature.Access
 import org.http4k.fanbelt.feature.ActorKey
 import org.http4k.fanbelt.feature.Rule
-import org.http4k.fanbelt.presence.PresenceMember
 import org.http4k.fanbelt.store.Tables
 import org.http4k.fanbelt.tenancy.Scope
 import org.http4k.fanbelt.tenancy.TenantId

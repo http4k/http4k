@@ -6,11 +6,10 @@ import org.http4k.fanbelt.presence.PresenceConnection
 import org.http4k.fanbelt.presence.PresenceMember
 import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.jooq.HeldConnections
+import org.http4k.fanbelt.store.jooq.dsl
 import org.jooq.DSLContext
-import org.jooq.SQLDialect
 import org.jooq.impl.DSL
 import org.jooq.impl.SQLDataType
-import org.jooq.tools.jdbc.JDBCUtils
 import java.time.Instant
 import javax.sql.DataSource
 
@@ -79,6 +78,6 @@ class JooqPresenceBackend(
     private fun unexpired(now: Instant) = expiresAt.gt(now.toEpochMilli())
 
     private fun <R> transaction(work: (DSLContext) -> R): R =
-        HeldConnections[dataSource]?.let { work(DSL.using(it, JDBCUtils.dialect(it))) }
-            ?: dataSource.connection.use { connection -> DSL.using(connection, JDBCUtils.dialect(connection)).transactionResult { configuration -> work(configuration.dsl()) } }
+        HeldConnections[dataSource]?.let { work(it.dsl()) }
+            ?: dataSource.connection.use { connection -> connection.dsl().transactionResult { configuration -> work(configuration.dsl()) } }
 }

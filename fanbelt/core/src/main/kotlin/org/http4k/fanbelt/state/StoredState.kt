@@ -9,7 +9,7 @@ import org.http4k.fanbelt.store.Tables
 class StoredState<Domain, Key : Any, Model> internal constructor(
     override val name: StateName,
     private val domain: (Tables) -> Domain,
-    internal val show: (Key) -> String,
+    private val show: (Key) -> String,
     private val reader: (Domain, Key) -> Model,
 ) : State<Key, Model>() {
     fun topic(key: Key): Topic = topic(name, show(key))

@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap
 internal class DocumentDialect(private val sql: DocumentSql) {
     private val schemas = ConcurrentHashMap<TableName, DocumentSchema>()
 
-    fun schema(name: TableName): DocumentSchema = schemas.computeIfAbsent(name) { DocumentSchema(it, { long(it).autoIncrement() }, { text(it) }) }
+    fun schema(name: TableName): DocumentSchema = schemas.computeIfAbsent(name, ::DocumentSchema)
 
     fun text(doc: Column<String>, path: List<String>) = template(sql.text(path), doc)
 
@@ -32,20 +32,17 @@ internal class DocumentDialect(private val sql: DocumentSql) {
 
 private val placeholder = Regex("""\{(\d+)}""")
 
-private fun template(sql: String, vararg args: Expression<*>): Expression<String> {
-    val texts = placeholder.split(sql)
-    val expressions = placeholder.findAll(sql).map { args[it.groupValues[1].toInt()] }.toList()
-    return Sql(*(texts.zip(expressions) { text, expression -> listOf(text, expression) }.flatten() + texts.last()).toTypedArray())
-}
+private fun template(sql: String, vararg args: Expression<*>): Expression<String> = Sql(sql, args.toList())
 
 /**
- * A raw SQL expression built from text and other expressions.
+ * A raw SQL template whose `{n}` placeholders are filled with other expressions.
  */
-internal class Sql(private vararg val parts: Any) : Expression<String>() {
-    override fun toQueryBuilder(queryBuilder: QueryBuilder) = parts.forEach {
-        when (it) {
-            is Expression<*> -> queryBuilder.append(it)
-            else -> queryBuilder.append(it.toString())
-        }
+internal class Sql(template: String, args: List<Expression<*>>) : Expression<String>() {
+    private val texts = placeholder.split(template)
+    private val expressions = placeholder.findAll(template).map { args[it.groupValues[1].toInt()] }.toList()
+
+    override fun toQueryBuilder(queryBuilder: QueryBuilder) = texts.forEachIndexed { index, text ->
+        queryBuilder.append(text)
+        expressions.getOrNull(index)?.let(queryBuilder::append)
     }
 }

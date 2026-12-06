@@ -9,11 +9,8 @@ fun <T> eventually(within: Duration = Duration.ofSeconds(5), interval: Duration 
     while (true) {
         try {
             return check()
-        } catch (failure: AssertionError) {
-            if (System.nanoTime() > deadline) throw failure
-            Thread.sleep(interval)
-        } catch (failure: Exception) {
-            if (System.nanoTime() > deadline) throw failure
+        } catch (failure: Throwable) {
+            if ((failure is Error && failure !is AssertionError) || System.nanoTime() > deadline) throw failure
             Thread.sleep(interval)
         }
     }

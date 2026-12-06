@@ -40,7 +40,6 @@ import org.jooq.DSLContext
 import org.jooq.exception.DataAccessException
 import org.jooq.impl.DSL
 import org.jooq.impl.SQLDataType
-import org.jooq.tools.jdbc.JDBCUtils
 import java.sql.Connection
 import java.sql.SQLException
 import java.time.Duration
@@ -119,7 +118,7 @@ private class JooqTransactor(
 
     override fun destroyResource(resource: Connection) = database.release(resource, events, resource::close)
 
-    override fun createApi(resource: Connection) = JooqTenants(dataSource, resource, DSL.using(resource, JDBCUtils.dialect(resource)), json, database, dialect, access.claim(database))
+    override fun createApi(resource: Connection) = JooqTenants(dataSource, resource, resource.dsl(), json, database, dialect, access.claim(database))
     override fun startTransaction(resource: Connection) = Unit
     override fun commitTransaction(resource: Connection) = resource.commit()
     override fun rollbackTransaction(resource: Connection) = resource.rollback()
@@ -138,7 +137,7 @@ private class Documents(name: TableName) {
     val tenant = DSL.field(DSL.unquotedName("tenant"), SQLDataType.VARCHAR)
     val id = DSL.field(DSL.unquotedName("id"), SQLDataType.VARCHAR)
     val seq = DSL.field(DSL.unquotedName("seq"), SQLDataType.BIGINT)
-    val doc = DSL.field(DSL.unquotedName("doc"), SQLDataType.VARCHAR)
+    val doc = docColumn
 }
 
 private class JooqTenants(
