@@ -4,8 +4,6 @@ import org.http4k.fanbelt.bus.memory.InMemoryBus
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ScheduledFuture
-import java.util.concurrent.TimeUnit.MILLISECONDS
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -28,18 +26,17 @@ internal class Backplane(
     private var started = false
 
     @Volatile
-    private var healing: ScheduledFuture<*>? = null
+    private var healing: Subscription? = null
 
     override fun start() {
         transport.start(runtime, ::received, ::reconnected)
         started = true
         slots.forEach { (interest, slot) -> synchronized(slot) { slot.reconcile(interest) } }
-        val step = heal.toMillis() / SLICES
-        healing = scheduler.scheduleWithFixedDelay({ heal(ticks.getAndIncrement() % SLICES) }, step, step, MILLISECONDS)
+        healing = scheduler.every(heal.dividedBy(SLICES.toLong())) { heal(ticks.getAndIncrement() % SLICES) }
     }
 
     override fun close() {
-        healing?.cancel(false)
+        healing?.close()
         transport.close()
     }
 

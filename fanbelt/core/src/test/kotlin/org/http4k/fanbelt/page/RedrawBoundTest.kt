@@ -18,6 +18,7 @@ import org.http4k.fanbelt.feature.Allowed
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.infrastructure.FanbeltSettings.FANBELT_REDRAW_LIMIT
+import org.http4k.fanbelt.infrastructure.VirtualThreadScheduler
 import org.http4k.fanbelt.state.DerivedState
 import org.http4k.fanbelt.state.StateName
 import org.http4k.fanbelt.tenancy.RedrawLimit
@@ -27,7 +28,6 @@ import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit.SECONDS
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -39,7 +39,7 @@ class RedrawBoundTest {
 
     private fun redrawAll(env: Environment, keys: Int): Redrawn {
         val events = CopyOnWriteArrayList<Event>()
-        val infra = AppInfra(AppRuntime(scheduler = Executors.newScheduledThreadPool(keys), events = { events += if (it is MetadataEvent) it.event else it }), env = env).apply { start() }
+        val infra = AppInfra(AppRuntime(scheduler = VirtualThreadScheduler(), events = { events += if (it is MetadataEvent) it.event else it }), env = env).apply { start() }
         val scope = infra.scope(TenantId.of("acme"))
         val topic = Topic.of("t")
         val changed = AtomicBoolean(false)
@@ -85,7 +85,7 @@ class RedrawBoundTest {
         val events = CopyOnWriteArrayList<Event>()
         val pages = 10
         val infra = AppInfra(
-            AppRuntime(scheduler = Executors.newScheduledThreadPool(pages), events = { events += if (it is MetadataEvent) it.event else it }),
+            AppRuntime(scheduler = VirtualThreadScheduler(), events = { events += if (it is MetadataEvent) it.event else it }),
             env = Environment.EMPTY.with(FANBELT_REDRAW_LIMIT of RedrawLimit.of(2))
         ).apply { start() }
         val scope = infra.scope(TenantId.of("acme"))

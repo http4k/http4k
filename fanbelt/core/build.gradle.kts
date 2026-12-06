@@ -22,6 +22,7 @@ dependencies {
     testFixturesApi(libs.time4k)
     testFixturesImplementation(libs.hikaricp)
     testImplementation(project(":http4k-server-jetty"))
+    testImplementation(project(":http4k-fanbelt-testing"))
     testImplementation(testFixtures(project(":http4k-core")))
 }
 

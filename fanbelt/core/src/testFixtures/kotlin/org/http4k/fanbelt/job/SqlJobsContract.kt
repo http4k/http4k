@@ -12,6 +12,7 @@ import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.infrastructure.Lifecycle
+import org.http4k.fanbelt.infrastructure.VirtualThreadScheduler
 import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.SqlDatabase
 import org.http4k.fanbelt.store.SqlTestDatabase
@@ -23,7 +24,6 @@ import org.http4k.format.standardConfig
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.Executors
 import javax.sql.DataSource
 
 /**
@@ -46,7 +46,7 @@ abstract class SqlJobsContract(private val sql: SqlTestDatabase) {
 
     private val dataSource = sql.dataSource()
     private val broker = InMemoryBroker()
-    private val scheduler = Executors.newScheduledThreadPool(8)
+    private val scheduler = VirtualThreadScheduler()
     private val running = CopyOnWriteArrayList<Lifecycle>()
     private val acme = TenantId.of("acme-${System.nanoTime()}")
     private val globex = TenantId.of("globex-${System.nanoTime()}")
@@ -55,7 +55,7 @@ abstract class SqlJobsContract(private val sql: SqlTestDatabase) {
     @AfterEach
     fun stop() {
         running.reversed().forEach { runCatching { it.close() } }
-        scheduler.shutdownNow()
+        scheduler.close()
     }
 
     @Test

@@ -2,7 +2,6 @@ package org.http4k.fanbelt.state
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
-import dev.forkhandles.time.DeterministicScheduler
 import dev.forkhandles.values.Maskers.hidden
 import dev.forkhandles.values.NonBlankStringValueFactory
 import dev.forkhandles.values.StringValue
@@ -14,6 +13,7 @@ import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.page.Region
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.template.ViewModel
 import org.junit.jupiter.api.Test
 import java.time.Instant
@@ -44,7 +44,7 @@ class StoredStateTest {
         val vault by state(VaultId) { _, id -> id.value }
     }
 
-    private val scheduler = DeterministicScheduler(Instant.EPOCH)
+    private val scheduler = TestScheduler()
     private val scope = AppInfra(AppRuntime(scheduler = scheduler)).apply { start() }.scope(acme)
 
     @Test

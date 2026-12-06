@@ -1,6 +1,5 @@
 package sl4k
 
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.connect.model.Base64Blob
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
@@ -33,10 +32,10 @@ import sl4k.domain.ViewerId
 import sl4k.store.Teams
 import sl4k.web.viewerCookie
 import java.time.Duration
-import java.time.Instant.ofEpochMilli
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 
 class UiChatDriver(private val storage: DocumentStorage = InMemoryDocumentStorage()) : ChatDriver {
-    private val scheduler = DeterministicScheduler(ofEpochMilli(0))
+    private val scheduler = TestScheduler()
     private val node = App(TestRuntime(scheduler, http = fakeSites)) { AppInfra(it) { storage } }
     private val general = ChannelName.of("general")
 

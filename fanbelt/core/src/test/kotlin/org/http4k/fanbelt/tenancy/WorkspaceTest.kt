@@ -2,7 +2,6 @@ package org.http4k.fanbelt.tenancy
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.core.Method.GET
 import org.http4k.core.Method.POST
 import org.http4k.core.Request
@@ -12,6 +11,7 @@ import org.http4k.core.Status.Companion.OK
 import org.http4k.core.Uri
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.routing.bind
 import org.http4k.routing.poly
 import org.http4k.routing.routes
@@ -24,7 +24,7 @@ class WorkspaceTest {
     private val created = setOf(TenantId.of("acme"))
 
     private val workspace = Workspace(
-        AppInfra(AppRuntime(scheduler = DeterministicScheduler(Instant.EPOCH))).apply { start() },
+        AppInfra(AppRuntime(scheduler = TestScheduler())).apply { start() },
         "/lists/{list}",
         created::contains,
     )

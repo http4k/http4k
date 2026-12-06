@@ -4,13 +4,13 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import com.natpryce.hamkrest.has
 import com.natpryce.hamkrest.throws
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.config.Environment
 import org.http4k.events.Event
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.bus.memory.InMemoryBus
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.time.Duration
@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 class SharedPresenceTest {
-    private val scheduler = DeterministicScheduler(Instant.EPOCH)
+    private val scheduler = TestScheduler()
     private val events = CopyOnWriteArrayList<Event>()
     private val good = Topic.of("good")
     private val other = Topic.of("other")

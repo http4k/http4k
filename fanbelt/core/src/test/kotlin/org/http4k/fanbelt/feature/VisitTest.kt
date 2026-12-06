@@ -2,7 +2,6 @@ package org.http4k.fanbelt.feature
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
-import dev.forkhandles.time.DeterministicScheduler
 import dev.forkhandles.values.NonBlankStringValueFactory
 import dev.forkhandles.values.StringValue
 import org.http4k.events.Event
@@ -15,6 +14,7 @@ import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.page.Admitted
 import org.http4k.fanbelt.state.StateName
 import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.junit.jupiter.api.Test
 import java.time.Instant
 
@@ -58,7 +58,7 @@ class VisitTest {
         val strolls by visit(guest) { scope, _, guest -> scope.join(lobby, guest.who) }
     }
 
-    private val scheduler = DeterministicScheduler(Instant.EPOCH)
+    private val scheduler = TestScheduler()
     private val events = mutableListOf<Event>()
     private val scope = AppInfra(AppRuntime(scheduler = scheduler, events = { events += it })).apply { start() }.scope(TenantId.of("acme"))
     private val refusals get() = events.filterIsInstance<MetadataEvent>().map { it.event }.filterIsInstance<VisitRefused>()

@@ -3,7 +3,6 @@ package org.http4k.fanbelt.page
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.containsSubstring
 import com.natpryce.hamkrest.equalTo
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.core.Method.GET
 import org.http4k.core.Method.POST
 import org.http4k.core.Request
@@ -13,6 +12,7 @@ import org.http4k.fanbelt.acmeWorkspace
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.state.DerivedState
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.lens.Path
 import org.http4k.lens.int
 import org.http4k.routing.poly
@@ -24,7 +24,7 @@ class PageBindingTest {
     private data class Shown(val value: String) : ViewModel
     private data class Shell(val region: String) : ViewModel
 
-    private val workspace = acmeWorkspace(AppInfra(AppRuntime(scheduler = DeterministicScheduler(Instant.EPOCH))).apply { start() })
+    private val workspace = acmeWorkspace(AppInfra(AppRuntime(scheduler = TestScheduler())).apply { start() })
 
     private val renderer = { view: ViewModel ->
         when (view) {

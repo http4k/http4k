@@ -3,7 +3,6 @@ package org.http4k.fanbelt.page
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.containsSubstring
 import com.natpryce.hamkrest.equalTo
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
 import org.http4k.core.Uri
@@ -21,6 +20,7 @@ import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.invoke
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.Workspace
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.template.ViewModel
 import org.junit.jupiter.api.Test
 import java.time.Instant
@@ -32,7 +32,7 @@ class RenderSharingTest {
 
     private data class Stored(override val id: RowId, val value: String) : Identified<RowId>
 
-    private val scheduler = DeterministicScheduler(Instant.parse("2026-01-01T00:00:00Z"))
+    private val scheduler = TestScheduler(Instant.parse("2026-01-01T00:00:00Z"))
     private val infra = AppInfra(AppRuntime(scheduler = scheduler)).apply { start() }
     private val topic = Topic.of("t")
     private val reads = AtomicInteger()

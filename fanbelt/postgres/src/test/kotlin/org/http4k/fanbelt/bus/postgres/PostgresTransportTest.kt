@@ -6,6 +6,7 @@ import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.bus.TransportContract
 import org.http4k.fanbelt.eventually
 import org.http4k.fanbelt.infrastructure.AppRuntime
+import org.http4k.fanbelt.infrastructure.VirtualThreadScheduler
 import org.http4k.fanbelt.store.postgres.postgresUrl
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -13,15 +14,14 @@ import java.sql.DriverManager
 import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
 class PostgresTransportTest : TransportContract() {
-    private val scheduler = Executors.newScheduledThreadPool(4)
+    private val scheduler = VirtualThreadScheduler()
 
     @AfterEach
     fun stop() {
-        scheduler.shutdownNow()
+        scheduler.close()
     }
 
     override fun transport() =

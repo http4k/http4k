@@ -2,7 +2,6 @@ package org.http4k.fanbelt.feature
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
 import org.http4k.core.Response
@@ -16,6 +15,7 @@ import org.http4k.fanbelt.acmeWorkspace
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.state.StateName
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.lens.Path
 import org.http4k.lens.Query
 import org.http4k.lens.int
@@ -40,7 +40,7 @@ class RuleBindingTest {
     }
 
     private val events = mutableListOf<Event>()
-    private val infra = AppInfra(AppRuntime(scheduler = DeterministicScheduler(Instant.EPOCH), events = { events += it })).apply { start() }
+    private val infra = AppInfra(AppRuntime(scheduler = TestScheduler(), events = { events += it })).apply { start() }
     private val workspace = acmeWorkspace(infra)
     private val id = Path.int().of("id")
     private val reader = Query.required("as")

@@ -7,7 +7,6 @@ import com.natpryce.hamkrest.equalTo
 import com.natpryce.hamkrest.greaterThan
 import com.natpryce.hamkrest.greaterThanOrEqualTo
 import com.natpryce.hamkrest.lessThan
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.config.Environment
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
@@ -18,6 +17,7 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.presence.PresenceMember
 import org.http4k.fanbelt.state.DerivedState
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.sse.SseMessage
 import org.http4k.template.ViewModel
 import org.junit.jupiter.api.Test
@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class StreamConnectionTest {
     private data class Shown(val value: String) : ViewModel
 
-    private val scheduler = DeterministicScheduler(Instant.parse("2026-01-01T00:00:00Z"))
+    private val scheduler = TestScheduler(Instant.parse("2026-01-01T00:00:00Z"))
     private val infra = AppInfra(AppRuntime(scheduler = scheduler, random = Random(0))).apply { start() }
     private val workspace = acmeWorkspace(infra)
     private val state = DerivedState<Unit, String>("shown") { ctx, _ ->

@@ -11,7 +11,6 @@ import java.sql.Connection
 import java.sql.SQLException
 import java.time.Duration
 import java.util.UUID
-import java.util.concurrent.TimeUnit.MILLISECONDS
 
 /**
  * A Transport over Postgres LISTEN/NOTIFY.
@@ -95,7 +94,7 @@ class PostgresTransport(
             listening = null
             retryDelay
         }
-        if (running) runtime.scheduler.schedule(::poll, next.toMillis(), MILLISECONDS)
+        if (running) runtime.scheduler.schedule(next, ::poll)
     }
 
     private fun listen(): Connection {

@@ -3,20 +3,13 @@ package org.http4k.fanbelt.testing.playwright
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.Response
 import com.microsoft.playwright.TimeoutError
-import dev.forkhandles.time.DeterministicScheduler
-import org.http4k.config.Environment
 import org.http4k.core.cookie.Cookie
-import org.http4k.fanbelt.infrastructure.FanbeltSettings.FANBELT_STREAM_KEEPALIVE
 import org.http4k.fanbelt.testing.Verdict
 import org.http4k.fanbelt.testing.refusedBy
 import org.http4k.fanbelt.testing.shown
 import org.http4k.fanbelt.testing.shownAs
 import org.http4k.playwright.Http4kBrowser
 import org.http4k.playwright.HttpPage
-import java.util.concurrent.TimeUnit.MILLISECONDS
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.locks.LockSupport
-import kotlin.concurrent.thread
 import com.microsoft.playwright.options.Cookie as PlaywrightCookie
 
 fun Http4kBrowser.newPage(cookie: Cookie): HttpPage = newPage().apply {
@@ -47,25 +40,6 @@ fun Page.navigates(error: String, to: String, action: () -> Unit): Verdict {
         Verdict.Accepted
     } catch (_: TimeoutError) {
         Verdict.Rejected(shown(locator(error).allInnerTexts()))
-    }
-}
-
-fun DeterministicScheduler.noticeClosedTabs() = repeat(3) {
-    Thread.sleep(20)
-    tick(FANBELT_STREAM_KEEPALIVE(Environment.EMPTY))
-}
-
-fun DeterministicScheduler.pumping(): AutoCloseable {
-    val pumping = AtomicBoolean(true)
-    val pump = thread(isDaemon = true, name = "deterministic-scheduler-pump") {
-        while (pumping.get()) {
-            runUntilIdle()
-            LockSupport.parkNanos(MILLISECONDS.toNanos(1))
-        }
-    }
-    return AutoCloseable {
-        pumping.set(false)
-        pump.join()
     }
 }
 

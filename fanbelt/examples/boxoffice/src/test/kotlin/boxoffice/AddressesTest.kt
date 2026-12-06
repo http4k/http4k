@@ -6,7 +6,6 @@ import boxoffice.store.Theatres
 import boxoffice.web.viewerCookie
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.core.Method.GET
 import org.http4k.core.Method.POST
 import org.http4k.core.Request
@@ -21,13 +20,13 @@ import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.junit.jupiter.api.Test
-import java.time.Instant.ofEpochMilli
 import java.util.Random
 import java.util.UUID
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 
 class AddressesTest {
     private val storage = InMemoryDocumentStorage()
-    private val runtime = TestRuntime(DeterministicScheduler(ofEpochMilli(0)))
+    private val runtime = TestRuntime(TestScheduler())
     private val stranger = App(runtime) { AppInfra(it) { storage } }.handler.http!!
     private val http = { request: Request -> stranger(request.cookie(viewerCookie(viewerNamed("ann")))) }
 

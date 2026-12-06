@@ -8,9 +8,9 @@ import org.http4k.fanbelt.bus.Subscription
 import org.http4k.fanbelt.bus.Topic
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
-import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executor
 
-internal class InMemoryBus(private val executor: ExecutorService, private val events: Events) : Bus {
+internal class InMemoryBus(private val executor: Executor, private val events: Events) : Bus {
     private val subscribers = ConcurrentHashMap<Topic, CopyOnWriteArraySet<Subscriber>>()
     private val listeners = ConcurrentHashMap<Interest, CopyOnWriteArraySet<Listener>>()
 

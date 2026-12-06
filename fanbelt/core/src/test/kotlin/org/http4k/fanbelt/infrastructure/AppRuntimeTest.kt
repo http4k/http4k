@@ -8,7 +8,7 @@ import org.http4k.core.Request
 import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
 import org.junit.jupiter.api.Test
-import java.util.concurrent.TimeUnit.HOURS
+import java.time.Duration
 
 class AppRuntimeTest {
     private val echoesTrace: HttpHandler = { Response(OK).body(it.header("trace").orEmpty()) }
@@ -23,7 +23,7 @@ class AppRuntimeTest {
     @Test
     fun `closing the runtime doesn't wait for work scheduled for later, such as a read when a reservation lapses`() {
         val runtime = AppRuntime()
-        runtime.scheduler.schedule({}, 1, HOURS)
+        runtime.scheduler.schedule(Duration.ofHours(1)) {}
 
         val closing = Thread { runtime.close() }.apply { start() }
         closing.join(5000)

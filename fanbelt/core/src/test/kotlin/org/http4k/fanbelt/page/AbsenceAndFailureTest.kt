@@ -5,7 +5,6 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.containsSubstring
 import com.natpryce.hamkrest.equalTo
 import com.natpryce.hamkrest.throws
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
 import org.http4k.core.Status.Companion.NOT_FOUND
@@ -21,6 +20,7 @@ import org.http4k.fanbelt.connect
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.state.DerivedState
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.template.ViewModel
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -32,9 +32,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 class AbsenceAndFailureTest {
     private data class Shown(val text: String) : ViewModel
 
-    private val scheduler = DeterministicScheduler(Instant.parse("2026-01-01T00:00:00Z"))
+    private val scheduler = TestScheduler(Instant.parse("2026-01-01T00:00:00Z"))
     private val events = CopyOnWriteArrayList<Event>()
-    private val infra = AppInfra(AppRuntime(clock = scheduler.toClock(), scheduler = scheduler, events = { events += if (it is MetadataEvent) it.event else it })).apply { start() }
+    private val infra = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler, events = { events += if (it is MetadataEvent) it.event else it })).apply { start() }
     private val topic = Topic.of("ticket")
     private val tickets = ConcurrentHashMap(mapOf("t1" to "Cannot log in"))
     private val broken = AtomicBoolean(false)
@@ -168,7 +168,7 @@ class AbsenceAndFailureTest {
     fun `a read kept fresh only by time reads again after a failure`() {
         val reads = java.util.concurrent.atomic.AtomicInteger()
         val countdown = DerivedState<Unit, String>("countdown") { ctx, _ ->
-            ctx.stale(scheduler.currentTime().plusSeconds(10))
+            ctx.stale(scheduler.clock.instant().plusSeconds(10))
             check(!broken.get()) { "storage is down" }
             "read ${reads.incrementAndGet()}"
         }
@@ -198,7 +198,7 @@ class AbsenceAndFailureTest {
                 check(!refusing.getAndSet(false)) { "redis is down" }
             }
         }
-        val infra = AppInfra(AppRuntime(clock = scheduler.toClock(), scheduler = scheduler), transport = transport).apply { start() }
+        val infra = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler), transport = transport).apply { start() }
         val workspace = acmeWorkspace(infra)
         val page = Page(workspace, Layout(listOf(header), { (it as Shown).text }) { shell -> Shown(shell.regions.values.joinToString("")) })
         val stream = page.connect(Request(GET, "/?t=t1"))

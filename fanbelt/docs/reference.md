@@ -222,7 +222,7 @@ A job is work on one key ([guide step 19](guide.md#step-19-jobs)), a value type 
 - **A body can run when its work is already done,** so it reads current state first, as `charge` checks the order is still `Pending`.
 - **The key is a value type, and the job is given its factory** (`job(OrderId)`), which writes the key as text and turns the recorded text back into a key.
 - **SQL storage needs the `fanbelt_jobs` table.** Create it in your migrations: the SQL is in [Schema](#schema). If a large backlog is likely, index it: `CREATE INDEX ON fanbelt_jobs ((doc -> 'key'))`.
-- **A body waiting on a slow call holds one of the scheduler's threads** until it returns. Set a timeout on the client.
+- **A body waiting on a slow call keeps its key locked** until it returns. Set a timeout on the client.
 - **A job's name is its property name,** unless given one: `job(OrderId, name = JobName.of("charge")) { … }`. `Jobs` refuses two jobs with the same name.
 - **Recorded rows hold the job's name and key as text.** So renaming a job's property, or narrowing its key's type, strands the rows waiting at deploy. To rename the property safely, keep the old name with `name =`.
 
@@ -345,7 +345,7 @@ val workspace = Workspace(infra, "/theatres/{theatre}", theatres::exists)
 
 `fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppInfra = ::AppInfra): Node`, as in [guide step 18](guide.md#step-18-the-app).
 
-- **`AppRuntime(clock, random, events, scheduler, http)`** is everything with side effects. `http` is the outbound client every adapter wraps; `withEvents` filters the events. Tests pass a `TestRuntime`.
+- **`AppRuntime(clock, random, events, scheduler, http)`** is everything with side effects. `http` is the outbound client every adapter wraps; `withEvents` filters the events. `scheduler` is a `FanbeltScheduler`: by default `VirtualThreadScheduler()`, which runs each task on a virtual thread of its own, so a task that blocks doesn't hold up the others. Tests pass a `TestRuntime`, whose `TestScheduler` runs work only on `runUntilIdle()` and moves time only on `tick(by)`.
 - **`AppInfra(runtime, transport, presenceBackend, env) { runtime -> storage }`**, each defaulting to one node in memory. The last argument builds storage from the runtime:
 
 | Part | Choices |

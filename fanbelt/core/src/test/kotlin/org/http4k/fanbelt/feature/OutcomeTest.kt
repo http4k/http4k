@@ -2,7 +2,6 @@ package org.http4k.fanbelt.feature
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.fanbelt.feature.Denied
 import org.http4k.fanbelt.feature.Hidden
 import org.http4k.fanbelt.feature.Rejected
@@ -15,6 +14,7 @@ import org.http4k.fanbelt.store.Table
 import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.invoke
 import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.junit.jupiter.api.Test
 import java.time.Instant
 
@@ -34,7 +34,7 @@ class OutcomeTest {
         val amounts by state { bids -> bids.page().map { it.amount } }
     }
 
-    private val scope = AppInfra(AppRuntime(scheduler = DeterministicScheduler(Instant.EPOCH))).apply { start() }.scope(TenantId.of("acme"))
+    private val scope = AppInfra(AppRuntime(scheduler = TestScheduler())).apply { start() }.scope(TenantId.of("acme"))
 
     private fun bids() = scope.read(Auction.amounts)
 

@@ -6,7 +6,6 @@ import com.natpryce.hamkrest.containsSubstring
 import com.natpryce.hamkrest.equalTo
 import com.natpryce.hamkrest.isEmpty
 import com.natpryce.hamkrest.throws
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
 import org.http4k.core.Status.Companion.FORBIDDEN
@@ -31,6 +30,7 @@ import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.state.DerivedState
 import org.http4k.fanbelt.state.StateName
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.lens.Query
 import org.http4k.template.ViewModel
 import org.junit.jupiter.api.Test
@@ -43,7 +43,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class ViewerAccessTest {
     private data class Shown(val text: String) : ViewModel
 
-    private val scheduler = DeterministicScheduler(Instant.parse("2026-01-01T00:00:00Z"))
+    private val scheduler = TestScheduler(Instant.parse("2026-01-01T00:00:00Z"))
     private val events = mutableListOf<Event>()
     private val infra = AppInfra(AppRuntime(scheduler = scheduler, events = { events += it })).apply { start() }
     private val workspace = acmeWorkspace(infra)

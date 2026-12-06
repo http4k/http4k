@@ -1,6 +1,5 @@
 package sl4k
 
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.core.HttpHandler
 import org.http4k.core.Method.GET
 import org.http4k.core.Method.POST
@@ -17,7 +16,7 @@ import sl4k.domain.ChannelName
 import sl4k.domain.MessageText
 import sl4k.store.ChatTables
 import sl4k.store.Teams
-import java.time.Instant.ofEpochMilli
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 
 private val acme = TenantId.of("acme")
 
@@ -34,7 +33,7 @@ fun DocumentStorage.bookmarkNamed(title: String) = chat { tables -> tables.bookm
 
 class ChatApp(sites: HttpHandler = fakeSites) {
     val storage = InMemoryDocumentStorage()
-    val scheduler = DeterministicScheduler(ofEpochMilli(0))
+    val scheduler = TestScheduler()
     val node = App(TestRuntime(scheduler, http = sites)) { AppInfra(it) { storage } }
     val http = node.handler.toHttpHandler()
 

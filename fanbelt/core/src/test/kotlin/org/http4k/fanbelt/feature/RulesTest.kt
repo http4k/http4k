@@ -4,7 +4,6 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import com.natpryce.hamkrest.has
 import com.natpryce.hamkrest.throws
-import dev.forkhandles.time.DeterministicScheduler
 import dev.forkhandles.values.StringValue
 import dev.forkhandles.values.StringValueFactory
 import org.http4k.core.Method.POST
@@ -29,6 +28,7 @@ import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.invoke
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.Workspace
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.routing.bind
 import org.http4k.routing.routes
 import org.junit.jupiter.api.Test
@@ -122,7 +122,7 @@ class RulesTest {
     private val events = mutableListOf<Event>()
 
     private fun refusals() = events.filterIsInstance<MetadataEvent>().map { eventTenant(it) to it.event }.filter { it.second is OperationRefused }
-    private val runtime = AppRuntime(clock = clock, scheduler = DeterministicScheduler(now), events = { events += it })
+    private val runtime = AppRuntime(clock = clock, scheduler = TestScheduler(now), events = { events += it })
     private val infra = AppInfra(runtime).apply { start() }
     private val scope = infra.scope(TenantId.of("acme"))
 

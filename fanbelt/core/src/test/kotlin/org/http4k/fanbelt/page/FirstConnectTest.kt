@@ -2,7 +2,6 @@ package org.http4k.fanbelt.page
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
 import org.http4k.fanbelt.acmeWorkspace
@@ -11,6 +10,7 @@ import org.http4k.fanbelt.connect
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.state.DerivedState
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.sse.SseMessage
 import org.http4k.template.ViewModel
 import org.junit.jupiter.api.Test
@@ -21,7 +21,7 @@ class FirstConnectTest {
     private data class Shown(val id: String, val value: String) : ViewModel
     private data class Shell(val signals: String) : ViewModel
 
-    private val scheduler = DeterministicScheduler(Instant.parse("2026-01-01T00:00:00Z"))
+    private val scheduler = TestScheduler(Instant.parse("2026-01-01T00:00:00Z"))
     private val infra = AppInfra(AppRuntime(scheduler = scheduler)).apply { start() }
     private val topic = Topic.of("t")
     private val values = ConcurrentHashMap(mapOf("a" to "a1", "b" to "b1"))

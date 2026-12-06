@@ -3,7 +3,6 @@ package todo
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import com.natpryce.hamkrest.startsWith
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.core.Method.POST
 import org.http4k.core.Request
 import org.http4k.core.Uri
@@ -13,10 +12,10 @@ import org.http4k.fanbelt.testing.webdriver.toFanBeltBrowser
 import org.http4k.testing.toHttpHandler
 import org.junit.jupiter.api.Test
 import org.openqa.selenium.By
-import java.time.Instant.ofEpochMilli
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 
 class ListsHomeTest {
-    private val scheduler = DeterministicScheduler(ofEpochMilli(0))
+    private val scheduler = TestScheduler()
     private val app = App(TestRuntime(scheduler)).apply {
         start()
         handler.http!!(Request(POST, "/lists").form("list", "demo"))

@@ -7,7 +7,6 @@ import org.http4k.fanbelt.state.Snapshot
 import org.http4k.fanbelt.tenancy.Scope
 import java.time.Duration
 import java.time.Instant
-import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
@@ -26,7 +25,7 @@ internal class Trace<Model>(
     private var subscription: Subscription? = null
 
     @Volatile
-    private var stale: ScheduledFuture<*>? = null
+    private var stale: Subscription? = null
 
     @Volatile
     private var presence: Set<Topic> = emptySet()
@@ -48,7 +47,7 @@ internal class Trace<Model>(
     fun close() = swapping.withLock {
         closed = true
         subscription?.close()
-        stale?.cancel(false)
+        stale?.close()
     }
 
     private fun follow(next: Set<Topic>): Snapshot<Model> {
@@ -65,7 +64,7 @@ internal class Trace<Model>(
     private fun remembering() = snapshot(presence).also { presence = it.presence }
 
     private fun staleAt(at: Instant?) = swapping.withLock {
-        stale?.cancel(false)
+        stale?.close()
         stale = if (closed) null else at?.let { scope.runtime.at(it, changed) }
     }
 }

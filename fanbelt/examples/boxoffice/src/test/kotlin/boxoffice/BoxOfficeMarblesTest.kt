@@ -6,7 +6,6 @@ import boxoffice.domain.SeatRef
 import boxoffice.domain.Shopper
 import boxoffice.store.BoxOfficeTables
 import boxoffice.store.Theatres
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
@@ -18,15 +17,15 @@ import org.http4k.testing.assertApproved
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.extension.RegisterExtension
-import java.time.Instant.ofEpochMilli
 import java.util.Random
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 
 @ExtendWith(ApprovalTest::class)
 class BoxOfficeMarblesTest {
     @RegisterExtension
     val marbles = MarbleEvents()
 
-    private val scheduler = DeterministicScheduler(ofEpochMilli(0))
+    private val scheduler = TestScheduler()
     private val storage = InMemoryDocumentStorage()
     private val driver = UiBoxOfficeDriver(scheduler, storage = storage, events = marbles)
 

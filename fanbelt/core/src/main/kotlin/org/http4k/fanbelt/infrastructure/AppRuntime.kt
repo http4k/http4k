@@ -6,15 +6,13 @@ import org.http4k.events.AutoMarshallingEvents
 import org.http4k.events.EventFilters
 import org.http4k.events.Events
 import org.http4k.events.then
+import org.http4k.fanbelt.bus.Subscription
 import org.http4k.fanbelt.events.EventsJson
 import java.security.SecureRandom
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.util.Random
-import java.util.concurrent.ScheduledExecutorService
-import java.util.concurrent.ScheduledFuture
-import java.util.concurrent.TimeUnit.NANOSECONDS
 
 /**
  * The clock, randomness, events, scheduler and outbound HTTP an app uses.
@@ -23,7 +21,7 @@ interface AppRuntime : Lifecycle {
     val clock: Clock
     val random: Random
     val events: Events
-    val scheduler: ScheduledExecutorService
+    val scheduler: FanbeltScheduler
     val http: HttpHandler
 
     override fun close() = scheduler.close()
@@ -37,7 +35,7 @@ interface AppRuntime : Lifecycle {
             clock: Clock = Clock.systemUTC(),
             random: Random = SecureRandom(),
             events: Events = AutoMarshallingEvents(EventsJson),
-            scheduler: ScheduledExecutorService = VirtualThreadScheduler(),
+            scheduler: FanbeltScheduler = VirtualThreadScheduler(),
             http: HttpHandler = JavaHttpClient(),
         ): AppRuntime = object : AppRuntime {
             override val clock = clock
@@ -49,7 +47,7 @@ interface AppRuntime : Lifecycle {
     }
 }
 
-internal fun AppRuntime.at(at: Instant, task: () -> Unit): ScheduledFuture<*> {
+internal fun AppRuntime.at(at: Instant, task: () -> Unit): Subscription {
     val now = clock.instant()
-    return scheduler.schedule(task, Duration.between(now, maxOf(at, now)).toNanos(), NANOSECONDS)
+    return scheduler.schedule(Duration.between(now, maxOf(at, now)), task)
 }

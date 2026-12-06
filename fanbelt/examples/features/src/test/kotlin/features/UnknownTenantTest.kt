@@ -2,7 +2,6 @@ package features
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.core.Method.GET
 import org.http4k.core.Method.POST
 import org.http4k.core.Request
@@ -12,10 +11,10 @@ import org.http4k.core.cookie.cookie
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.junit.jupiter.api.Test
 import features.viewerCookie
-import java.time.Instant.ofEpochMilli
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 
 class UnknownTenantTest {
-    private val scheduler = DeterministicScheduler(ofEpochMilli(0))
+    private val scheduler = TestScheduler()
     private val app = App(TestRuntime(scheduler)).handler
     private val http = app.http!!
 

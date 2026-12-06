@@ -2,7 +2,6 @@ package org.http4k.fanbelt.presence
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
-import dev.forkhandles.time.DeterministicScheduler
 import dev.forkhandles.values.NonBlankStringValueFactory
 import dev.forkhandles.values.StringValue
 import org.http4k.core.Method.POST
@@ -22,6 +21,7 @@ import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.presence.memory.InMemoryPresenceBackend
 import org.http4k.fanbelt.state.StateName
 import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.lens.Query
 import org.http4k.lens.value
 import org.junit.jupiter.api.Test
@@ -57,7 +57,7 @@ class PresenceRouteTest {
         }
     }
     private val infra = AppInfra(
-        AppRuntime(scheduler = DeterministicScheduler(Instant.EPOCH), events = { events += if (it is MetadataEvent) it.event else it }),
+        AppRuntime(scheduler = TestScheduler(), events = { events += if (it is MetadataEvent) it.event else it }),
         transport = transport,
         presenceBackend = backend,
     ).apply { start() }

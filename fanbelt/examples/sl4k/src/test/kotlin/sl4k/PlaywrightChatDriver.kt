@@ -8,7 +8,6 @@ import com.microsoft.playwright.options.FilePayload
 import com.microsoft.playwright.options.WaitForSelectorState.HIDDEN
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.connect.model.Base64Blob
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
@@ -20,9 +19,7 @@ import org.http4k.fanbelt.testing.eventually
 import org.http4k.fanbelt.testing.playwright.attributeAs
 import org.http4k.fanbelt.testing.playwright.navigates
 import org.http4k.fanbelt.testing.playwright.newPage
-import org.http4k.fanbelt.testing.playwright.noticeClosedTabs
 import org.http4k.fanbelt.testing.playwright.posting
-import org.http4k.fanbelt.testing.playwright.pumping
 import org.http4k.fanbelt.testing.playwright.textAs
 import org.http4k.fanbelt.testing.playwright.verdictAt
 import org.http4k.playwright.Http4kBrowser
@@ -45,11 +42,13 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.function.Consumer
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.writeBytes
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
+import java.time.Instant
 
 class PlaywrightChatDriver(private val storage: DocumentStorage = InMemoryDocumentStorage()) : ChatDriver, AutoCloseable {
-    private val scheduler = DeterministicScheduler()
+    private val scheduler = TestScheduler(Instant.now())
     private val pump = scheduler.pumping()
-    private val clock = scheduler.toClock()
+    private val clock = scheduler.clock
     private val server = App(AppRuntime(clock = clock, scheduler = scheduler, http = fakeSites)) { AppInfra(it) { storage } }.asServer(Jetty(0))
     private val playwright = Playwright.create()
     private val browser: Http4kBrowser

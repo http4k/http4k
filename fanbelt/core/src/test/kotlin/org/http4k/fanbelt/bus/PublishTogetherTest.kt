@@ -2,24 +2,24 @@ package org.http4k.fanbelt.bus
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
+import org.http4k.fanbelt.infrastructure.FanbeltScheduler
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.Instant
-import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.atomic.AtomicInteger
 
 class PublishTogetherTest {
     private val one = Topic.of("one")
     private val two = Topic.of("two")
 
-    private class Runs(private val scheduler: DeterministicScheduler = DeterministicScheduler(Instant.EPOCH)) : ScheduledExecutorService by scheduler {
+    private class Runs(private val scheduler: TestScheduler = TestScheduler()) : FanbeltScheduler by scheduler {
         override fun execute(command: Runnable) = command.run()
     }
 

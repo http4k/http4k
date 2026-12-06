@@ -59,7 +59,7 @@ class SlowRegionTest {
     private fun change(to: String) {
         value.set(to)
         workspace.scope(Request(GET, "/")).bus.publish(topic)
-        executor.submit {}.get()
+        CountDownLatch(1).also { ran -> executor.execute { ran.countDown() } }.await()
     }
 
     @Test

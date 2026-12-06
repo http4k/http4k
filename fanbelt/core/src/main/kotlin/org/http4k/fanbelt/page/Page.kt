@@ -31,7 +31,6 @@ import org.http4k.sse.SseResponse
 import org.http4k.sse.sendPatchSignals
 import org.http4k.template.viewModel
 import java.time.Duration
-import java.util.concurrent.TimeUnit.MILLISECONDS
 
 /**
  * A live page: its first paint, and a stream that redraws its regions as they change.
@@ -93,13 +92,7 @@ private class LivePage<Actor, Key, Found>(
         layout.regions.forEach { region ->
             connection.own(region.watch(scope, request, actor) { outbox.post(region.id, it) })
         }
-        val pinging = runtime.scheduler.scheduleWithFixedDelay(
-            outbox::ping,
-            workspace.infra.keepAlive.toMillis(),
-            workspace.infra.keepAlive.toMillis(),
-            MILLISECONDS
-        )
-        connection.own { pinging.cancel(false) }
+        connection.own(runtime.scheduler.every(workspace.infra.keepAlive, outbox::ping))
     }
 
     val http: HttpHandler = { request ->

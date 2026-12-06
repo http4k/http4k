@@ -1,18 +1,17 @@
 package org.http4k.fanbelt.testing.example
 
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.core.then
 import org.http4k.fanbelt.testing.Verdict
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.fanbelt.testing.webdriver.toFanBeltBrowser
 import org.http4k.fanbelt.testing.webdriver.verdictAt
 import org.http4k.filter.ClientFilters
 import org.http4k.testing.toHttpHandler
 import org.openqa.selenium.By
-import java.time.Instant.ofEpochMilli
 
 class UiGreetingDriver : GreetingDriver {
-    private val scheduler = DeterministicScheduler(ofEpochMilli(0))
+    private val scheduler = TestScheduler()
     private val node = GreetingApp(TestRuntime(scheduler)).apply { start() }
 
     override fun visitor(name: String): Visitor = object : Visitor {

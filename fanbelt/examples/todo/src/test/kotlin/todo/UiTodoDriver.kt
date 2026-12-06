@@ -1,6 +1,5 @@
 package todo
 
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
@@ -16,9 +15,10 @@ import todo.domain.TodoList
 import todo.domain.TodoTitle
 import todo.store.Lists
 import java.time.Instant.ofEpochMilli
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 
 class UiTodoDriver(private val storage: DocumentStorage = InMemoryDocumentStorage()) : TodoDriver {
-    private val scheduler = DeterministicScheduler(ofEpochMilli(0))
+    private val scheduler = TestScheduler()
     private val app = App(TestRuntime(scheduler)) { AppInfra(it) { storage } }.apply {
         start()
         Lists(storage).create(TenantId.of("acme"), TodoList(ofEpochMilli(0)))

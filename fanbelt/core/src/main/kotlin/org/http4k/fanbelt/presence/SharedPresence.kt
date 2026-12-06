@@ -5,18 +5,16 @@ import org.http4k.events.Events
 import org.http4k.fanbelt.bus.Bus
 import org.http4k.fanbelt.bus.Subscription
 import org.http4k.fanbelt.bus.Topic
+import org.http4k.fanbelt.infrastructure.FanbeltScheduler
 import java.time.Clock
 import java.time.Duration
 import java.util.Random
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ScheduledExecutorService
-import java.util.concurrent.ScheduledFuture
-import java.util.concurrent.TimeUnit.MILLISECONDS
 
 internal class SharedPresence(
     private val backend: PresenceBackend,
     private val bus: Bus,
-    private val scheduler: ScheduledExecutorService,
+    private val scheduler: FanbeltScheduler,
     private val clock: Clock,
     private val random: Random,
     private val events: Events,
@@ -32,11 +30,11 @@ internal class SharedPresence(
     private val mine = ConcurrentHashMap<ConnectionId, PresenceConnection>()
 
     @Volatile
-    private var renewal: ScheduledFuture<*>? = null
+    private var renewal: Subscription? = null
 
     override fun start() {
         backend.start()
-        renewal = scheduler.scheduleWithFixedDelay(::renew, heartbeat.toMillis(), heartbeat.toMillis(), MILLISECONDS)
+        renewal = scheduler.every(heartbeat, ::renew)
     }
 
     override fun present(topics: Set<Topic>) = backend.present(topics, clock.instant())
@@ -63,7 +61,7 @@ internal class SharedPresence(
         backend.set(topic, member, value, clock.instant()).also { stored -> if (stored) bus.publish(topic) }
 
     override fun close() {
-        renewal?.cancel(false)
+        renewal?.close()
         backend.close()
     }
 

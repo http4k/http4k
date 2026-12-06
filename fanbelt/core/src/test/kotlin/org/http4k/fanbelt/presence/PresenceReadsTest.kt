@@ -2,7 +2,6 @@ package org.http4k.fanbelt.presence
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
-import dev.forkhandles.time.DeterministicScheduler
 import dev.forkhandles.values.NonBlankStringValueFactory
 import dev.forkhandles.values.StringValue
 import org.http4k.core.Method.GET
@@ -18,6 +17,7 @@ import org.http4k.fanbelt.state.reading
 import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.template.ViewModel
 import org.junit.jupiter.api.Test
 import java.time.Instant
@@ -64,7 +64,7 @@ class PresenceReadsTest {
         override fun sweep(now: Instant) = emptySet<Topic>()
     }
 
-    private val scheduler = DeterministicScheduler(Instant.EPOCH)
+    private val scheduler = TestScheduler()
     private val storage = InMemoryDocumentStorage().let { real ->
         object : DocumentStorage by real {
             override fun <R> read(work: (Tenants) -> R) = real.read { tenants ->

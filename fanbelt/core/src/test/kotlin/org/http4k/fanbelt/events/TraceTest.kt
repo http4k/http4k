@@ -2,7 +2,6 @@ package org.http4k.fanbelt.events
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
 import org.http4k.events.Event
@@ -27,6 +26,7 @@ import org.http4k.fanbelt.page.Region
 import org.http4k.fanbelt.page.RegionId
 import org.http4k.fanbelt.page.Viewing
 import org.http4k.fanbelt.state.DerivedState
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.template.ViewModel
 import org.http4k.testing.RecordingEvents
 import org.junit.jupiter.api.Test
@@ -48,7 +48,7 @@ class TraceTest {
     }
 
     private val events = RecordingEvents()
-    private val scheduler = DeterministicScheduler(Instant.parse("2026-01-01T09:00:00Z"))
+    private val scheduler = TestScheduler(Instant.parse("2026-01-01T09:00:00Z"))
     private val infra = AppInfra(AppRuntime(scheduler = scheduler, events = events)).apply { start() }
     private val scope = infra.scope(acme)
 

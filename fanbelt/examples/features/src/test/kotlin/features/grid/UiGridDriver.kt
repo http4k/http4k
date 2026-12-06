@@ -1,6 +1,5 @@
 package features.grid
 
-import dev.forkhandles.time.DeterministicScheduler
 import features.App
 import features.SpaceDetails
 import features.Spaces
@@ -20,9 +19,10 @@ import org.http4k.filter.ClientFilters
 import org.http4k.testing.toHttpHandler
 import org.openqa.selenium.By
 import java.time.Instant.ofEpochMilli
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 
 class UiGridDriver : GridDriver {
-    private val scheduler = DeterministicScheduler(ofEpochMilli(0))
+    private val scheduler = TestScheduler()
     private val storage = InMemoryDocumentStorage()
     private val node = App(TestRuntime(scheduler), { AppInfra(it) { storage } })
 

@@ -5,11 +5,11 @@ import com.natpryce.hamkrest.equalTo
 import com.natpryce.hamkrest.has
 import com.natpryce.hamkrest.isWithin
 import com.natpryce.hamkrest.throws
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.events.Event
 import org.http4k.fanbelt.bus.memory.InMemoryBroker
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.Instant
@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 class BackplaneTest {
-    private val scheduler = DeterministicScheduler(Instant.parse("2026-01-01T09:00:00Z"))
+    private val scheduler = TestScheduler(Instant.parse("2026-01-01T09:00:00Z"))
     private val events = CopyOnWriteArrayList<Event>()
     private val topic = Topic.of("t")
     private val broker = InMemoryBroker()

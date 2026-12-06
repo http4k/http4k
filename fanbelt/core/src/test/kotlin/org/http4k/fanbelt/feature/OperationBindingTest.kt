@@ -2,7 +2,6 @@ package org.http4k.fanbelt.feature
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.core.Method.POST
 import org.http4k.core.Request
 import org.http4k.core.Status.Companion.ACCEPTED
@@ -12,6 +11,7 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.input.Statuses
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.lens.Path
 import org.http4k.lens.int
 import org.http4k.routing.bind
@@ -33,7 +33,7 @@ class OperationBindingTest {
         }
     }
 
-    private val infra = AppInfra(AppRuntime(scheduler = DeterministicScheduler(Instant.EPOCH))).apply { start() }
+    private val infra = AppInfra(AppRuntime(scheduler = TestScheduler())).apply { start() }
     private val workspace = acmeWorkspace(infra)
     private val n = Path.int().of("n")
 

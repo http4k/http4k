@@ -9,7 +9,6 @@ import boxoffice.domain.ViewerId
 import boxoffice.fakes.FakePaymentProvider
 import boxoffice.store.Theatres
 import boxoffice.web.viewerCookie
-import dev.forkhandles.time.DeterministicScheduler
 import org.http4k.core.then
 import org.http4k.events.Events
 import org.http4k.fanbelt.infrastructure.AppInfra
@@ -26,11 +25,11 @@ import org.http4k.testing.RecordingEvents
 import org.http4k.testing.toHttpHandler
 import org.openqa.selenium.By
 import java.time.Duration
-import java.time.Instant.ofEpochMilli
 import java.util.Random
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 
 class UiBoxOfficeDriver(
-    private val scheduler: DeterministicScheduler = DeterministicScheduler(ofEpochMilli(0)),
+    private val scheduler: TestScheduler = TestScheduler(),
     private val provider: FakePaymentProvider = FakePaymentProvider(),
     storage: DocumentStorage = InMemoryDocumentStorage(),
     events: Events = RecordingEvents(),
