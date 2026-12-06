@@ -16,6 +16,7 @@ import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.redis.RedisSupplier
 import java.net.SocketAddress
 import java.time.Duration
+import java.util.UUID
 import java.util.concurrent.TimeUnit.MILLISECONDS
 import java.util.concurrent.TimeoutException
 
@@ -27,6 +28,8 @@ class RedisTransport internal constructor(private val supplier: RedisSupplier, p
 
     constructor(client: RedisClient, channel: ChannelName = ChannelName.default) : this(RedisSupplier.Borrowed(client), channel)
 
+    private val node = UUID.randomUUID().toString()
+
     @Volatile
     private var connected: Connected? = null
 
@@ -37,7 +40,7 @@ class RedisTransport internal constructor(private val supplier: RedisSupplier, p
 
     override fun send(topics: Set<Topic>) {
         val publisher = started().publisher.async()
-        topics.forEach { publisher.publish(channelFor(Interest.of(it)), it.value) }
+        topics.forEach { publisher.publish(channelFor(Interest.of(it)), "$node ${it.value}") }
     }
 
     override fun interested(interest: Interest) {
@@ -70,7 +73,10 @@ class RedisTransport internal constructor(private val supplier: RedisSupplier, p
             override fun onRedisConnected(connection: RedisChannelHandler<*, *>, socketAddress: SocketAddress) = reconnected()
         })
         connection.subscriber.addListener(object : RedisPubSubAdapter<String, String>() {
-            override fun message(channel: String, message: String) = received(Topic.of(message))
+            override fun message(channel: String, message: String) {
+                val (from, topic) = message.split(' ', limit = 2)
+                if (from != node) received(Topic.of(topic))
+            }
         })
     }
 

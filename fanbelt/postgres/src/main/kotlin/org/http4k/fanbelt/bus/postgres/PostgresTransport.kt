@@ -10,6 +10,7 @@ import org.postgresql.PGConnection
 import java.sql.Connection
 import java.sql.SQLException
 import java.time.Duration
+import java.util.UUID
 import java.util.concurrent.TimeUnit.MILLISECONDS
 
 /**
@@ -20,6 +21,8 @@ class PostgresTransport(
     private val channel: ChannelName = ChannelName.default,
     private val retryDelay: Duration = Duration.ofSeconds(1),
 ) : Transport {
+    private val node = UUID.randomUUID().toString()
+
     @Volatile
     private var running = false
 
@@ -45,9 +48,10 @@ class PostgresTransport(
     private fun publisher() = publishing ?: connect().apply { autoCommit = true }.also { publishing = it }
 
     private fun Connection.notify(topics: Set<Topic>) {
-        prepareStatement("SELECT pg_notify(?, topic) FROM unnest(?) AS topic").use {
+        prepareStatement("SELECT pg_notify(?, ? || ' ' || topic) FROM unnest(?) AS topic").use {
             it.setString(1, channel.value)
-            it.setArray(2, createArrayOf("text", topics.map(Topic::value).toTypedArray()))
+            it.setString(2, node)
+            it.setArray(3, createArrayOf("text", topics.map(Topic::value).toTypedArray()))
             it.execute()
         }
     }
@@ -80,7 +84,9 @@ class PostgresTransport(
             if (notifications.isNullOrEmpty()) {
                 check(connection.isValid(5)) { "backplane connection lost" }
             } else {
-                notifications.forEach { received(Topic.of(it.parameter)) }
+                notifications.map { it.parameter.split(' ', limit = 2) }
+                    .filter { (from) -> from != node }
+                    .forEach { (_, topic) -> received(Topic.of(topic)) }
             }
             Duration.ZERO
         }.getOrElse {

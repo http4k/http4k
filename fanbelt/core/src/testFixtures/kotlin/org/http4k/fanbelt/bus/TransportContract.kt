@@ -1,5 +1,7 @@
 package org.http4k.fanbelt.bus
 
+import com.natpryce.hamkrest.assertion.assertThat
+import com.natpryce.hamkrest.equalTo
 import org.http4k.fanbelt.eventually
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.tenancy.TenantId
@@ -62,8 +64,15 @@ abstract class TransportContract {
     }
 
     @Test
-    fun `a node hears its own message`() {
-        listener().reaches()
+    fun `a node doesn't hear its own message, though another node does`() {
+        val own = CopyOnWriteArrayList<Topic>()
+        val sender = started({ own += it }).apply { interested(Interest.of(topic)) }
+        listener()
+
+        sender.reaches()
+        sender.reaches()
+
+        assertThat(own, equalTo(emptyList()))
     }
 
     @Test
