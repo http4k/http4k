@@ -94,8 +94,8 @@ private enum class Access(val readOnly: Boolean) {
 }
 
 private class JooqStorage(override val locks: Locks, private val writes: JooqTransactor, private val reads: JooqTransactor) : DocumentStorage {
-    override fun <R> write(work: (Tenants) -> R) = writes.perform(work)
-    override fun <R> read(work: (Tenants) -> R) = reads.perform(work)
+    override fun <R> write(work: (Tenants) -> R) = writes.perform { tenants -> tenants.held { work(tenants) } }
+    override fun <R> read(work: (Tenants) -> R) = reads.perform { tenants -> tenants.held { work(tenants) } }
 }
 
 private class JooqTransactor(
@@ -106,7 +106,7 @@ private class JooqTransactor(
     private val database: SqlDatabase,
     private val dialect: DocumentDialect,
     private val access: Access,
-) : Transactor<Connection, Tenants>() {
+) : Transactor<Connection, JooqTenants>() {
     override fun createResource(): Connection = dataSource.connection
 
     override fun configureResource(resource: Connection) {
@@ -117,7 +117,7 @@ private class JooqTransactor(
 
     override fun destroyResource(resource: Connection) = resource.close()
 
-    override fun createApi(resource: Connection): Tenants = JooqTenants(resource, DSL.using(resource, sqlDialect), json, database, dialect, access.claim(database))
+    override fun createApi(resource: Connection) = JooqTenants(dataSource, resource, DSL.using(resource, sqlDialect), json, database, dialect, access.claim(database))
     override fun startTransaction(resource: Connection) = Unit
     override fun commitTransaction(resource: Connection) = resource.commit()
     override fun rollbackTransaction(resource: Connection) = resource.rollback()
@@ -140,6 +140,7 @@ private class Documents(name: TableName) {
 }
 
 private class JooqTenants(
+    private val dataSource: DataSource,
     private val connection: Connection,
     private val dsl: DSLContext,
     private val json: AutoMarshalling,
@@ -147,6 +148,8 @@ private class JooqTenants(
     private val dialect: DocumentDialect,
     private val claim: Claim,
 ) : Tenants {
+    fun <R> held(work: () -> R): R = HeldConnections.holding(dataSource, connection, work)
+
     override fun tables(tenant: TenantId, key: LockKey?): Tables {
         claim.claim(connection, tenant, key)
         return JooqTables(connection, dsl, json, tenant, database, dialect)
