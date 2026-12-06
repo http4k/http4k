@@ -12,7 +12,7 @@ fun main() {
     val runtime = AppRuntime()
     val storage = InMemoryDocumentStorage()
     Lists(storage).create(TenantId.of("demo"), TodoList(runtime.clock.instant()))
-    val server = App(runtime, { AppInfra(it, storage) }).asServer(Jetty(0)).start()
+    val server = App(runtime, { AppInfra(it) { storage } }).asServer(Jetty(0)).start()
     Runtime.getRuntime().addShutdownHook(Thread(server::stop))
     println("Fanbelt todos on http://localhost:${server.port()}")
 }

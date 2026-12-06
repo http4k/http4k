@@ -24,11 +24,16 @@ import java.util.concurrent.Semaphore
  */
 class AppInfra(
     internal val runtime: AppRuntime,
-    val storage: DocumentStorage = InMemoryDocumentStorage(),
     transport: Transport = LocalTransport,
     presenceBackend: PresenceBackend = InMemoryPresenceBackend(),
     env: Environment = Environment.EMPTY,
+    storage: (AppRuntime) -> DocumentStorage = { InMemoryDocumentStorage() },
 ) : Lifecycle {
+    /**
+     * Built from this runtime, so it reports to the app's events with whatever the app added to them.
+     */
+    val storage: DocumentStorage = storage(runtime)
+
     internal val bus = Backplane(transport, runtime, FANBELT_BACKPLANE_HEAL(env))
     internal val presence: Presence = SharedPresence(presenceBackend, bus, runtime.scheduler, runtime.clock, runtime.random, runtime.events, FANBELT_PRESENCE_TTL(env), FANBELT_PRESENCE_HEARTBEAT(env))
 

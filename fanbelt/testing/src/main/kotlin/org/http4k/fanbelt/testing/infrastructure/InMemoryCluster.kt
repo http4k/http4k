@@ -17,7 +17,7 @@ class InMemoryCluster(val runtime: TestRuntime = TestRuntime(), val storage: Doc
     private val presenceBackend = InMemoryPresenceBackend()
     private val broker = InMemoryBroker()
 
-    fun node(): (AppRuntime) -> AppInfra = { runtime -> AppInfra(runtime, storage, broker.transport(), presenceBackend, Environment.EMPTY) }
+    fun node(): (AppRuntime) -> AppInfra = { runtime -> AppInfra(runtime, broker.transport(), presenceBackend, Environment.EMPTY) { storage } }
 
     fun tick(by: Duration) {
         runtime.scheduler.tick(by)

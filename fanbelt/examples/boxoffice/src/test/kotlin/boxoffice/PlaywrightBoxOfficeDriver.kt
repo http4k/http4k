@@ -35,7 +35,7 @@ class PlaywrightBoxOfficeDriver(private val storage: DocumentStorage = InMemoryD
     private val pump = scheduler.pumping()
     private val clock = scheduler.toClock()
     private val provider = FakePaymentProvider()
-    private val server = App(AppRuntime(clock = clock, scheduler = scheduler, http = provider)) { AppInfra(it, storage) }.asServer(Jetty(0))
+    private val server = App(AppRuntime(clock = clock, scheduler = scheduler, http = provider)) { AppInfra(it) { storage } }.asServer(Jetty(0))
     private val playwright = Playwright.create()
     private val browser: Http4kBrowser
 

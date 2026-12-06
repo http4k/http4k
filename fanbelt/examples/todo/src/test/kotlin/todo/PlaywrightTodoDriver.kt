@@ -21,7 +21,7 @@ import todo.store.Lists
 import java.time.Instant.ofEpochMilli
 
 class PlaywrightTodoDriver(private val storage: DocumentStorage = InMemoryDocumentStorage()) : TodoDriver, AutoCloseable {
-    private val app = App(AppRuntime()) { AppInfra(it, storage) }
+    private val app = App(AppRuntime()) { AppInfra(it) { storage } }
     private val server = app.asServer(Jetty(0)).start()
     private val playwright = Playwright.create()
     private val browser = Http4kBrowser(playwright.chromium().launch(), server.uri())

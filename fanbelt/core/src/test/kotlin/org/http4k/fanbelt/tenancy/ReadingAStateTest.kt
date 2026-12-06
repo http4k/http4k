@@ -36,7 +36,7 @@ class ReadingAStateTest {
     @Test
     fun `reading a state takes a read transaction`() {
         val storage = Transactions(InMemoryDocumentStorage())
-        val scope = AppInfra(AppRuntime(scheduler = DeterministicScheduler(Instant.EPOCH)), storage).apply { start() }.scope(TenantId.of("acme"))
+        val scope = AppInfra(AppRuntime(scheduler = DeterministicScheduler(Instant.EPOCH))) { storage }.apply { start() }.scope(TenantId.of("acme"))
 
         val greeting = scope.read(Greetings.shouted)
 

@@ -19,7 +19,7 @@ import java.time.Instant.ofEpochMilli
 
 class UiTodoDriver(private val storage: DocumentStorage = InMemoryDocumentStorage()) : TodoDriver {
     private val scheduler = DeterministicScheduler(ofEpochMilli(0))
-    private val app = App(TestRuntime(scheduler)) { AppInfra(it, storage) }.apply {
+    private val app = App(TestRuntime(scheduler)) { AppInfra(it) { storage } }.apply {
         start()
         Lists(storage).create(TenantId.of("acme"), TodoList(ofEpochMilli(0)))
     }

@@ -35,7 +35,7 @@ fun DocumentStorage.bookmarkNamed(title: String) = chat { tables -> tables.bookm
 class ChatApp(sites: HttpHandler = fakeSites) {
     val storage = InMemoryDocumentStorage()
     val scheduler = DeterministicScheduler(ofEpochMilli(0))
-    val node = App(TestRuntime(scheduler, http = sites)) { AppInfra(it, storage) }
+    val node = App(TestRuntime(scheduler, http = sites)) { AppInfra(it) { storage } }
     val http = node.handler.toHttpHandler()
 
     init {

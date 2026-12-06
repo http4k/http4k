@@ -346,11 +346,11 @@ val workspace = Workspace(infra, "/theatres/{theatre}", theatres::exists)
 `fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppInfra = ::AppInfra): Node`, as in [guide step 18](guide.md#step-18-the-app).
 
 - **`AppRuntime(clock, random, events, scheduler, http)`** is everything with side effects. `http` is the outbound client every adapter wraps; `withEvents` filters the events. Tests pass a `TestRuntime`.
-- **`AppInfra(runtime, storage, transport, presenceBackend, env)`**, each defaulting to one node in memory:
+- **`AppInfra(runtime, transport, presenceBackend, env) { runtime -> storage }`**, each defaulting to one node in memory. The last argument builds storage from the runtime:
 
 | Part | Choices |
 |---|---|
-| storage | `InMemoryDocumentStorage()`, `ExposedBackend(dataSource, PostgresDatabase(), runtime.events).storage(json)` or `ExposedDocumentStorage(db, json, PostgresDatabase(), runtime.events)`, `JooqBackend(dataSource, PostgresDatabase(), runtime.events).storage(json)` or `JooqDocumentStorage(dataSource, json, PostgresDatabase(), runtime.events)` (each with `PostgresDatabase(KeyLocking)` too, or `MySqlDatabase()` on MySQL); each brings the locks `Jobs` takes, and SQL storage reports what it recovers from to the events it's given: build it in the infrastructure function, from the `runtime` that function is given |
+| storage | `InMemoryDocumentStorage()`, `ExposedBackend(dataSource, PostgresDatabase(), runtime.events).storage(json)` or `ExposedDocumentStorage(db, json, PostgresDatabase(), runtime.events)`, `JooqBackend(dataSource, PostgresDatabase(), runtime.events).storage(json)` or `JooqDocumentStorage(dataSource, json, PostgresDatabase(), runtime.events)` (each with `PostgresDatabase(KeyLocking)` too, or `MySqlDatabase()` on MySQL); each brings the locks `Jobs` takes, and SQL storage reports what it recovers from to the events it's built with |
 | transport | none (one node), `PostgresTransport(connect)`, `RedisTransport(uri)` |
 | presence | `InMemoryPresenceBackend()`, `ExposedBackend(…).presence()` or `ExposedPresenceBackend(db)`, `JooqBackend(…).presence()` or `JooqPresenceBackend(dataSource)`, `RedisPresenceBackend(uri)` |
 | env | the `Environment` that `FanbeltSettings` are read from; empty by default |

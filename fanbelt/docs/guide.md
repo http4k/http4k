@@ -680,14 +680,15 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
 
 ```kotlin
 App(runtime, { runtime ->
-    val storage = ExposedBackend(dataSource(), PostgresDatabase(), runtime.events).storage(FeaturesJson)
-    AppInfra(runtime, storage, RedisTransport(redis), RedisPresenceBackend(redis), ENV)
+    AppInfra(runtime, RedisTransport(redis), RedisPresenceBackend(redis), ENV) {
+        ExposedBackend(dataSource(), PostgresDatabase(), it.events).storage(FeaturesJson)
+    }
 }, statusService = statusService.uri())
 ```
 
 - **The bus becomes a backplane.** Each node tells the others which topics changed: names only, no data. If a message is lost, it's caught up: every view re-reads every five minutes (`FANBELT_BACKPLANE_HEAL`), and sends nothing if nothing changed.
 - **Presence leases live in shared storage,** so a dead node's viewers expire.
-- **Storage is built from the runtime `AppInfra` is given,** so it reports to the app's events, with whatever the app added to them.
+- **`AppInfra` builds storage from the app's runtime,** with whatever the app added to them, so SQL storage reports to the same place as everything else.
 - **Each comes from its technology's module** (`postgres`, `redis`, `exposed`), imported only by `main`. Postgres can carry the bus and presence too: `PostgresTransport`, and `presence()` from the same `ExposedBackend` as storage.
 
 **You have:** a runnable app: `./gradlew :http4k-fanbelt-examples-boxoffice:run`.

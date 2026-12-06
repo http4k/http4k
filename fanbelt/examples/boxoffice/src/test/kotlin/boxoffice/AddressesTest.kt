@@ -28,7 +28,7 @@ import java.util.UUID
 class AddressesTest {
     private val storage = InMemoryDocumentStorage()
     private val runtime = TestRuntime(DeterministicScheduler(ofEpochMilli(0)))
-    private val stranger = App(runtime) { AppInfra(it, storage) }.handler.http!!
+    private val stranger = App(runtime) { AppInfra(it) { storage } }.handler.http!!
     private val http = { request: Request -> stranger(request.cookie(viewerCookie(viewerNamed("ann")))) }
 
     init {

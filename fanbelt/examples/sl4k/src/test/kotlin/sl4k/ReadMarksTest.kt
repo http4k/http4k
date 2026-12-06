@@ -39,7 +39,7 @@ class ReadMarksTest {
     fun `a teammate visiting a channel leaves your sidebar alone`() {
         val runtime = TestRuntime()
         val storage = InMemoryDocumentStorage()
-        val scope = AppInfra(runtime, storage).apply { start() }.scope(TenantId.of("acme"))
+        val scope = AppInfra(runtime) { storage }.apply { start() }.scope(TenantId.of("acme"))
         val chat = ChatFeature(runtime)
         val ann = Viewer(viewerNamed("ann"))
         val bob = Viewer(viewerNamed("bob"))

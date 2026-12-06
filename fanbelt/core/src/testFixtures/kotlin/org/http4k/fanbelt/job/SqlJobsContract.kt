@@ -104,9 +104,8 @@ abstract class SqlJobsContract(private val sql: SqlTestDatabase) {
 
     private fun node() = AppInfra(
         AppRuntime(scheduler = scheduler, events = {}),
-        storage(dataSource, sql.database, JobsJson),
         broker.transport(),
-    ).also(::runs)
+    ) { storage(dataSource, sql.database, JobsJson) }.also(::runs)
 
     private fun runs(lifecycle: Lifecycle) {
         lifecycle.start()

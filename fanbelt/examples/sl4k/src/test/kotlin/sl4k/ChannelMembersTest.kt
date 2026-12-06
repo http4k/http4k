@@ -1,8 +1,5 @@
 package sl4k
 
-import org.http4k.fanbelt.feature.OperationName
-import org.http4k.fanbelt.state.StateName
-import org.http4k.fanbelt.feature.Hidden
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.containsSubstring
 import com.natpryce.hamkrest.equalTo
@@ -13,8 +10,11 @@ import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Status.Companion.SEE_OTHER
 import org.http4k.core.cookie.cookie
 import org.http4k.events.MetadataEvent
+import org.http4k.fanbelt.feature.Hidden
+import org.http4k.fanbelt.feature.OperationName
 import org.http4k.fanbelt.feature.OperationRefused
 import org.http4k.fanbelt.infrastructure.AppInfra
+import org.http4k.fanbelt.state.StateName
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
@@ -30,14 +30,14 @@ class ChannelMembersTest {
     private val storage = InMemoryDocumentStorage()
     private val runtime = TestRuntime()
     private val infra = mutableListOf<AppInfra>()
-    private val node = App(runtime) { AppInfra(it, storage).also(infra::add) }.apply { start() }
+    private val node = App(runtime) { AppInfra(it) { storage }.also(infra::add) }.apply { start() }
     private val http = node.handler.http!!
     private val bob = viewerCookie(viewerNamed("bob"))
 
     init {
         val acme = TenantId.of("acme")
         Teams(storage).create(acme, runtime.clock, ChannelName.of("general"))
-        AppInfra(runtime, storage).apply { start() }.scope(acme).execute(ChatFeature(runtime).create, Viewer(viewerNamed("ann")), NewChannel("secret", private = true))
+        AppInfra(runtime) { storage }.apply { start() }.scope(acme).execute(ChatFeature(runtime).create, Viewer(viewerNamed("ann")), NewChannel("secret", private = true))
     }
 
     @Test

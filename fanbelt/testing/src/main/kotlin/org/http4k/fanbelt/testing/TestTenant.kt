@@ -25,7 +25,7 @@ import java.time.Instant
  * Drives features for one tenant in a test, without HTTP.
  */
 class TestTenant(val runtime: TestRuntime = TestRuntime(), storage: DocumentStorage = InMemoryDocumentStorage()) {
-    private val infra = AppInfra(runtime, storage, env = EMPTY).apply { start() }
+    private val infra = AppInfra(runtime, env = EMPTY) { storage }.apply { start() }
     val storage = infra.storage
     val clock = runtime.clock
     val random = runtime.random

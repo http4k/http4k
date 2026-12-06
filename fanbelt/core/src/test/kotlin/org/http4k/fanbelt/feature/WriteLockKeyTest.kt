@@ -40,7 +40,7 @@ class WriteLockKeyTest {
     @Test
     fun `an operation locks its rule's key, or the whole tenant when it has none`() {
         val storage = Locks(InMemoryDocumentStorage())
-        val scope = AppInfra(AppRuntime(scheduler = DeterministicScheduler(Instant.EPOCH)), storage).apply { start() }.scope(TenantId.of("acme"))
+        val scope = AppInfra(AppRuntime(scheduler = DeterministicScheduler(Instant.EPOCH))) { storage }.apply { start() }.scope(TenantId.of("acme"))
 
         scope.execute(Channels.post, "ann", "random")
         scope.execute(Channels.create, "ann", "eng")

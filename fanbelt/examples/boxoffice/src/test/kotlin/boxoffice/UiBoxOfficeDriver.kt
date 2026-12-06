@@ -35,7 +35,7 @@ class UiBoxOfficeDriver(
     storage: DocumentStorage = InMemoryDocumentStorage(),
     events: Events = RecordingEvents(),
 ) : BoxOfficeDriver {
-    private val node = App(TestRuntime(scheduler, http = provider).withEvents(events)) { AppInfra(it, storage) }
+    private val node = App(TestRuntime(scheduler, http = provider).withEvents(events)) { AppInfra(it) { storage } }
 
     init {
         Theatres(storage).create(TenantId.of("acme"), TestRuntime(scheduler).clock, Random(1), SHOW to Layout(rows = 8, seatsPerRow = 12))

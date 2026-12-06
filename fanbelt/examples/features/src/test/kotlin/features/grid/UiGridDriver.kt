@@ -8,7 +8,6 @@ import features.Viewer
 import features.cursorsIn
 import features.viewerCookie
 import features.viewerNamed
-import java.time.Instant.ofEpochMilli
 import org.http4k.core.then
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
@@ -20,11 +19,12 @@ import org.http4k.fanbelt.testing.webdriver.verdictAt
 import org.http4k.filter.ClientFilters
 import org.http4k.testing.toHttpHandler
 import org.openqa.selenium.By
+import java.time.Instant.ofEpochMilli
 
 class UiGridDriver : GridDriver {
     private val scheduler = DeterministicScheduler(ofEpochMilli(0))
     private val storage = InMemoryDocumentStorage()
-    private val node = App(TestRuntime(scheduler), { AppInfra(it, storage) })
+    private val node = App(TestRuntime(scheduler), { AppInfra(it) { storage } })
 
     init {
         node.start()

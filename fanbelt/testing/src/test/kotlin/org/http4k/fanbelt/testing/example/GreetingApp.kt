@@ -22,7 +22,7 @@ import org.http4k.template.TemplateRenderer
 import org.http4k.template.ViewModel
 
 fun GreetingApp(runtime: AppRuntime = AppRuntime()): Node {
-    val infra = AppInfra(runtime, InMemoryDocumentStorage())
+    val infra = AppInfra(runtime) { InMemoryDocumentStorage() }
     val workspace = Workspace(infra, "/{board}") { true }
 
     val greeting = Region("greeting", renderer, GreetingFeature.greeting) { greeting, who: PersonName -> GreetingView(greeting, who) }

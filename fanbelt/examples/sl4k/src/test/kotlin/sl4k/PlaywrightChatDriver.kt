@@ -50,7 +50,7 @@ class PlaywrightChatDriver(private val storage: DocumentStorage = InMemoryDocume
     private val scheduler = DeterministicScheduler()
     private val pump = scheduler.pumping()
     private val clock = scheduler.toClock()
-    private val server = App(AppRuntime(clock = clock, scheduler = scheduler, http = fakeSites)) { AppInfra(it, storage) }.asServer(Jetty(0))
+    private val server = App(AppRuntime(clock = clock, scheduler = scheduler, http = fakeSites)) { AppInfra(it) { storage } }.asServer(Jetty(0))
     private val playwright = Playwright.create()
     private val browser: Http4kBrowser
     private val general = ChannelName.of("general")

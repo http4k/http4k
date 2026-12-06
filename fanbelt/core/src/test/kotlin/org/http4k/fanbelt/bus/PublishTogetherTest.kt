@@ -49,7 +49,7 @@ class PublishTogetherTest {
 
     @Test
     fun `an operation publishes what it changed together`() {
-        val infra = AppInfra(AppRuntime(scheduler = Runs()), InMemoryDocumentStorage()).apply { start() }
+        val infra = AppInfra(AppRuntime(scheduler = Runs())) { InMemoryDocumentStorage() }.apply { start() }
         val scope = infra.scope(TenantId.of("acme"))
         val heard = AtomicInteger()
         scope.bus.subscribe(setOf(one, two)) { heard.incrementAndGet() }

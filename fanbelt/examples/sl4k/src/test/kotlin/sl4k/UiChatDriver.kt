@@ -37,7 +37,7 @@ import java.time.Instant.ofEpochMilli
 
 class UiChatDriver(private val storage: DocumentStorage = InMemoryDocumentStorage()) : ChatDriver {
     private val scheduler = DeterministicScheduler(ofEpochMilli(0))
-    private val node = App(TestRuntime(scheduler, http = fakeSites)) { AppInfra(it, storage) }
+    private val node = App(TestRuntime(scheduler, http = fakeSites)) { AppInfra(it) { storage } }
     private val general = ChannelName.of("general")
 
     init {

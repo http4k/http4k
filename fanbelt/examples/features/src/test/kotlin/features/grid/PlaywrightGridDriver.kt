@@ -11,7 +11,6 @@ import features.Viewer
 import features.cursorsIn
 import features.viewerCookie
 import features.viewerNamed
-import java.time.Instant.ofEpochMilli
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.store.DocumentStorage
@@ -27,9 +26,10 @@ import org.http4k.server.uri
 import org.http4k.util.PortBasedTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import java.time.Instant.ofEpochMilli
 
 class PlaywrightGridDriver(private val storage: DocumentStorage = InMemoryDocumentStorage()) : GridDriver, AutoCloseable {
-    private val app = App(AppRuntime(), { AppInfra(it, storage) })
+    private val app = App(AppRuntime(), { AppInfra(it) { storage } })
     private val server = app.asServer(Jetty(0)).start()
     private val playwright = Playwright.create()
     private val browser = Http4kBrowser(playwright.chromium().launch(), server.uri())

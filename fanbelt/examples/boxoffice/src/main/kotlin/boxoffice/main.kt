@@ -23,7 +23,7 @@ fun main() {
     Theatres(storage).create(TenantId.of("demo"), Clock.systemUTC(), SecureRandom(), ShowTitle.of("Midnight Owls") to Layout(rows = 8, seatsPerRow = 12), ShowTitle.of("The Lantern Choir") to Layout(rows = 5, seatsPerRow = 10))
 
     val runtime = AppRuntime(http = SetBaseUriFrom(Uri.of("http://localhost:${payments.port()}")).then(JavaHttpClient()))
-    val server = App(runtime) { AppInfra(it, storage) }.asServer(Jetty(9000)).start()
+    val server = App(runtime) { AppInfra(it) { storage } }.asServer(Jetty(9000)).start()
     Runtime.getRuntime().addShutdownHook(Thread { server.stop(); payments.stop() })
     println("Fanbelt box office on http://localhost:${server.port()}/theatres/demo/")
 }

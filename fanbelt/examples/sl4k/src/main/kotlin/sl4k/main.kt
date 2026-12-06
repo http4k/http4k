@@ -24,11 +24,11 @@ fun main(args: Array<String>) {
     val redis = RedisClient.create(REDIS_URL(ENV).toString())
     val server = App {
         AppInfra(
-            it, storage,
+            it,
             RedisTransport(redis),
             RedisPresenceBackend(redis),
             ENV,
-        )
+        ) { storage }
     }.asServer(Jetty(args.firstOrNull()?.toInt() ?: 9000)).start()
     Runtime.getRuntime().addShutdownHook(Thread { server.stop(); redis.shutdown() })
     println("sl4k on http://localhost:${server.port()}/teams/demo/")

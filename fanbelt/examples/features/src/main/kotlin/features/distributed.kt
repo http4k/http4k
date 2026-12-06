@@ -30,9 +30,10 @@ fun main() {
     val redis = RedisClient.create(REDIS_URL)
     val statusService = StandInStatusService().start()
     val server = App(runtime, { runtime ->
-        val storage = ExposedBackend(dataSource(), PostgresDatabase(), runtime.events).storage(FeaturesJson)
-        Spaces(storage).create(TenantId.of("demo"), SpaceDetails(runtime.clock.instant()))
-        AppInfra(runtime, storage, RedisTransport(redis), RedisPresenceBackend(redis), ENV)
+        AppInfra(runtime, RedisTransport(redis), RedisPresenceBackend(redis), ENV) {
+            ExposedBackend(dataSource(), PostgresDatabase(), it.events).storage(FeaturesJson)
+                .also { storage -> Spaces(storage).create(TenantId.of("demo"), SpaceDetails(runtime.clock.instant())) }
+        }
     }, statusService = statusService.uri()).asServer(Jetty(0)).start()
     val ci = StandInCi(Uri.of("http://localhost:${server.port()}/spaces/demo/"))
     Runtime.getRuntime().addShutdownHook(Thread { ci.close(); server.stop(); statusService.stop(); redis.shutdown() })
