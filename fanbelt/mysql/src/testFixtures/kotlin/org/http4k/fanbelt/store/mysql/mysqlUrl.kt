@@ -1,5 +1,6 @@
 package org.http4k.fanbelt.store.mysql
 
+import org.http4k.fanbelt.store.listed
 import org.http4k.fanbelt.store.notes
 import org.http4k.fanbelt.store.stamped
 import org.http4k.fanbelt.store.tagged
@@ -19,7 +20,7 @@ val mysqlUrl: String by lazy {
 }
 
 private fun provision(url: String) = DriverManager.getConnection(url).use { connection ->
-    val tables = listOf(notes, tagged, stamped, whispers)
+    val tables = listOf(notes, listed, tagged, stamped, whispers)
     connection.createStatement().use { statement ->
         (tables.flatMap(MySqlSchema::documents) + MySqlSchema.jobs() + MySqlSchema.presence() + MySqlSchema.locks()).forEach(statement::execute)
     }

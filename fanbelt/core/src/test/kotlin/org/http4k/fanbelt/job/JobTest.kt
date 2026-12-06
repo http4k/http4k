@@ -6,6 +6,7 @@ import com.natpryce.hamkrest.throws
 import dev.forkhandles.values.Maskers.hidden
 import dev.forkhandles.values.StringValue
 import dev.forkhandles.values.StringValueFactory
+import dev.forkhandles.values.Value
 import org.http4k.events.Event
 import org.http4k.events.MetadataEvent
 import org.http4k.fanbelt.bus.SubscriberFailed
@@ -14,7 +15,9 @@ import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
+import org.http4k.fanbelt.store.Cursor
 import org.http4k.fanbelt.store.DocumentStorage
+import org.http4k.fanbelt.store.Identified
 import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.store.Where
@@ -28,6 +31,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.reflect.KClass
 
 class JobTest {
     class OrderId private constructor(value: String) : StringValue(value) {
@@ -167,6 +171,19 @@ class JobTest {
     }
 
     @Test
+    fun `recorded work is found a page at a time, so a node that starts later runs all of it`() {
+        val orders = Orders()
+        val keys = (1..250).map { "$it" }
+        acme.execute(orders.checkout, keys)
+        infra.scope(TenantId.of("globex")).execute(orders.checkout, listOf("1"))
+
+        Jobs(infra, orders.charge).start()
+        scheduler.runUntilIdle()
+
+        assertThat(orders.ran.toSet(), equalTo(keys.map { "order $it in acme" }.toSet() + "order 1 in globex"))
+    }
+
+    @Test
     fun `a run that returns is done, so the next start doesn't run it again`() {
         val orders = Orders()
         Jobs(infra, orders.charge).start()
@@ -302,7 +319,8 @@ class JobTest {
         val counting = object : DocumentStorage by storage {
             override fun <R> read(work: (Tenants) -> R): R = storage.read { tenants ->
                 work(object : Tenants by tenants {
-                    override fun <T> having(name: TableName, where: Where<T>) = tenants.having(name, where).also { searched.incrementAndGet() }
+                    override fun <ID : Value<*>, T : Identified<ID>> page(name: TableName, type: KClass<T>, after: Cursor?, limit: Int) =
+                        tenants.page(name, type, after, limit).also { searched.incrementAndGet() }
                 })
             }
         }

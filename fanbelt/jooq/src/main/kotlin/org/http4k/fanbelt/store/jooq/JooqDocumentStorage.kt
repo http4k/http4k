@@ -129,6 +129,15 @@ private class JooqTenants(
             .map(TenantId::of)
             .toSet()
     }
+
+    override fun <ID : Value<*>, T : Identified<ID>> page(name: TableName, type: KClass<T>, after: Cursor?, limit: Int): Rows<T> {
+        Order.Oldest.checkPage(after, limit)
+        val docs = Documents(name)
+        val rows = dsl.select(docs.seq, docs.doc).from(docs.table)
+            .where(if (after == null) DSL.noCondition() else docs.seq.gt(after.value))
+            .orderBy(docs.seq.asc()).limit(limit + 1).fetch()
+        return pageOf(rows, limit, { it.value1() }) { json.asA(it.value2(), type) }
+    }
 }
 
 private class JooqTables(

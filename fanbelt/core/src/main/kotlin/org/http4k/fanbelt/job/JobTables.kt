@@ -1,25 +1,26 @@
 package org.http4k.fanbelt.job
 
 import org.http4k.fanbelt.bus.Topic
+import org.http4k.fanbelt.store.Cursor
 import org.http4k.fanbelt.store.Identified
+import org.http4k.fanbelt.store.Rows
 import org.http4k.fanbelt.store.Tables
 import org.http4k.fanbelt.store.Tenants
-import org.http4k.fanbelt.store.everything
 import org.http4k.fanbelt.tenancy.TenantId
 
-internal data class JobRow(override val id: Topic, val job: String, val key: String, val named: Int = 1) : Identified<Topic>
+internal data class JobRow(override val id: Topic, val named: Int = 1) : Identified<Topic>
 
 /**
- * The job keys a tenant still owes.
+ * The job keys a tenant still owes. Each row is keyed by its topic placed in the tenant, so recovery reads every tenant's rows in pages.
  */
-internal class JobTables(tables: Tables) {
+internal class JobTables(tables: Tables, private val tenant: TenantId) {
     private val rows = tables(Jobs.TABLE, JobRow::class)
 
     fun record(topics: Set<Topic>) = topics
         .filterIsInstance<JobTopic>()
         .forEach { topic ->
             if (rows.get(topic.row) == null) {
-                rows.insert(JobRow(topic.row, topic.job, topic.key))
+                rows.insert(JobRow(topic.row))
             } else {
                 rows.update(topic.row) { it.copy(named = it.named + 1) }
             }
@@ -34,12 +35,12 @@ internal class JobTables(tables: Tables) {
         return true
     }
 
-    fun recorded() = rows.page().items
+    private val JobTopic.row get() = placedIn(tenant.value)
 
     companion object {
-        fun recorded(tenants: Tenants): List<Pair<TenantId, JobTopic>> =
-            tenants.having(Jobs.TABLE, everything<JobRow>()).flatMap { tenant -> JobTables(tenants.tables(tenant)).recorded().map { tenant to JobTopic.of(it.job, it.key) } }
+        fun recorded(tenants: Tenants, after: Cursor?): Rows<Pair<TenantId, JobTopic>> =
+            tenants.page(Jobs.TABLE, JobRow::class, after, RECOVERY_PAGE).let { rows -> Rows(rows.items.map { JobTopic.placed(it.id.value) }, rows.next) }
     }
 }
 
-private val JobTopic.row get() = Topic.of(value)
+private const val RECOVERY_PAGE = 100

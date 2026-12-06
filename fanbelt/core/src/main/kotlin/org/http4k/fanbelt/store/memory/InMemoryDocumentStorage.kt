@@ -66,6 +66,12 @@ private class InMemoryTenants(private val tx: InMemoryTransaction<TenantRows>, p
     @Suppress("UNCHECKED_CAST")
     override fun <T> having(name: TableName, where: Where<T>) =
         tx.state.filterValues { tables -> tables[name].orEmpty().any { where.matches(it.row as T) } }.keys
+
+    override fun <ID : Value<*>, T : Identified<ID>> page(name: TableName, type: KClass<T>, after: Cursor?, limit: Int): Rows<T> {
+        Order.Oldest.checkPage(after, limit)
+        val stored = tx.state.values.flatMap { it[name].orEmpty() }.sortedBy(Stored::seq).filter { after == null || it.seq > after.value }
+        return pageOf(stored, limit, Stored::seq) { type.java.cast(it.row) }
+    }
 }
 
 private class InMemoryTables(

@@ -58,7 +58,11 @@ class Jobs(private val infra: AppInfra, vararg jobs: Job<*>) : Lifecycle {
     private fun reporting(block: () -> Unit) =
         infra.runtime.scheduler.execute { runCatching(block).onFailure { infra.runtime.events(SubscriberFailed(it)) } }
 
-    private fun wakeRecorded() = infra.storage.read(JobTables::recorded).forEach { (tenant, topic) -> wake(tenant, topic) }
+    private fun wakeRecorded() =
+        generateSequence(infra.storage.read {
+            JobTables.recorded(it, null)
+        }) { page -> page.next?.let { next -> infra.storage.read { JobTables.recorded(it, next) } } }
+            .forEach { it.items.forEach { (tenant, topic) -> wake(tenant, topic) } }
 
     private fun wake(tenant: TenantId, topic: JobTopic) {
         val job = jobs[topic.job] ?: return
@@ -76,9 +80,9 @@ class Jobs(private val infra: AppInfra, vararg jobs: Job<*>) : Lifecycle {
 
     private fun runUntilDone(job: Job<*>, tenant: TenantId, topic: JobTopic): Boolean {
         while (!closed) {
-            val named = infra.storage.read { JobTables(it.tables(tenant)).named(topic) } ?: return true
+            val named = infra.storage.read { JobTables(it.tables(tenant), tenant).named(topic) } ?: return true
             if (!job.runIn(infra.scope(tenant), topic)) return false
-            if (infra.storage.write { JobTables(it.tables(tenant)).done(topic, named) }) return true
+            if (infra.storage.write { JobTables(it.tables(tenant), tenant).done(topic, named) }) return true
         }
         return true
     }

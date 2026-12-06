@@ -24,6 +24,9 @@ data class Note(override val id: RowId, val topic: String, val author: String?, 
 
 val notes = TableName.of("notes")
 
+/** Notes read across every tenant, so no other row type may share it. */
+val listed = TableName.of("listed")
+
 data class Tag(val topic: String, val n: Int) {
     override fun toString() = "$topic-$n"
 }

@@ -88,14 +88,26 @@ class Scope internal constructor(
     /**
      * Runs an operation as the actor.
      */
-    fun <Actor, Input, Result : Any> execute(operation: Operation<Actor, Input, Result>, actor: Actor, input: Input): Outcome<Result> {
+    fun <Actor, Input, Result : Any> execute(operation: Operation<Actor, Input, Result>, actor: Actor, input: Input): Outcome<Result> =
+        execute(operation, actor, input) { _, _ -> }
+
+    /**
+     * Runs an operation, with Fanbelt's own writes for the changes it accepts in the same transaction.
+     */
+    internal fun <Actor, Input, Result : Any> execute(operation: Operation<Actor, Input, Result>, actor: Actor, input: Input, alongside: (Tables, Changes<Result>) -> Unit): Outcome<Result> {
         val outcome = try {
             storage.write { tenants ->
                 val tables = tenants.tables(tenant, operation.key(input)?.let { LockKey.of(it.toString()) })
                 when (val decided = operation.decide(Tracker(tenant, tables, PresenceView.Hidden, runtime.clock.instant()), actor, input)) {
-                    is Changes -> decided.also { JobTables(tables).record(it.topics) }
+                    is Changes -> decided.also {
+                        alongside(tables, it)
+                        JobTables(tables, tenant).record(it.topics)
+                    }
+
                     is Rejected -> throw Refused(decided)
+
                     Denied -> throw Refused(Denied)
+
                     Hidden -> throw Refused(Hidden)
                 }
             }

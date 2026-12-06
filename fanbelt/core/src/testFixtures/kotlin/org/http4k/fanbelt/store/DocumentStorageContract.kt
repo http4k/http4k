@@ -88,6 +88,23 @@ abstract class DocumentStorageContract {
     }
 
     @Test
+    fun `a page across tenants runs over every tenant's rows, oldest first`() {
+        val run = System.nanoTime()
+        val first = newTenant()
+        val second = newTenant()
+        val insert = { tenant: TenantId, id: String -> storage.write { it.tables(tenant)<RowId, Note>(listed).insert(note(id)) } }
+        insert(first, "$run-a")
+        insert(second, "$run-b")
+        insert(first, "$run-c")
+
+        val pages = generateSequence(storage.read { it.page(listed, Note::class, null, 2) }) { rows ->
+            rows.next?.let { next -> storage.read { it.page(listed, Note::class, next, 2) } }
+        }
+
+        assertThat(pages.flatMap { it.items }.map { it.id.value }.filter { it.startsWith("$run-") }.toList(), equalTo(listOf("$run-a", "$run-b", "$run-c")))
+    }
+
+    @Test
     fun `concurrent writes to one row lose no update`() {
         val tenant = newTenant()
         writing(tenant) { it.insert(note("n1", size = 0)) }

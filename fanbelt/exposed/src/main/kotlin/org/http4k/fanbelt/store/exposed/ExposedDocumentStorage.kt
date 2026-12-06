@@ -138,6 +138,13 @@ private class ExposedTenants(
             .map { TenantId.of(it[docs.tenant]) }
             .toSet()
     }
+
+    override fun <ID : Value<*>, T : Identified<ID>> page(name: TableName, type: KClass<T>, after: Cursor?, limit: Int): Rows<T> {
+        Order.Oldest.checkPage(after, limit)
+        val docs = dialect.schema(name)
+        val rows = docs.selectAll().where(if (after == null) Op.TRUE else docs.seq greater after.value).orderBy(docs.seq, ASC).limit(limit + 1).toList()
+        return pageOf(rows, limit, { it[docs.seq] }) { json.asA(it[docs.doc], type) }
+    }
 }
 
 private class ExposedTables(
