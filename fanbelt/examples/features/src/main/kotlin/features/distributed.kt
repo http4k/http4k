@@ -14,14 +14,12 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.presence.redis.RedisPresenceBackend
 import org.http4k.fanbelt.store.TableName
-import org.http4k.fanbelt.store.exposed.ExposedDocumentStorage
+import org.http4k.fanbelt.store.exposed.ExposedBackend
 import org.http4k.fanbelt.store.postgres.PostgresDatabase
 import org.http4k.fanbelt.store.postgres.PostgresSchema
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.server.Jetty
-import org.http4k.server.asServer
 import org.http4k.server.uri
-import org.jetbrains.exposed.v1.jdbc.Database
 
 private const val POSTGRES_URL = "jdbc:postgresql://localhost:5432/postgres?user=postgres&password=secret"
 
@@ -30,7 +28,7 @@ private const val REDIS_URL = "redis://localhost:6379"
 fun main() {
     val runtime = AppRuntime()
     val redis = RedisClient.create(REDIS_URL)
-    val storage = ExposedDocumentStorage(database(), FeaturesJson, PostgresDatabase())
+    val storage = ExposedBackend(dataSource(), PostgresDatabase()).storage(FeaturesJson)
     Spaces(storage).create(TenantId.of("demo"), SpaceDetails(runtime.clock.instant()))
     val statusService = StandInStatusService().start()
     val server = App(runtime, { runtime ->
@@ -41,7 +39,7 @@ fun main() {
     println("Fanbelt features on http://localhost:${server.port()}, over Postgres and Redis")
 }
 
-private fun database() = HikariDataSource(HikariConfig().apply { jdbcUrl = POSTGRES_URL }).apply {
+private fun dataSource() = HikariDataSource(HikariConfig().apply { jdbcUrl = POSTGRES_URL }).apply {
     val tables = listOf(SpaceTables.SPACES, GridTables.CELLS, BuildLog.BUILDS, Noticeboard.NOTES, Rooms.ROOMS, Rooms.LINES, Rooms.SEEN, TableName.of("fanbelt_jobs"))
     connection.use { connection -> connection.createStatement().use { statement -> tables.flatMap(PostgresSchema::documents).forEach(statement::execute) } }
-}.let(Database::connect)
+}

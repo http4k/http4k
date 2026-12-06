@@ -4,20 +4,20 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.presence.PresenceBackendContract
+import org.http4k.fanbelt.store.exposed.ExposedBackend
+import org.http4k.fanbelt.store.postgres.PostgresDatabase
 import org.http4k.fanbelt.store.postgres.postgresUrl
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.junit.jupiter.api.Test
+import org.postgresql.ds.PGSimpleDataSource
 import java.sql.DriverManager
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicInteger
 
 class ExposedPresenceBackendTest : PresenceBackendContract() {
 
-    override fun backend(): ExposedPresenceBackend {
-        val db = Database.connect(postgresUrl)
-        return ExposedPresenceBackend(db)
-    }
+    override fun backend() = ExposedBackend(PGSimpleDataSource().apply { setURL(postgresUrl) }, PostgresDatabase()).presence()
 
     @Test
     fun `several topics are read in one transaction`() {

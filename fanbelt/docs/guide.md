@@ -679,7 +679,7 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
 **Swap in a shared bus and presence.** To run several nodes behind any load balancer, with no sticky sessions, `main` gives `AppInfra` a shared transport and presence backend. The features, the pages and `App` don't change. The [features example](../examples/features)'s `runDistributed` keeps storage in Postgres, with Redis for the bus and presence:
 
 ```kotlin
-val storage = ExposedDocumentStorage(database(), FeaturesJson, PostgresDatabase())
+val storage = ExposedBackend(dataSource(), PostgresDatabase()).storage(FeaturesJson)
 App(runtime, { runtime ->
     AppInfra(runtime, storage, RedisTransport(redis), RedisPresenceBackend(redis), ENV)
 }, statusService = statusService.uri())
@@ -687,7 +687,7 @@ App(runtime, { runtime ->
 
 - **The bus becomes a backplane.** Each node tells the others which topics changed: names only, no data. If a message is lost, it's caught up: every view re-reads every five minutes (`FANBELT_BACKPLANE_HEAL`), and sends nothing if nothing changed.
 - **Presence leases live in shared storage,** so a dead node's viewers expire.
-- **Each comes from its technology's module** (`postgres`, `redis`, `exposed`), imported only by `main`. Postgres can carry the bus and presence too: `PostgresTransport` and `ExposedPresenceBackend`.
+- **Each comes from its technology's module** (`postgres`, `redis`, `exposed`), imported only by `main`. Postgres can carry the bus and presence too: `PostgresTransport`, and `presence()` from the same `ExposedBackend` as storage.
 
 **You have:** a runnable app: `./gradlew :http4k-fanbelt-examples-boxoffice:run`.
 

@@ -350,10 +350,12 @@ val workspace = Workspace(infra, "/theatres/{theatre}", theatres::exists)
 
 | Part | Choices |
 |---|---|
-| storage | `InMemoryDocumentStorage()`, `ExposedDocumentStorage(db, json, PostgresDatabase())` (or `PostgresDatabase(KeyLocking)`); each brings the locks `Jobs` takes |
+| storage | `InMemoryDocumentStorage()`, `ExposedBackend(dataSource, PostgresDatabase()).storage(json)` or `ExposedDocumentStorage(db, json, PostgresDatabase())` (or `PostgresDatabase(KeyLocking)`); each brings the locks `Jobs` takes |
 | transport | none (one node), `PostgresTransport(connect)`, `RedisTransport(uri)` |
-| presence | `InMemoryPresenceBackend()`, `ExposedPresenceBackend(db)`, `RedisPresenceBackend(uri)` |
+| presence | `InMemoryPresenceBackend()`, `ExposedBackend(…).presence()` or `ExposedPresenceBackend(db)`, `RedisPresenceBackend(uri)` |
 | env | the `Environment` that `FanbeltSettings` are read from; empty by default |
+
+Mix and match the parts. **Gotcha:** for storage and presence in one SQL database, build both from one `ExposedBackend` (or one Exposed `Database`), or each read that shows presence holds two connections.
 
 - **A backend is built from its connection details only.** A transport is handed the node's runtime when it starts; presence is told the time on each call, so one presence backend can be shared by nodes in one process.
 
