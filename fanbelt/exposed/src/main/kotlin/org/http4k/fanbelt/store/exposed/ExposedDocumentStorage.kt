@@ -30,6 +30,7 @@ import org.http4k.fanbelt.store.Where
 import org.http4k.fanbelt.store.checkPage
 import org.http4k.fanbelt.store.pageOf
 import org.http4k.fanbelt.store.sameId
+import org.http4k.fanbelt.store.unbindOrAbort
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.format.AutoMarshalling
 import org.http4k.format.AutoMarshallingJson
@@ -139,7 +140,13 @@ private class ExposedTransactor(
 ) : Transactor<JdbcTransaction, ExposedTenants>() {
     override fun createResource() = db.transactionManager.newTransaction(access.isolation(database).jdbc, access.readOnly, null)
     override fun configureResource(resource: JdbcTransaction) = Unit
-    override fun destroyResource(resource: JdbcTransaction) = resource.bound { resource.close() }
+    override fun destroyResource(resource: JdbcTransaction) = resource.bound {
+        try {
+            database.unbindOrAbort(resource.jdbc())
+        } finally {
+            resource.close()
+        }
+    }
 
     override fun createApi(resource: JdbcTransaction) = ExposedTenants(resource, json, database, dialect, access.claim(database))
     override fun startTransaction(resource: JdbcTransaction) = Unit

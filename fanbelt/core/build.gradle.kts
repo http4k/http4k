@@ -20,6 +20,7 @@ dependencies {
 
     testFixturesApi(libs.junit.jupiter.api)
     testFixturesApi(libs.time4k)
+    testFixturesImplementation(libs.hikaricp)
     testImplementation(project(":http4k-server-jetty"))
     testImplementation(testFixtures(project(":http4k-core")))
 }

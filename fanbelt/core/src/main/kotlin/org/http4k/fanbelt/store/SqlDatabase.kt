@@ -4,7 +4,7 @@ import org.http4k.fanbelt.tenancy.TenantId
 import java.sql.Connection
 
 /**
- * The SQL database an app's data lives in, such as Postgres: how its transactions isolate and lock, and how it names their tenant. Every database backend takes one.
+ * The SQL database an app's data lives in.
  */
 interface SqlDatabase {
     val writeIsolation: Isolation
@@ -21,6 +21,11 @@ interface SqlDatabase {
     fun bind(connection: Connection, tenant: TenantId)
 
     /**
+     * Clears the tenant that [bind] named.
+     */
+    fun unbind(connection: Connection) = Unit
+
+    /**
      * Takes the lock a write holds until its transaction ends.
      */
     fun lock(connection: Connection, tenant: TenantId, key: LockKey?)
@@ -34,4 +39,14 @@ interface SqlDatabase {
      * Locks shared by every node on this database.
      */
     fun locks(connect: () -> Connection): Locks
+}
+
+/**
+ * For a database backend, when a transaction ends: clears the tenant, and aborts a connection whose tenant can't be cleared, so its pool discards it.
+ */
+fun SqlDatabase.unbindOrAbort(connection: Connection) = try {
+    unbind(connection)
+} catch (e: Exception) {
+    connection.abort(Runnable::run)
+    throw e
 }

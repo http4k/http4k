@@ -30,12 +30,12 @@ import org.http4k.fanbelt.store.Where
 import org.http4k.fanbelt.store.checkPage
 import org.http4k.fanbelt.store.pageOf
 import org.http4k.fanbelt.store.sameId
+import org.http4k.fanbelt.store.unbindOrAbort
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.format.AutoMarshalling
 import org.http4k.format.AutoMarshallingJson
 import org.jooq.Condition
 import org.jooq.DSLContext
-import org.jooq.SQLDialect
 import org.jooq.exception.DataAccessException
 import org.jooq.impl.DSL
 import org.jooq.impl.SQLDataType
@@ -114,7 +114,7 @@ private class JooqTransactor(
         resource.isReadOnly = access.readOnly
     }
 
-    override fun destroyResource(resource: Connection) = resource.close()
+    override fun destroyResource(resource: Connection) = resource.use { database.unbindOrAbort(it) }
 
     override fun createApi(resource: Connection) = JooqTenants(dataSource, resource, DSL.using(resource, JDBCUtils.dialect(resource)), json, database, dialect, access.claim(database))
     override fun startTransaction(resource: Connection) = Unit
