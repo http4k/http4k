@@ -58,8 +58,8 @@ fun JooqDocumentStorage(
     val dialect = PostgresDialect
     return JooqStorage(
         locks = database.locks(dataSource::getConnection),
-        writes = JooqTransactor(dataSource, sqlDialect, json, retryPolicy, database, dialect, database.writeIsolation, readOnly = false) { OneTenant(database) },
-        reads = JooqTransactor(dataSource, sqlDialect, json, retryPolicy, database, dialect, database.readIsolation, readOnly = true) { AnyTenant },
+        writes = JooqTransactor(dataSource, sqlDialect, json, retryPolicy, database, dialect, Access.Write),
+        reads = JooqTransactor(dataSource, sqlDialect, json, retryPolicy, database, dialect, Access.Read),
     )
 }
 
@@ -79,6 +79,20 @@ private class OneTenant(private val database: SqlDatabase) : Claim {
     }
 }
 
+private enum class Access(val readOnly: Boolean) {
+    Read(readOnly = true) {
+        override fun isolation(database: SqlDatabase) = database.readIsolation
+        override fun claim(database: SqlDatabase) = AnyTenant
+    },
+    Write(readOnly = false) {
+        override fun isolation(database: SqlDatabase) = database.writeIsolation
+        override fun claim(database: SqlDatabase): Claim = OneTenant(database)
+    };
+
+    abstract fun isolation(database: SqlDatabase): Isolation
+    abstract fun claim(database: SqlDatabase): Claim
+}
+
 private class JooqStorage(override val locks: Locks, private val writes: JooqTransactor, private val reads: JooqTransactor) : DocumentStorage {
     override fun <R> write(work: (Tenants) -> R) = writes.perform(work)
     override fun <R> read(work: (Tenants) -> R) = reads.perform(work)
@@ -91,21 +105,19 @@ private class JooqTransactor(
     private val retryPolicy: RetryPolicy,
     private val database: SqlDatabase,
     private val dialect: DocumentDialect,
-    private val isolation: Isolation,
-    private val readOnly: Boolean,
-    private val claims: () -> Claim,
+    private val access: Access,
 ) : Transactor<Connection, Tenants>() {
     override fun createResource(): Connection = dataSource.connection
 
     override fun configureResource(resource: Connection) {
         resource.autoCommit = false
-        resource.transactionIsolation = isolation.jdbc
-        resource.isReadOnly = readOnly
+        resource.transactionIsolation = access.isolation(database).jdbc
+        resource.isReadOnly = access.readOnly
     }
 
     override fun destroyResource(resource: Connection) = resource.close()
 
-    override fun createApi(resource: Connection): Tenants = JooqTenants(resource, DSL.using(resource, sqlDialect), json, database, dialect, claims())
+    override fun createApi(resource: Connection): Tenants = JooqTenants(resource, DSL.using(resource, sqlDialect), json, database, dialect, access.claim(database))
     override fun startTransaction(resource: Connection) = Unit
     override fun commitTransaction(resource: Connection) = resource.commit()
     override fun rollbackTransaction(resource: Connection) = resource.rollback()

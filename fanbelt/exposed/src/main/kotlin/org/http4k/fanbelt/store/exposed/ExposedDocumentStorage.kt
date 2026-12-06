@@ -83,8 +83,8 @@ fun ExposedDocumentStorage(
     val dialect = PostgresDialect
     return ExposedStorage(
         locks = database.locks { db.jdbcConnection() },
-        writes = ExposedTransactor(db, json, retryPolicy, database, dialect, database.writeIsolation, readOnly = false) { OneTenant(database) },
-        reads = ExposedTransactor(db, json, retryPolicy, database, dialect, database.readIsolation, readOnly = true) { AnyTenant },
+        writes = ExposedTransactor(db, json, retryPolicy, database, dialect, Access.Write),
+        reads = ExposedTransactor(db, json, retryPolicy, database, dialect, Access.Read),
     )
 }
 
@@ -110,6 +110,20 @@ private class OneTenant(private val database: SqlDatabase) : Claim {
     }
 }
 
+private enum class Access(val readOnly: Boolean) {
+    Read(readOnly = true) {
+        override fun isolation(database: SqlDatabase) = database.readIsolation
+        override fun claim(database: SqlDatabase) = AnyTenant
+    },
+    Write(readOnly = false) {
+        override fun isolation(database: SqlDatabase) = database.writeIsolation
+        override fun claim(database: SqlDatabase): Claim = OneTenant(database)
+    };
+
+    abstract fun isolation(database: SqlDatabase): Isolation
+    abstract fun claim(database: SqlDatabase): Claim
+}
+
 private class ExposedStorage(override val locks: Locks, private val writes: ExposedTransactor, private val reads: ExposedTransactor) : DocumentStorage {
     override fun <R> write(work: (Tenants) -> R) = writes.perform { tenants -> tenants.bound { work(tenants) } }
     override fun <R> read(work: (Tenants) -> R) = reads.perform { tenants -> tenants.bound { work(tenants) } }
@@ -121,15 +135,13 @@ private class ExposedTransactor(
     private val retryPolicy: RetryPolicy,
     private val database: SqlDatabase,
     private val dialect: DocumentDialect,
-    private val isolation: Isolation,
-    private val readOnly: Boolean,
-    private val claims: () -> Claim,
+    private val access: Access,
 ) : Transactor<JdbcTransaction, ExposedTenants>() {
-    override fun createResource() = db.transactionManager.newTransaction(isolation.jdbc, readOnly, null)
+    override fun createResource() = db.transactionManager.newTransaction(access.isolation(database).jdbc, access.readOnly, null)
     override fun configureResource(resource: JdbcTransaction) = Unit
     override fun destroyResource(resource: JdbcTransaction) = resource.bound { resource.close() }
 
-    override fun createApi(resource: JdbcTransaction) = ExposedTenants(resource, json, database, dialect, claims())
+    override fun createApi(resource: JdbcTransaction) = ExposedTenants(resource, json, database, dialect, access.claim(database))
     override fun startTransaction(resource: JdbcTransaction) = Unit
     override fun commitTransaction(resource: JdbcTransaction) = resource.commit()
     override fun rollbackTransaction(resource: JdbcTransaction) = resource.rollback()
