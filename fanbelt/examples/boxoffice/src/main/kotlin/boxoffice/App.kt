@@ -2,7 +2,6 @@ package boxoffice
 
 import boxoffice.feature.BoxOfficeFeature
 import boxoffice.feature.OrdersFeature
-import boxoffice.feature.Theatres
 import boxoffice.web.BoxOfficeRoutes
 import boxoffice.web.EnsureViewer
 import boxoffice.web.ShowPage
@@ -32,7 +31,7 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
     val infra = infrastructure(runtime)
     val boxOffice = BoxOfficeFeature(runtime.clock, runtime.random)
     val orders = OrdersFeature(boxOffice, runtime)
-    val workspace = Workspace(Theatres(infra, boxOffice), "/theatres/{theatre}")
+    val workspace = Workspace(infra, "/theatres/{theatre}")
     val renderer = HandlebarsTemplates().CachingClasspath()
 
     val oneTheatre = poly(

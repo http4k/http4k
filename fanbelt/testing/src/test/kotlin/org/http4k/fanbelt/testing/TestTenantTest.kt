@@ -19,7 +19,6 @@ import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.state.StateContext
 import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.TenantId
-import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -62,13 +61,14 @@ class TestTenantTest {
         val value = AtomicReference("open")
         val reads = AtomicReference(Topic.of("a"))
         val lot = Lot { ctx -> ctx.watch(reads.get()); value.get() }.lot
-        with(tenant) {
+        val app = appWithAcme()
+        with(TestTenant(app)) {
             read(lot)
             reads.set(Topic.of("b"))
             read(lot)
 
             value.set("closed")
-            scope.bus.publish(setOf(Topic.of("a")))
+            app.scope(acme).bus.publish(setOf(Topic.of("a")))
 
             assertThat({ settle() }, throws<IllegalStateException>())
         }
@@ -113,10 +113,11 @@ class TestTenantTest {
     @Test
     fun `a read straight after a published change made outside the kit sees it`() {
         val auction = Auction(AtomicReference("open"), publishes = true)
-        with(tenant) {
+        val app = appWithAcme()
+        with(TestTenant(app)) {
             read(auction.lot)
 
-            scope.execute(auction.close, Unit)
+            app.scope(acme).execute(auction.close, Unit)
 
             assertThat(read(auction.lot), equalTo("closed"))
         }
@@ -128,7 +129,7 @@ class TestTenantTest {
         val app = AppInfra(runtime).apply { start() }
         val globex = TenantId.of("globex")
         val auction = Auction(AtomicReference("open"), publishes = true)
-        PlainTenancy(app).create(globex)
+        app.create(PlainTenancy.create, globex)
         val attached = TestTenant(app, globex)
         attached.read(auction.lot)
 
@@ -237,3 +238,7 @@ class TestTenantTest {
         }
     }
 }
+
+private val acme = TenantId.of("acme")
+
+private fun appWithAcme() = AppInfra(TestRuntime()).apply { start() }.apply { create(PlainTenancy.create, acme) }

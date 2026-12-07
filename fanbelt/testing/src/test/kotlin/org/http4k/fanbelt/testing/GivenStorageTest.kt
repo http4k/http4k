@@ -18,8 +18,8 @@ import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.Tenancy
 import org.http4k.fanbelt.tenancy.TenantId
-import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.fanbelt.testing.infrastructure.InMemoryCluster
+import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.junit.jupiter.api.Test
 
 class GivenStorageTest {
@@ -36,11 +36,13 @@ class GivenStorageTest {
         }
     }
 
-    private class Boards(infra: AppInfra) : Tenancy<Table<PinId, Pin>, Unit>(infra, Board) {
+    private object Boards : Tenancy<Table<PinId, Pin>, Unit>(Board) {
         val start by creating { pins, _, first: String ->
             pins.insert(Pin(PinId.of(first)))
             Changes.none()
         }
+
+        val refused by creating { _, _, _: Unit -> Denied }
     }
 
     private val storage = InMemoryDocumentStorage()
@@ -67,14 +69,14 @@ class GivenStorageTest {
 
     @Test
     fun `a test tenant is created by the app's creation, when it names one`() {
-        val tenant = TestTenant(creating = { infra, id -> Boards(infra).start(id, "p1") })
+        val tenant = TestTenant(TestRuntime(), Boards.start, "p1")
 
         assertThat(tenant.tables { it<PinId, Pin>(PINS).page().items }, equalTo(listOf(Pin(PinId.of("p1")))))
     }
 
     @Test
     fun `a test tenant whose creation refuses is a mistake in the test`() {
-        assertThat({ TestTenant(creating = { _, _ -> Denied }) }, throws(has(IllegalStateException::message, equalTo("acme wasn't created: Denied"))))
+        assertThat({ TestTenant(TestRuntime(), Boards.refused, Unit) }, throws(has(IllegalStateException::message, equalTo("acme wasn't created: Denied"))))
     }
 
     @Test
@@ -82,7 +84,7 @@ class GivenStorageTest {
         val cluster = InMemoryCluster { storage }
 
         val infra = cluster.node()(cluster.runtime).apply { start() }
-        PlainTenancy(infra).create(TenantId.of("acme"))
+        infra.create(PlainTenancy.create, TenantId.of("acme"))
 
         infra.scope(TenantId.of("acme")).execute(Board.pin, "p1")
 

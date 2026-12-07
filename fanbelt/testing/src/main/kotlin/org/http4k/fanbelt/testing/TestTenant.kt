@@ -19,10 +19,10 @@ import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.Tables
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.Acts
+import org.http4k.fanbelt.tenancy.Creation
 import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.Tenant
 import org.http4k.fanbelt.tenancy.TenantId
-import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import java.time.Duration
@@ -33,15 +33,12 @@ import java.time.Instant
  */
 class TestTenant(private val infra: AppInfra, tenant: TenantId = ACME) : Acts() {
     /**
-     * A test tenant, `acme`, on an app of its own, created by [creating]: by default with nothing in it.
+     * A test tenant, `acme`, with nothing in it
      */
-    constructor(
-        runtime: TestRuntime = TestRuntime(),
-        creating: (AppInfra, TenantId) -> Outcome<Tenant> = { infra, tenant -> PlainTenancy(infra).create(tenant) },
-        storage: (AppRuntime) -> DocumentStorage = { InMemoryDocumentStorage() },
-    ) : this(AppInfra(runtime, env = EMPTY, storage = storage).apply { start() }.also { infra -> created(creating(infra, ACME)) })
+    constructor(runtime: TestRuntime = TestRuntime(), storage: (AppRuntime) -> DocumentStorage = { InMemoryDocumentStorage() }) :
+        this(started(runtime, storage) { it.create(PlainTenancy.create, ACME) })
 
-    internal val scope = infra.scope(tenant)
+    private val scope = infra.scope(tenant)
 
     val runtime = infra.runtime
     private val scheduler = runtime.scheduler as? TestScheduler ?: error("A TestTenant runs its app's scheduler, so the app needs a TestScheduler")
@@ -134,6 +131,30 @@ class TestTenant(private val infra: AppInfra, tenant: TenantId = ACME) : Acts() 
     }
 }
 
+/**
+ * A test tenant, `acme`, on an app of its own, created by the app's creation, as the actor.
+ */
+fun <Actor, Input> TestTenant(
+    runtime: TestRuntime,
+    creation: Creation<Actor, Input>,
+    actor: Actor,
+    input: Input,
+    storage: (AppRuntime) -> DocumentStorage = { InMemoryDocumentStorage() },
+) = TestTenant(started(runtime, storage) { it.create(creation, ACME, actor, input) })
+
+/**
+ * A test tenant created by a creation that has no actor.
+ */
+fun <Input> TestTenant(
+    runtime: TestRuntime,
+    creation: Creation<Unit, Input>,
+    input: Input,
+    storage: (AppRuntime) -> DocumentStorage = { InMemoryDocumentStorage() },
+) = TestTenant(runtime, creation, Unit, input, storage)
+
 private val ACME = TenantId.of("acme")
 
-private fun created(outcome: Outcome<Tenant>) = check(outcome is Changes) { "$ACME wasn't created: $outcome" }
+private fun started(runtime: TestRuntime, storage: (AppRuntime) -> DocumentStorage, creating: (AppInfra) -> Outcome<Tenant>) =
+    AppInfra(runtime, env = EMPTY, storage = storage).apply { start() }.also { infra ->
+        creating(infra).let { check(it is Changes) { "$ACME wasn't created: $it" } }
+    }

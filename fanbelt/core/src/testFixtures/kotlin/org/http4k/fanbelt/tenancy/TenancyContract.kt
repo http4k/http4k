@@ -60,7 +60,7 @@ abstract class TenancyContract {
         }
     }
 
-    protected class Theatres(infra: AppInfra, boxOffice: BoxOffice) : Tenancy<Tables, String>(infra, boxOffice) {
+    protected class Theatres(boxOffice: BoxOffice) : Tenancy<Tables, String>(boxOffice) {
         val open by creating { tables, _, opening: Opening -> opening(tables, opening) }
 
         val openByStaff by creating(boxOffice.staff) { tables, _, opening: Opening, _ -> opening(tables, opening) }
@@ -86,7 +86,7 @@ abstract class TenancyContract {
     private val now = Instant.parse("2026-12-07T10:00:00Z")
     protected val infra = AppInfra(AppRuntime(clock = Clock.fixed(now, UTC), events = {})) { storage(it, PagingJson) }.apply { start() }
     protected val boxOffice = BoxOffice()
-    protected val tenancy = Theatres(infra, boxOffice)
+    protected val tenancy = Theatres(boxOffice)
     private val run = System.nanoTime()
     protected val acme = TenantId.of("acme-$run")
     protected val globex = TenantId.of("globex-$run")
@@ -99,43 +99,41 @@ abstract class TenancyContract {
 
     @Test
     fun `a tenant exists from the moment it's created`() {
-        val plain = PlainTenancy(infra)
+        assertThat(infra.create(PlainTenancy.create, acme), equalTo(Changes.of(emptySet(), Tenant(acme, now))))
 
-        assertThat(plain.create(acme), equalTo(Changes.of(emptySet(), Tenant(acme, now))))
-
-        assertThat(plain.tenant(acme), equalTo(Tenant(acme, now)))
-        assertThat(plain.tenant(globex), absent())
+        assertThat(infra.tenant(acme), equalTo(Tenant(acme, now)))
+        assertThat(infra.tenant(globex), absent())
     }
 
     @Test
     fun `creating a tenant that exists is rejected`() {
-        tenancy.open(acme, "ann", Opening("Midnight Owls"))
+        infra.create(tenancy.open, acme, "ann", Opening("Midnight Owls"))
 
-        assertThat(tenancy.open(acme, "ann", Opening("Hamlet")), equalTo(Rejected(FieldName.of("tenant"), "$acme already exists")))
+        assertThat(infra.create(tenancy.open, acme, "ann", Opening("Hamlet")), equalTo(Rejected(FieldName.of("tenant"), "$acme already exists")))
         assertThat(infra.scope(acme).read(boxOffice.shows), equalTo(listOf("Midnight Owls")))
     }
 
     @Test
     fun `a creation writes a new tenant's first facts, and a tenant it rejects is not created`() {
-        assertThat(tenancy.open(acme, "ann", Opening("Midnight Owls")), equalTo(Changes.of(emptySet(), Tenant(acme, now))))
+        assertThat(infra.create(tenancy.open, acme, "ann", Opening("Midnight Owls")), equalTo(Changes.of(emptySet(), Tenant(acme, now))))
         assertThat(infra.scope(acme).read(boxOffice.shows), equalTo(listOf("Midnight Owls")))
 
-        assertThat(tenancy.open(globex, "ann", Opening("")), equalTo(Rejected(FieldName.of("show"), "A theatre opens with a show")))
-        assertThat(tenancy.tenant(globex), absent())
+        assertThat(infra.create(tenancy.open, globex, "ann", Opening("")), equalTo(Rejected(FieldName.of("show"), "A theatre opens with a show")))
+        assertThat(infra.tenant(globex), absent())
     }
 
     @Test
     fun `a creation guarded by a rule creates nothing for an actor the rule refuses`() {
-        assertThat(tenancy.openByStaff(acme, "bob", Opening("Midnight Owls")), equalTo(Denied))
-        assertThat(tenancy.tenant(acme), absent())
+        assertThat(infra.create(tenancy.openByStaff, acme, "bob", Opening("Midnight Owls")), equalTo(Denied))
+        assertThat(infra.tenant(acme), absent())
 
-        assertThat(tenancy.openByStaff(acme, "ann", Opening("Midnight Owls")), equalTo(Changes.of(emptySet(), Tenant(acme, now))))
+        assertThat(infra.create(tenancy.openByStaff, acme, "ann", Opening("Midnight Owls")), equalTo(Changes.of(emptySet(), Tenant(acme, now))))
     }
 
     @Test
     fun `a creation can name a job, which runs in the new tenant`() {
         Jobs(infra, boxOffice.welcome).apply { start() }.use {
-            tenancy.openWelcoming(acme, "ann", Opening("Midnight Owls"))
+            infra.create(tenancy.openWelcoming, acme, "ann", Opening("Midnight Owls"))
 
             assertThat(boxOffice.welcoming.await(5, SECONDS), equalTo(true))
             assertThat(boxOffice.welcomed.toList(), equalTo(listOf(acme)))
@@ -144,69 +142,67 @@ abstract class TenancyContract {
 
     @Test
     fun `tenants are read across every tenant, a page at a time`() {
-        val plain = PlainTenancy(infra)
         val initech = TenantId.of("initech-$run")
-        listOf(acme, globex, initech).forEach { plain.create(it) }
+        listOf(acme, globex, initech).forEach { infra.create(PlainTenancy.create, it) }
         val these = Tenant::id oneOf setOf(acme, globex, initech)
 
-        val first = plain.read { it.page(these, limit = 2) }
+        val first = infra.read { it.page(these, limit = 2) }
         assertThat(first.items, equalTo(listOf(Tenant(acme, now), Tenant(globex, now))))
-        assertThat(plain.read { it.page(these, after = first.next, limit = 2) }, equalTo(Rows(listOf(Tenant(initech, now)), null)))
+        assertThat(infra.read { it.page(these, after = first.next, limit = 2) }, equalTo(Rows(listOf(Tenant(initech, now)), null)))
     }
 
     @Test
     fun `the app's tables keyed by tenant are read across every tenant, filtered and a page at a time`() {
         val initech = TenantId.of("initech-$run")
-        tenancy.open(acme, "ann", Opening("Midnight Owls", "London"))
-        tenancy.open(globex, "ann", Opening("Hamlet", "Paris"))
-        tenancy.open(initech, "ann", Opening("Swan Lake", "London"))
+        infra.create(tenancy.open, acme, "ann", Opening("Midnight Owls", "London"))
+        infra.create(tenancy.open, globex, "ann", Opening("Hamlet", "Paris"))
+        infra.create(tenancy.open, initech, "ann", Opening("Swan Lake", "London"))
         val inLondon = (Theatre::id oneOf setOf(acme, globex, initech)) and (Theatre::city eq "London")
 
-        val first = tenancy.read(theatres, Theatre::class) { it.page(inLondon, limit = 1) }
+        val first = infra.read(theatres, Theatre::class) { it.page(inLondon, limit = 1) }
         assertThat(first.items, equalTo(listOf(Theatre(acme, "London"))))
-        assertThat(tenancy.read(theatres, Theatre::class) { it.page(inLondon, after = first.next, limit = 1) }, equalTo(Rows(listOf(Theatre(initech, "London")), null)))
+        assertThat(infra.read(theatres, Theatre::class) { it.page(inLondon, after = first.next, limit = 1) }, equalTo(Rows(listOf(Theatre(initech, "London")), null)))
     }
 
     @Test
     fun `a deletion runs in the tenant, then removes it, and with it every row and recorded job it has`() {
-        tenancy.open(acme, "ann", Opening("Midnight Owls"))
-        tenancy.open(globex, "ann", Opening("Hamlet"))
+        infra.create(tenancy.open, acme, "ann", Opening("Midnight Owls"))
+        infra.create(tenancy.open, globex, "ann", Opening("Hamlet"))
         val job = Topic.of("@charge/$acme/42")
         infra.storage.write { it.globalTables().jobs().insert(JobRow(job)) }
 
-        assertThat(tenancy.close(acme, "owner"), equalTo(Changes.of(emptySet(), Unit)))
+        assertThat(infra.delete(tenancy.close, acme, "owner"), equalTo(Changes.of(emptySet(), Unit)))
 
-        assertThat(tenancy.tenant(acme), absent())
+        assertThat(infra.tenant(acme), absent())
         assertThat(infra.storage.read { it.globalTables().jobs().page(JobRow::id eq job).items }, equalTo(emptyList()))
         assertThat(infra.scope(globex).read(boxOffice.shows), equalTo(listOf("Hamlet")))
 
-        tenancy.open(acme, "ann", Opening("Swan Lake"))
+        infra.create(tenancy.open, acme, "ann", Opening("Swan Lake"))
         assertThat(infra.scope(acme).read(boxOffice.shows), equalTo(listOf("Swan Lake")))
     }
 
     @Test
     fun `a deletion that refuses deletes nothing`() {
-        tenancy.open(acme, "ann", Opening("Midnight Owls"))
+        infra.create(tenancy.open, acme, "ann", Opening("Midnight Owls"))
 
-        assertThat(tenancy.close(acme, "ann"), equalTo(Rejected(FieldName.of("theatre"), "Only its owner closes a theatre")))
+        assertThat(infra.delete(tenancy.close, acme, "ann"), equalTo(Rejected(FieldName.of("theatre"), "Only its owner closes a theatre")))
 
-        assertThat(tenancy.tenant(acme), equalTo(Tenant(acme, now)))
+        assertThat(infra.tenant(acme), equalTo(Tenant(acme, now)))
         assertThat(infra.scope(acme).read(boxOffice.shows), equalTo(listOf("Midnight Owls")))
     }
 
     @Test
     fun `deleting a tenant that doesn't exist is rejected`() {
-        assertThat(tenancy.close(acme, "owner"), equalTo(Rejected(FieldName.of("tenant"), "$acme doesn't exist")))
+        assertThat(infra.delete(tenancy.close, acme, "owner"), equalTo(Rejected(FieldName.of("tenant"), "$acme doesn't exist")))
     }
 
     @Test
     fun `a plain tenancy creates and deletes whenever asked`() {
-        val plain = PlainTenancy(infra)
-        plain.create(acme)
+        infra.create(PlainTenancy.create, acme)
 
-        assertThat(plain.delete(acme), equalTo(Changes.of(emptySet(), Unit)))
-        assertThat(plain.tenant(acme), absent())
+        assertThat(infra.delete(PlainTenancy.delete, acme), equalTo(Changes.of(emptySet(), Unit)))
+        assertThat(infra.tenant(acme), absent())
     }
 }
 
-private fun Tenancy<*, *>.tenant(id: TenantId) = read { it.page(Tenant::id eq id).items.firstOrNull() }
+private fun AppInfra.tenant(id: TenantId) = read { it.page(Tenant::id eq id).items.firstOrNull() }

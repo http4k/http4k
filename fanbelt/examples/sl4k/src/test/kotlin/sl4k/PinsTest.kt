@@ -2,7 +2,6 @@ package sl4k
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
-import org.http4k.fanbelt.testing.TestTenant
 import org.http4k.fanbelt.testing.Verdict
 import org.junit.jupiter.api.Test
 import sl4k.domain.ChannelName
@@ -18,7 +17,7 @@ import sl4k.feature.ChatFeature
 class PinsTest {
     @Test
     fun `a reply can't be pinned`() {
-        val tenant = TestTenant(creating = founding(ChannelName.of("general")))
+        val tenant = TestTeam(ChannelName.of("general"))
         val chat = ChatFeature(tenant.runtime)
         val ann = Viewer(viewerNamed("ann"))
         val general = ChannelName.of("general")

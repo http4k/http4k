@@ -444,7 +444,7 @@ That's all of either that this guide needs.
 **An operation is bound to a POST route by invoking it** with the workspace, the actor and where its input comes from:
 
 ```kotlin
-val workspace = Workspace(theatres, "/theatres/{theatre}")
+val workspace = Workspace(infra, "/theatres/{theatre}")
 val asFan = { request: Request -> Actor.Fan(principal(request).id) }
 val showId = Path.value(ShowId).of("show")
 val seat = Path.value(SeatRef).of("seat")
@@ -651,7 +651,7 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
     val infra = infrastructure(runtime)
     val boxOffice = BoxOfficeFeature(runtime.clock, runtime.random)
     val orders = OrdersFeature(boxOffice, runtime)
-    val workspace = Workspace(Theatres(infra, boxOffice), "/theatres/{theatre}")
+    val workspace = Workspace(infra, "/theatres/{theatre}")
     val renderer = HandlebarsTemplates().CachingClasspath()
 
     val oneTheatre = poly(
@@ -667,7 +667,7 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
 
 - **`AppRuntime`** is everything with side effects: the clock, randomness, the scheduler, the events sink and outbound HTTP. Tests pass a `TestRuntime`.
 - **`AppInfra`** is storage, the bus and presence, shared by every feature; each defaults to in memory.
-- **`workspace.routes(…)`** mounts a theatre's pages and routes under `/theatres/{theatre}`. `Theatres(infra, boxOffice)` is the app's tenancy: `theatres.open(…)` creates a theatre and runs in it to add its shows, and a delete removes the theatre and every row of its. `App` creates none.
+- **`workspace.routes(…)`** mounts a theatre's pages and routes under `/theatres/{theatre}`. `Theatres(boxOffice)` is the app's tenancy: `infra.create(theatres.open, …)` creates a theatre and runs in it to add its shows, and a delete removes the theatre and every row of its. `App` creates none.
 - **`Node`** is the handler, plus everything with background work (the bus, presence, `Jobs`), in start order. `node.asServer(…).start()` starts them, then serves; `stop()` reverses it.
 - **The wrapping is yours.** Compression, an event per request, the viewer cookie, auth and health checks are ordinary http4k filters around it.
 
@@ -676,7 +676,7 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
 ```kotlin
 val infra = AppInfra(runtime)
 val server = App(runtime) { infra }.asServer(Jetty(9000)).start()
-Theatres(infra, BoxOfficeFeature(runtime.clock, runtime.random)).open(demo, Actor.System, Opening(shows))
+infra.create(Theatres(BoxOfficeFeature(runtime.clock, runtime.random)).open, demo, Actor.System, Opening(shows))
 ```
 
 ### Many nodes

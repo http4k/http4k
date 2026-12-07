@@ -25,7 +25,6 @@ import org.http4k.routing.static
 import org.http4k.template.HandlebarsTemplates
 import sl4k.domain.Viewer
 import sl4k.feature.ChatFeature
-import sl4k.feature.Teams
 import sl4k.web.ChatRoutes
 import sl4k.web.EnsureViewer
 import sl4k.web.principal
@@ -34,7 +33,7 @@ import sl4k.web.viewerId
 fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppInfra = ::AppInfra): Node {
     val infra = infrastructure(runtime)
     val chat = ChatFeature(runtime)
-    val workspace = Workspace(Teams(infra, runtime), "/teams/{team}")
+    val workspace = Workspace(infra, "/teams/{team}")
     val renderer = HandlebarsTemplates().CachingClasspath()
     val jobs = Jobs(infra, chat.unfurling.unfurl)
     val oneTeam = ChatRoutes(chat, workspace, renderer, chat.unfurling.sites)

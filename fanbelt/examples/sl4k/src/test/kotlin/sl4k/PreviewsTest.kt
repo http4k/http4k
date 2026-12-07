@@ -4,7 +4,6 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.http4k.core.HttpHandler
 import org.http4k.core.Request
-import org.http4k.fanbelt.testing.TestTenant
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.junit.jupiter.api.Test
 import sl4k.domain.ChannelName
@@ -27,10 +26,10 @@ class PreviewsTest {
 
     private class Harness(sites: HttpHandler = fakeSites) {
         val fetched = mutableListOf<String>()
-        val tenant = TestTenant(TestRuntime(http = { request: Request ->
+        val tenant = TestTeam(ChannelName.of("general"), runtime = TestRuntime(http = { request: Request ->
             fetched += request.uri.toString()
             sites(request)
-        }), creating = founding(ChannelName.of("general")))
+        }))
         val chat = ChatFeature(tenant.runtime)
         val previews = chat.unfurling
 

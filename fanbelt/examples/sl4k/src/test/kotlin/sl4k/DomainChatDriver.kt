@@ -2,7 +2,6 @@ package sl4k
 
 import org.http4k.fanbelt.feature.Allowed
 import org.http4k.fanbelt.feature.orNull
-import org.http4k.fanbelt.testing.TestTenant
 import org.http4k.fanbelt.testing.Verdict
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import sl4k.domain.AttachmentRef
@@ -39,7 +38,7 @@ import sl4k.store.ChatTables
 import java.time.Duration
 
 class DomainChatDriver : ChatDriver {
-    private val tenant = TestTenant(TestRuntime(http = fakeSites), creating = founding(ChannelName.of("general"), ChannelName.of("random")))
+    private val tenant = TestTeam(ChannelName.of("general"), ChannelName.of("random"), runtime = TestRuntime(http = fakeSites))
     private val chat = ChatFeature(tenant.runtime)
     private val general = ChannelName.of("general")
 

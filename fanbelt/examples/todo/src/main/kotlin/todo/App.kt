@@ -10,7 +10,6 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.infrastructure.Node
 import org.http4k.fanbelt.page.bind
-import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.Workspace
 import org.http4k.filter.PolyFilters
 import org.http4k.routing.poly
@@ -25,10 +24,9 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
         EventFilters.AddTimestamp(runtime.clock).then(runtime.events)
     )
     val infra = infrastructure(runtime)
-    val lists = TodoLists(infra)
 
     val todo = TodoFeature(runtime.random)
-    val workspace = Workspace(lists, "/lists/{list}")
+    val workspace = Workspace(infra, "/lists/{list}")
     val renderer = HandlebarsTemplates().CachingClasspath()
 
     val oneList = poly(
@@ -36,7 +34,7 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
         "/" bind TodoPage(workspace, todo, renderer),
     )
 
-    val home = poly(HomeRoutes(lists, workspace, renderer))
+    val home = poly(HomeRoutes(infra, workspace, renderer))
 
     val app = PolyFilters.Compression(ContentEncoding.Brotli())
         .then(PolyFilters.ReportTransaction(runtime.events))
@@ -46,4 +44,3 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
     return Node(app, runtime, infra)
 }
 
-fun TodoLists(infra: AppInfra) = PlainTenancy(infra)

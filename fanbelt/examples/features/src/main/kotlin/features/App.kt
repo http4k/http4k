@@ -39,14 +39,13 @@ fun App(
     statusService: Uri = Uri.of("http://localhost:9090"),
 ): Node {
     val infra = infrastructure(runtime)
-    val spaces = Spaces(infra)
     val grid = GridFeature()
     val builds = BuildsFeature(runtime.random)
     val notes = NotesFeature(runtime.random)
     val announcements = AnnouncementsFeature(notes, runtime.random)
     val rooms = RoomsFeature(announcements, runtime.random)
     val status = StatusFeature(ClientFilters.SetBaseUriFrom(statusService).then(runtime.http), runtime.clock)
-    val workspace = Workspace(spaces, "/spaces/{space}")
+    val workspace = Workspace(infra, "/spaces/{space}")
     val renderer = HandlebarsTemplates().CachingClasspath()
 
     val oneSpace = poly(
@@ -62,7 +61,7 @@ fun App(
 
     val machines = workspace.routes(poly(BuildsWebhook(workspace, builds, ciToken)))
 
-    val home = poly(EnsureViewer(runtime.random).then(HomeRoutes(spaces, workspace, renderer)))
+    val home = poly(EnsureViewer(runtime.random).then(HomeRoutes(infra, workspace, renderer)))
 
     val app = PolyFilters.Compression(ContentEncoding.Brotli())
         .then(PolyFilters.ReportTransaction(runtime.events))

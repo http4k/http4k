@@ -52,7 +52,7 @@ internal class Tracker(
     internal val tenant: TenantId,
     internal val tables: Tables,
     private val view: PresenceView,
-    private val now: Instant,
+    internal val now: Instant,
 ) {
     private val watched = mutableSetOf<Topic>()
     private val presenceRead = mutableSetOf<Topic>()

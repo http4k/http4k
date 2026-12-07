@@ -30,8 +30,7 @@ fun main() {
     val demo = TenantId.of("demo")
     val infra = AppInfra(runtime)
     val server = App(runtime) { infra }.asServer(Jetty(9000)).start()
-    Theatres(infra, BoxOfficeFeature(runtime.clock, runtime.random))
-        .open(demo, Actor.System, seedData)
+    infra.create(Theatres(BoxOfficeFeature(runtime.clock, runtime.random)).open, demo, Actor.System, seedData)
     Runtime.getRuntime().addShutdownHook(Thread { server.stop(); payments.stop() })
     println("Fanbelt box office on http://localhost:${server.port()}/theatres/demo/")
 }

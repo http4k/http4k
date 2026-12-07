@@ -35,6 +35,7 @@ Every call follows one rule, so a call you haven't seen can be guessed.
 | `ctx` | a derived state's or rule's block | `read` |
 | `scope` | a job, a visit, `onConnect`, a webhook | `read`, `execute`, `join`, `carry`, `open` |
 | `workspace` | a route: returns an `HttpHandler` | `read` (a rule), `execute` (an operation), `carry` (a presence) |
+| `infra` | `main`, or a route that lists or creates tenants | `create` (a creation), `delete` (a deletion), `read` (across every tenant) |
 | `tenant` | a test | `read`, `execute`, `given`, `join`, `carry`, `open` |
 
 - **The actor comes before the key,** in calls, declarations and lambdas alike: `scope.join(watching, fan, show)`, `presence(Members, Keys)`, `rule { ctx, actor, key -> }`, a region's view `{ model, actor, key -> }`.
@@ -331,7 +332,7 @@ poly(home, workspace.routes(identified.then(oneTheatre)))
 ## Tenancy
 
 ```kotlin
-class Theatres(infra: AppInfra, boxOffice: BoxOfficeFeature) : Tenancy<BoxOffice, Actor>(infra, boxOffice) {
+class Theatres(boxOffice: BoxOfficeFeature) : Tenancy<BoxOffice, Actor>(boxOffice) {
     val open by creating { boxOffice, _, opening: Opening ->
         boxOffice.open(opening)
         Changes.none()
@@ -340,20 +341,20 @@ class Theatres(infra: AppInfra, boxOffice: BoxOfficeFeature) : Tenancy<BoxOffice
     val close by deleting { _, actor -> if (actor == Actor.System) Allowed(Unit) else Denied }
 }
 
-val theatres = Theatres(infra, boxOffice)
-theatres.open(demo, Actor.System, Opening(mapOf(title to layout)))
-theatres.close(demo, Actor.System)
-val workspace = Workspace(theatres, "/theatres/{theatre}")
+val theatres = Theatres(boxOffice)
+infra.create(theatres.open, demo, Actor.System, Opening(mapOf(title to layout)))
+infra.delete(theatres.close, demo, Actor.System)
+val workspace = Workspace(infra, "/theatres/{theatre}")
 ```
 
 - **A tenant exists while its `Tenant` row does.** Fanbelt keeps the row, with the tenant's id and when it was created, in the `fanbelt_tenants` table. Every row of the tenant's belongs to it: in SQL, each document table and `fanbelt_jobs` refer to it (see [Schema](#schema)).
 - **What the app keeps about a tenant goes in the app's own tables,** such as a theatre's name. Its operations change it, and its states read it, so open pages show each change.
-- **A tenancy is declared as a feature is,** over the feature's domain, or over a domain of its own: `Tenancy(infra) { tables -> … }`. Its creations and deletions take rules as operations do: `creating(rule) { domain, actor, input, found -> … }` and `deleting(rule) { domain, actor, found -> … }`.
-- **`by creating { domain, actor, input -> … }` creates the tenant, then runs the block in it, as the actor,** to write the tenant's first rows. The block answers as an operation does, so it can name topics and jobs, which run in the new tenant. `open(tenant, actor, input)` gives the new `Tenant`. If the block or its rule refuses, the tenant isn't created. A tenant that exists already is `Rejected` on the field `tenant`.
-- **`by deleting { domain, actor -> … }` runs the block in the tenant, as the actor,** and answers `Allowed(Unit)` or refuses. If it allows, Fanbelt deletes the tenant's row in the same transaction, and with it every row and recorded job the tenant has. It names no topics or jobs. `close(tenant, actor)` gives `Unit`. A tenant that doesn't exist is `Rejected` on the field `tenant`. Presence expires on its own.
-- **`PlainTenancy(infra)` creates and deletes whenever asked:** `lists.create(id)` and `lists.delete(id)`.
-- **`read { tenants -> … }`** pages through the tenants that exist, across every tenant: `theatres.read { it.page(after = after, limit = 20) }` gives them oldest first. See [Listing tenants](#listing-tenants) for the app's own facts.
-- **The tenant is the template's one path variable.** For subdomain or token tenancy, pass both functions: `Workspace(theatres, template, tenant = { request -> … }, root = { tenant -> Uri })`.
+- **A tenancy is declared as a feature is,** over the feature's domain, or over a domain of its own: `Tenancy<Domain, Actor>({ tables -> … })`. It holds no infra. Its creations and deletions take rules as operations do: `creating(rule) { domain, actor, input, found -> … }` and `deleting(rule) { domain, actor, found -> … }`.
+- **`by creating { domain, actor, input -> … }` creates the tenant, then runs the block in it, as the actor,** to write the tenant's first rows. The block answers as an operation does, so it can name topics and jobs, which run in the new tenant. `infra.create(theatres.open, tenant, actor, input)` gives the new `Tenant`. If the block or its rule refuses, the tenant isn't created. A tenant that exists already is `Rejected` on the field `tenant`.
+- **`by deleting { domain, actor -> … }` runs the block in the tenant, as the actor,** and answers `Allowed(Unit)` or refuses. If it allows, Fanbelt deletes the tenant's row in the same transaction, and with it every row and recorded job the tenant has. It names no topics or jobs. `infra.delete(theatres.close, tenant, actor)` gives `Unit`. A tenant that doesn't exist is `Rejected` on the field `tenant`. Presence expires on its own.
+- **`PlainTenancy` creates and deletes whenever asked:** `infra.create(PlainTenancy.create, id)` and `infra.delete(PlainTenancy.delete, id)`.
+- **`infra.read { tenants -> … }`** pages through the tenants that exist, across every tenant: `infra.read { it.page(after = after, limit = 20) }` gives them oldest first. See [Listing tenants](#listing-tenants) for the app's own facts.
+- **The tenant is the template's one path variable.** For subdomain or token tenancy, pass both functions: `Workspace(infra, template, tenant = { request -> … }, root = { tenant -> Uri })`.
 - **`workspace.routes(…)` answers 404** for a tenant that doesn't exist, for pages, routes and streams alike. It reads the tenant's row on every request.
 - **An operation that writes in a tenant that doesn't exist is `Hidden`,** and writes nothing. That is what a request gets when a delete wins the race with it.
 - **A delete sends the viewers of the tenant's open pages away,** to where the page's `Viewing` sends a refused viewer (`/` unless it names `leaveTo`), and ends their streams.
@@ -374,12 +375,12 @@ tables.theatre.insert(Theatre(tables.tenant, opening.name, opening.city))
 tables.theatre.update(tables.tenant) { it.copy(name = name) }
 
 // across every tenant
-theatres.read(THEATRES, Theatre::class) { it.page(Theatre::city eq london, after = after, limit = 20) }
+infra.read(THEATRES, Theatre::class) { it.page(Theatre::city eq london, after = after, limit = 20) }
 ```
 
-- **`read(name, type) { directory -> … }` reads a table keyed by `TenantId`,** so each tenant has at most one row in it.
+- **`infra.read(name, type) { directory -> … }` reads a table keyed by `TenantId`,** so each tenant has at most one row in it.
 - **A directory only pages,** with the same `where`, order and cursor as a table. A change goes through an operation in its tenant, so open pages show it.
-- **A tenant with no row isn't listed.** `read { … }` lists every tenant.
+- **A tenant with no row isn't listed.** `infra.read { … }` lists every tenant.
 - **`directory.sql { connection -> … }`** gives the read's JDBC connection, on SQL storage only, for a query a page can't express. It is bound to no tenant, so a query sees every tenant's rows. The read is read-only.
 
 ## Wiring: `App`
@@ -408,7 +409,8 @@ Mix and match the parts. For storage in SQL, pick the backend for the library yo
 
 Write scenarios once as a contract, against a driver interface of verbs (`adds`, `watches`, `sees`) that returns a `Verdict` (`Accepted`, `Rejected(reasons)`, `Denied`, `Hidden`, or `Unavailable` when the page offered no way to try). Make one user act and *another*, already watching, see; the domain driver reads the same states, with the same keys, as the regions show. Wrap checks on other people's screens in `eventually { }`. The test kit is the `testing` module.
 
-**Domain driver: `TestTenant()`.** One tenant, `acme`, created on a deterministic `TestRuntime`, empty unless `creating` creates it through the app's tenancy (`TestTenant(creating = { infra, id -> Theatres(infra, …).open(id, Actor.System, opening) })`), in memory unless the last argument builds storage from its runtime, as `AppInfra`'s does (`TestTenant { runtime -> storage }`); build features from `tenant.runtime`.
+**Domain driver: `TestTenant()`.** One tenant, `acme`, created on a deterministic `TestRuntime`, with nothing in it, in memory unless the last argument builds storage from its runtime, as `AppInfra`'s does (`TestTenant { runtime -> storage }`); build features from `tenant.runtime`.
+- **Created by the app's creation:** `TestTenant(runtime, theatres.open, Actor.System, opening)`, or `TestTenant(runtime, teams.create, founding)` with no actor. Build the runtime first, then the features and the tenancy from it. A creation that refuses fails the test.
 - **Steps run in the tenant,** with the operation or state as the first argument: `tenant.execute(boxOffice.reserve, actor, seat)` returns a `Verdict`; `read(seatMap, show)`, `join(watching, actor, show)` and `carry(here, actor, key, value)` (no key: `read(state)`, `join(presence, actor)`, `carry(presence, actor, value)`). For several steps, use `with(tenant) { … }`.
 - **Arrange with `given(operation, actor, input)`:** it returns the operation's result, and fails the test if it is refused. `tables { … }` reads the tenant's rows no state shows, `tick(duration)` moves the clock and `settle()` runs what's pending.
 - The `TestRuntime` you give it records events in `runtime.events`, so a test can check a failure path.

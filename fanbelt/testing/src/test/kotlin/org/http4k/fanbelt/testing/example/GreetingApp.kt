@@ -12,7 +12,6 @@ import org.http4k.fanbelt.page.PageShell
 import org.http4k.fanbelt.page.Region
 import org.http4k.fanbelt.page.Viewing
 import org.http4k.fanbelt.page.bind
-import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.Workspace
 import org.http4k.lens.Cookies
 import org.http4k.routing.bind
@@ -23,7 +22,7 @@ import org.http4k.template.ViewModel
 
 fun GreetingApp(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppInfra = ::AppInfra): Node {
     val infra = infrastructure(runtime)
-    val workspace = Workspace(Boards(infra), "/{board}")
+    val workspace = Workspace(infra, "/{board}")
 
     val greeting = Region("greeting", renderer, GreetingFeature.greeting) { greeting, who: PersonName -> GreetingView(greeting, who) }
     val page = Page(workspace, Layout(listOf(greeting), renderer, signals = GreetingSignals()) { shell -> GreetingPageView(shell) }, Viewing(person))
@@ -35,8 +34,6 @@ fun GreetingApp(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime)
 
     return Node(workspace.routes(poly(listOf(actions), "/" bind page)), runtime, infra)
 }
-
-fun Boards(infra: AppInfra) = PlainTenancy(infra)
 
 fun personCookie(name: PersonName) = Cookie("person", name.value, path = "/")
 

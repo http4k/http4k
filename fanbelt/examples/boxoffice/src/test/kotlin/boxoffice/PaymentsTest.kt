@@ -2,6 +2,7 @@ package boxoffice
 
 import boxoffice.domain.Actor
 import boxoffice.domain.Layout
+import boxoffice.domain.Opening
 import boxoffice.domain.OrderId
 import boxoffice.domain.OrderStatus.Confirmed
 import boxoffice.domain.OrderStatus.Pending
@@ -9,6 +10,7 @@ import boxoffice.domain.SeatRef
 import boxoffice.domain.ShowSeat
 import boxoffice.feature.BoxOfficeFeature
 import boxoffice.feature.OrdersFeature
+import boxoffice.feature.Theatres
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.http4k.core.Response
@@ -27,11 +29,12 @@ class PaymentsTest {
     private inner class Harness {
         val charged = mutableListOf<String>()
         var answer: Status = OK
-        val tenant = TestTenant(TestRuntime(http = { request ->
+        val runtime = TestRuntime(http = { request ->
             charged += request.form("order").orEmpty()
             Response(answer)
-        }), creating = opening(SHOW to Layout(rows = 8, seatsPerRow = 12)))
-        val boxOffice = BoxOfficeFeature(tenant.runtime.clock, tenant.runtime.random)
+        })
+        val boxOffice = BoxOfficeFeature(runtime.clock, runtime.random)
+        val tenant = TestTenant(runtime, Theatres(boxOffice).open, Actor.System, Opening(mapOf(SHOW to Layout(rows = 8, seatsPerRow = 12))))
         val orders = OrdersFeature(boxOffice, tenant.runtime)
 
         init {

@@ -20,10 +20,10 @@ import org.http4k.routing.sse.bind
 import org.junit.jupiter.api.Test
 
 class WorkspaceTest {
-    private val lists = PlainTenancy(AppInfra(AppRuntime(scheduler = TestScheduler())).apply { start() })
-        .apply { create(TenantId.of("acme")) }
+    private val infra = AppInfra(AppRuntime(scheduler = TestScheduler())).apply { start() }
+        .apply { create(PlainTenancy.create, TenantId.of("acme")) }
 
-    private val workspace = Workspace(lists, "/lists/{list}")
+    private val workspace = Workspace(infra, "/lists/{list}")
 
     private val app = workspace.routes(
         poly(

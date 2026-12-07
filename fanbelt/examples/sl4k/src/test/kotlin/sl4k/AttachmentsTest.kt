@@ -5,7 +5,6 @@ import com.natpryce.hamkrest.equalTo
 import org.http4k.connect.model.Base64Blob
 import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Status.Companion.OK
-import org.http4k.fanbelt.testing.TestTenant
 import org.http4k.fanbelt.testing.Verdict
 import org.junit.jupiter.api.Test
 import sl4k.domain.ChannelName
@@ -27,7 +26,7 @@ class AttachmentsTest {
 
     @Test
     fun `a file that isn't base64, has no contents or has no name is refused`() {
-        val tenant = TestTenant(creating = founding(ChannelName.of("general")))
+        val tenant = TestTeam(ChannelName.of("general"))
         val chat = ChatFeature(tenant.runtime)
 
         with(tenant) {
@@ -39,7 +38,7 @@ class AttachmentsTest {
 
     @Test
     fun `deleting a message leaves no file behind`() {
-        val tenant = TestTenant(creating = founding(ChannelName.of("general")))
+        val tenant = TestTeam(ChannelName.of("general"))
         val chat = ChatFeature(tenant.runtime)
         with(tenant) {
             execute(chat.post, ann, Draft(general, "Hi", listOf(Upload("a.txt", "text/plain", hello))))
@@ -67,7 +66,7 @@ class AttachmentsTest {
 
     @Test
     fun `a message deleted while you were changing it says so`() {
-        val tenant = TestTenant(creating = founding(ChannelName.of("general")))
+        val tenant = TestTeam(ChannelName.of("general"))
         val chat = ChatFeature(tenant.runtime)
         with(tenant) {
             execute(chat.post, ann, Draft(general, "Hi", emptyList()))

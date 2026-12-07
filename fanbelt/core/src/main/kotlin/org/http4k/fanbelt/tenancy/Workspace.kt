@@ -22,6 +22,7 @@ import org.http4k.fanbelt.feature.Rule
 import org.http4k.fanbelt.feature.refusal
 import org.http4k.fanbelt.feature.resets
 import org.http4k.fanbelt.http.Guard
+import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.input.ErrorSignals
 import org.http4k.fanbelt.input.Feedback
 import org.http4k.fanbelt.input.SignalsJson.datastarModel
@@ -38,7 +39,7 @@ import kotlin.reflect.KProperty1
  * Routes each request to its tenant's Scope.
  */
 class Workspace(
-    private val tenancy: Tenancy<*, *>,
+    internal val infra: AppInfra,
     private val template: String,
     private val tenant: (Request) -> TenantId,
     private val root: (TenantId) -> Uri,
@@ -46,14 +47,12 @@ class Workspace(
     /**
      * Takes the tenant from the template's path variable, such as `/{tenant}`.
      */
-    constructor(tenancy: Tenancy<*, *>, template: String) : this(
-        tenancy,
+    constructor(infra: AppInfra, template: String) : this(
+        infra,
         template,
         Path.value(TenantId).of(variableIn(template)),
         { tenant -> Uri.of(variable.replace(template, tenant.value)).appendToPath("/") },
     )
-
-    internal val infra get() = tenancy.infra
 
     fun routes(tenantRoutes: PolyHandler) = poly(template bind knownTenant.then(tenantRoutes))
 
@@ -210,7 +209,7 @@ class Workspace(
 
     internal fun whileExists(scope: Scope, gone: () -> Unit): Subscription = Existence(scope, Existing.tenant, gone)
 
-    private fun known(request: Request) = lensOrNull { tenant(request) }?.let(tenancy::exists) == true
+    private fun known(request: Request) = lensOrNull { tenant(request) }?.let(infra::exists) == true
 
     private val knownTenant = Guard({ Response(NOT_FOUND) }) { it.takeIf(::known) }
 }

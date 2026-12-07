@@ -5,7 +5,6 @@ import com.microsoft.playwright.Playwright
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import features.App
-import features.Spaces
 import features.Viewer
 import features.cursorsIn
 import features.viewerCookie
@@ -14,8 +13,8 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
+import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.TenantId
-import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.fanbelt.testing.eventually
 import org.http4k.fanbelt.testing.playwright.newPage
 import org.http4k.fanbelt.testing.playwright.posting
@@ -36,7 +35,7 @@ class PlaywrightGridDriver(private val storage: DocumentStorage = InMemoryDocume
     private val browser = Http4kBrowser(playwright.chromium().launch(), server.uri())
 
     init {
-        Spaces(infra).create(TenantId.of("acme"))
+        infra.create(PlainTenancy.create, TenantId.of("acme"))
     }
 
     override fun close() {

@@ -22,10 +22,10 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.state.DerivedState
+import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.Tenancy
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.Workspace
-import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.template.ViewModel
 import org.junit.jupiter.api.Test
@@ -37,8 +37,7 @@ class DeletedTenantTest {
     private val scheduler = TestScheduler(Instant.parse("2026-01-01T00:00:00Z"))
     private val infra = AppInfra(AppRuntime(scheduler = scheduler)).apply { start() }
     private val globex = TenantId.of("globex")
-    private val tenancy = companies(infra, acme, globex)
-    private val workspace = Workspace(tenancy, "/{company}", { TenantId.of(it.query("company")!!) }, { Uri.of("/") })
+    private val workspace = Workspace(companies(infra, acme, globex), "/{company}", { TenantId.of(it.query("company")!!) }, { Uri.of("/") })
 
     private val board = DerivedState<Unit, String>("board") { _, _ -> "the board" }
     private val layout = Layout(listOf(Region("board", { """<p id="board">${(it as Shown).text}</p>""" }, board) { text -> Shown(text) }), { (it as Shown).text }) { shell ->
@@ -54,7 +53,7 @@ class DeletedTenantTest {
     fun `deleting a tenant sends its open pages' viewers home and ends their streams`() {
         val stream = watching(page, acme)
 
-        tenancy.delete(acme)
+        infra.delete(PlainTenancy.delete, acme)
         scheduler.runUntilIdle()
 
         assertThat(stream.received, anyElement(containsSubstring("""window.location.assign("/")""")))
@@ -65,7 +64,7 @@ class DeletedTenantTest {
     fun `a deleted tenant's viewers go where their page sends a refused viewer`() {
         val stream = watching(toLobby, acme)
 
-        tenancy.delete(acme)
+        infra.delete(PlainTenancy.delete, acme)
         scheduler.runUntilIdle()
 
         assertThat(stream.received, anyElement(containsSubstring("""window.location.assign("/lobby")""")))
@@ -75,7 +74,7 @@ class DeletedTenantTest {
     fun `deleting a tenant leaves another tenant's pages open`() {
         val stream = watching(page, globex)
 
-        tenancy.delete(acme)
+        infra.delete(PlainTenancy.delete, acme)
         scheduler.runUntilIdle()
 
         assertThat(stream.received.filter { it.contains("window.location.assign") }, isEmpty)
@@ -84,15 +83,15 @@ class DeletedTenantTest {
 
     @Test
     fun `a delete the app rejects leaves the tenant's pages open`() {
-        val refusing = object : Tenancy<Unit, Unit>(infra, {}) {
+        val refusing = object : Tenancy<Unit, Unit>({}) {
             val create by creating { _, _, _: Unit -> Changes.none() }
             val close by deleting { _, _ -> Rejected(FieldName.of("company"), "Not today") }
         }
         val initech = TenantId.of("initech")
-        refusing.create(initech)
-        val stream = watching(Page(Workspace(refusing, "/{company}", { initech }, { Uri.of("/") }), layout), initech)
+        infra.create(refusing.create, initech)
+        val stream = watching(Page(Workspace(infra, "/{company}", { initech }, { Uri.of("/") }), layout), initech)
 
-        refusing.close(initech)
+        infra.delete(refusing.close, initech)
         scheduler.runUntilIdle()
 
         assertThat(stream.closed, equalTo(false))

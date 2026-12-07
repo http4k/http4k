@@ -13,10 +13,10 @@ import java.sql.SQLException
 abstract class SqlTenancyContract : TenancyContract() {
     @Test
     fun `a directory's SQL reads across every tenant, and can't write`() {
-        tenancy.open(acme, "ann", Opening("Midnight Owls", "London"))
-        tenancy.open(globex, "ann", Opening("Hamlet", "Paris"))
+        infra.create(tenancy.open, acme, "ann", Opening("Midnight Owls", "London"))
+        infra.create(tenancy.open, globex, "ann", Opening("Hamlet", "Paris"))
 
-        val counted = tenancy.read(theatres, Theatre::class) { directory ->
+        val counted = infra.read(theatres, Theatre::class) { directory ->
             directory.sql { connection ->
                 connection.prepareStatement("SELECT COUNT(*) FROM theatres WHERE tenant IN (?, ?)").use { query ->
                     query.setString(1, acme.value)
@@ -28,7 +28,7 @@ abstract class SqlTenancyContract : TenancyContract() {
         assertThat(counted, equalTo(2))
 
         assertThat({
-            tenancy.read(theatres, Theatre::class) { directory ->
+            infra.read(theatres, Theatre::class) { directory ->
                 directory.sql { connection ->
                     connection.prepareStatement("DELETE FROM theatres WHERE tenant = ?").use { it.setString(1, acme.value); it.executeUpdate() }
                 }

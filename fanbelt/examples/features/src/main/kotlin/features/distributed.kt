@@ -12,8 +12,8 @@ import org.http4k.fanbelt.presence.redis.RedisPresenceBackend
 import org.http4k.fanbelt.store.exposed.ExposedBackend
 import org.http4k.fanbelt.store.postgres.PostgresDatabase
 import org.http4k.fanbelt.store.postgres.PostgresSchema
+import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.TenantId
-import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.server.Jetty
 import org.http4k.server.uri
 
@@ -29,7 +29,7 @@ fun main() {
     val storage = { runtime: AppRuntime -> ExposedBackend(dataSource, PostgresDatabase(), runtime.events).storage(FeaturesJson) }
     val infra = AppInfra(runtime, RedisTransport(redis), RedisPresenceBackend(redis), ENV, storage)
     val server = App(runtime, { infra }, statusService = statusService.uri()).asServer(Jetty(0)).start()
-    Spaces(infra).create(TenantId.of("demo"))
+    infra.create(PlainTenancy.create, TenantId.of("demo"))
     val ci = StandInCi(Uri.of("http://localhost:${server.port()}/spaces/demo/"))
     Runtime.getRuntime().addShutdownHook(Thread { ci.close(); server.stop(); statusService.stop(); redis.shutdown() })
     println("Fanbelt features on http://localhost:${server.port()}, over Postgres and Redis")

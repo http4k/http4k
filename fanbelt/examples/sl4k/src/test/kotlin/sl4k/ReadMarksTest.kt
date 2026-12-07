@@ -6,7 +6,6 @@ import com.natpryce.hamkrest.equalTo
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.state.reading
 import org.http4k.fanbelt.tenancy.TenantId
-import org.http4k.fanbelt.testing.TestTenant
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.junit.jupiter.api.Test
 import sl4k.domain.ChannelName
@@ -21,7 +20,7 @@ import sl4k.feature.ChatFeature
 class ReadMarksTest {
     @Test
     fun `visiting a channel that doesn't exist leaves no read mark behind`() {
-        val tenant = TestTenant(creating = founding(ChannelName.of("general")))
+        val tenant = TestTeam(ChannelName.of("general"))
         val chat = ChatFeature(tenant.runtime)
         val ann = viewerNamed("ann")
 
@@ -41,7 +40,7 @@ class ReadMarksTest {
         val ann = Viewer(viewerNamed("ann"))
         val bob = Viewer(viewerNamed("bob"))
         val general = ChannelName.of("general")
-        foundTeam(infra, runtime, scope.tenant, general, ChannelName.of("random"))
+        createTeam(infra, runtime, scope.tenant, general, ChannelName.of("random"))
         scope.open(chat.enter, ann, general).close()
         scope.open(chat.enter, bob, general).close()
         runtime.scheduler.runUntilIdle()
@@ -56,7 +55,7 @@ class ReadMarksTest {
 
     @Test
     fun `nothing is new to someone already in the channel, until they leave and more arrives`() {
-        val tenant = TestTenant(creating = founding(ChannelName.of("general")))
+        val tenant = TestTeam(ChannelName.of("general"))
         val chat = ChatFeature(tenant.runtime)
         val ann = Viewer(viewerNamed("ann"))
         val bob = Viewer(viewerNamed("bob"))
@@ -76,7 +75,7 @@ class ReadMarksTest {
 
     @Test
     fun `what arrives after your page last showed the channel stays unread, even before your leaving is noticed`() {
-        val tenant = TestTenant(creating = founding(ChannelName.of("general")))
+        val tenant = TestTeam(ChannelName.of("general"))
         val chat = ChatFeature(tenant.runtime)
         val ann = Viewer(viewerNamed("ann"))
         val bob = Viewer(viewerNamed("bob"))
@@ -95,7 +94,7 @@ class ReadMarksTest {
 
     @Test
     fun `an older page saying it showed less doesn't bring back what you have read`() {
-        val tenant = TestTenant(creating = founding(ChannelName.of("general")))
+        val tenant = TestTeam(ChannelName.of("general"))
         val chat = ChatFeature(tenant.runtime)
         val ann = Viewer(viewerNamed("ann"))
         val bob = Viewer(viewerNamed("bob"))
