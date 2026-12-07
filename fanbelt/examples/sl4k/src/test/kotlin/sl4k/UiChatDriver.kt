@@ -17,7 +17,7 @@ import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.fanbelt.testing.webdriver.attributeAs
 import org.http4k.fanbelt.testing.webdriver.textAs
-import org.http4k.fanbelt.testing.webdriver.toFanBeltBrowser
+import org.http4k.fanbelt.testing.webdriver.toFanbeltBrowser
 import org.http4k.fanbelt.testing.webdriver.verdictAt
 import org.http4k.filter.ClientFilters
 import org.http4k.testing.toHttpHandler
@@ -62,7 +62,7 @@ class UiChatDriver(private val storage: DocumentStorage = InMemoryDocumentStorag
         override val name = Viewer(id).name
 
         private val browser =
-            ClientFilters.SetCookie(viewerCookie(id)).then(node.handler.toHttpHandler()).toFanBeltBrowser(scheduler, listOf(Effects))
+            ClientFilters.SetCookie(viewerCookie(id)).then(node.handler.toHttpHandler()).toFanbeltBrowser(scheduler, listOf(Effects))
         private var on: String? = null
         private var writing = false
         private val windows = mutableMapOf<ChannelName, String>()

@@ -10,7 +10,7 @@ import org.http4k.webdriver.datastar.DatastarPlugin
 import org.http4k.webdriver.datastar.DatastarWebDriver
 import org.openqa.selenium.By
 
-fun HttpHandler.toFanBeltBrowser(
+fun HttpHandler.toFanbeltBrowser(
     scheduler: TestScheduler,
     plugins: List<DatastarPlugin> = emptyList()
 ) = DatastarWebDriver(

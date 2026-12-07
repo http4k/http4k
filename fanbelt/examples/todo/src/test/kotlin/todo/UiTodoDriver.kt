@@ -9,7 +9,7 @@ import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.fanbelt.testing.Verdict
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
-import org.http4k.fanbelt.testing.webdriver.toFanBeltBrowser
+import org.http4k.fanbelt.testing.webdriver.toFanbeltBrowser
 import org.http4k.fanbelt.testing.webdriver.verdictAt
 import org.http4k.testing.toHttpHandler
 import org.openqa.selenium.By
@@ -28,7 +28,7 @@ class UiTodoDriver(private val storage: DocumentStorage = InMemoryDocumentStorag
     override fun user(name: String): User = UiUser()
 
     private inner class UiUser : User {
-        private val browser = app.handler.toHttpHandler().toFanBeltBrowser(scheduler)
+        private val browser = app.handler.toHttpHandler().toFanbeltBrowser(scheduler)
         private var visited = false
         private val correcting = mutableMapOf<TodoTitle, String>()
 
