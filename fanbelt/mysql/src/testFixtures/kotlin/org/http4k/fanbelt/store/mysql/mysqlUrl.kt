@@ -4,6 +4,7 @@ import org.http4k.fanbelt.store.listed
 import org.http4k.fanbelt.store.notes
 import org.http4k.fanbelt.store.stamped
 import org.http4k.fanbelt.store.tagged
+import org.http4k.fanbelt.store.theatres
 import org.http4k.fanbelt.store.whispers
 import org.testcontainers.mysql.MySQLContainer
 import java.sql.DriverManager
@@ -20,7 +21,7 @@ val mysqlUrl: String by lazy {
 }
 
 private fun provision(url: String) = DriverManager.getConnection(url).use { connection ->
-    val tables = listOf(notes, listed, tagged, stamped, whispers)
+    val tables = listOf(notes, listed, tagged, stamped, whispers, theatres)
     connection.createStatement().use { statement ->
         (MySqlSchema.tenants() + tables.flatMap(MySqlSchema::documents) + MySqlSchema.jobs() + MySqlSchema.presence() + MySqlSchema.locks()).forEach(statement::execute)
     }

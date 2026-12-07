@@ -4,6 +4,7 @@ import org.http4k.fanbelt.store.listed
 import org.http4k.fanbelt.store.notes
 import org.http4k.fanbelt.store.stamped
 import org.http4k.fanbelt.store.tagged
+import org.http4k.fanbelt.store.theatres
 import org.http4k.fanbelt.store.whispers
 import org.testcontainers.postgresql.PostgreSQLContainer
 import java.sql.DriverManager
@@ -21,7 +22,7 @@ val postgresUrl: String by lazy {
 }
 
 private fun provision(url: String) = DriverManager.getConnection(url).use { connection ->
-    val tables = listOf(notes, listed, tagged, stamped, whispers)
+    val tables = listOf(notes, listed, tagged, stamped, whispers, theatres)
     connection.createStatement().use { statement ->
         (PostgresSchema.tenants() + tables.flatMap(PostgresSchema::documents) + PostgresSchema.jobs() + PostgresSchema.presence()).forEach(statement::execute)
     }

@@ -12,10 +12,14 @@ import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.state.topic
+import org.http4k.fanbelt.store.Directory
+import org.http4k.fanbelt.store.Identified
 import org.http4k.fanbelt.store.Table
+import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.Tables
 import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.store.first
+import kotlin.reflect.KClass
 
 /**
  * Which tenants exist, and how one is created and deleted. Fanbelt keeps each tenant's row; the app keeps its own facts about a tenant in its own tables.
@@ -55,9 +59,17 @@ class Tenancy<Actor, Input>(
     }
 
     /**
-     * Reads the tenants, as a table across every tenant.
+     * Reads the tenants, across every tenant.
      */
-    fun <R> read(block: (Table<TenantId, Tenant>) -> R): R = infra.storage.read { block(it.globalTables().tenants()) }
+    fun <R> read(block: (Directory<Tenant>) -> R): R = read(Tenants.TABLE, Tenant::class, block)
+
+    /**
+     * Reads one of the app's tables keyed by tenant, across every tenant.
+     */
+    fun <T : Identified<TenantId>, R> read(name: TableName, type: KClass<T>, block: (Directory<T>) -> R): R =
+        infra.storage.read { tenants -> tenants.globalTables().let { global -> block(Directory(global(name, type) { it }, global)) } }
+
+    internal fun exists(tenant: TenantId) = infra.storage.read { it.globalTables().tenants().get(tenant) } != null
 }
 
 /**

@@ -27,6 +27,8 @@ data class Note(override val id: RowId, val topic: String, val author: String?, 
 
 val notes = TableName.of("notes")
 
+val theatres = TableName.of("theatres")
+
 /** Notes read across every tenant, so no other row type may share it. */
 val listed = TableName.of("listed")
 

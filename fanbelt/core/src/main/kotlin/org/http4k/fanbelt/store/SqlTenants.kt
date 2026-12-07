@@ -19,6 +19,8 @@ class SqlTenants(
     override fun tenantTables(tenant: TenantId, key: LockKey?): Tables {
         claim.claim(tenant, key)
         return object : SqlTables {
+            override val tenant = tenant
+
             override fun <ID : Value<*>, T : Identified<ID>> invoke(name: TableName, type: KClass<T>): Table<ID, T> =
                 DocumentTable(json, documents(name), type, tenant, { tenant }) {}
 
@@ -30,7 +32,9 @@ class SqlTenants(
         }
     }
 
-    override fun globalTables() = object : GlobalTables {
+    override fun globalTables(): GlobalTables = object : SqlGlobalTables {
+        override fun <R> sql(block: (Connection) -> R): R = block(connection())
+
         override fun <ID : Value<*>, T : Identified<ID>> invoke(
             name: TableName,
             type: KClass<T>,

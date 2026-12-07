@@ -68,7 +68,7 @@ class BoxOfficeTables(tables: Tables) {
 ```
 
 - **Your migrations create the tables:** the SQL for each `TableName` is in [Schema](#schema). Fanbelt never creates schema.
-- **The `Tables` you're handed is bound to one tenant.** Code can't choose another; a rule or derived state can read which one it is (`ctx.tenant`), to name it to a service outside the app.
+- **The `Tables` you're handed is bound to one tenant.** Code can't choose another. It can read which one it is: `tables.tenant` in a domain, and `ctx.tenant` in a rule or derived state.
 - A `Table` has `page`, `count`, `get`, `first(where, order)`, `insert`, `update`, `delete(id)` and `delete(where)`, which deletes the rows that match: `delete(everything())` deletes them all.
 - **A write may run more than once,** so make no external calls with side effects inside one. A state's read is read-only; writing from it fails.
 
@@ -344,13 +344,34 @@ val workspace = Workspace(theatres, "/theatres/{theatre}")
 - **`create(tenant, actor, input)` creates the tenant, then runs the tenancy's operation in it, as the actor,** to write the tenant's first rows. It gives the new `Tenant`. If the operation rejects, the tenant isn't created. A tenant that exists already is `Rejected` on the field `tenant`, and the operation doesn't run.
 - **`delete(tenant, actor)` runs the tenancy's delete operation in the tenant, as the actor:** pass one as `delete = …`. It takes no input and gives `Unit`, or it rejects. If it doesn't reject, Fanbelt deletes the tenant's row in the same transaction, and with it every row and recorded job the tenant has. A tenant that doesn't exist is `Rejected` on the field `tenant`. With no delete operation, every delete is allowed. Presence expires on its own.
 - **A tenancy with no operations creates and deletes whenever asked:** `Tenancy(infra)`, then `lists.create(id)` and `lists.delete(id)`.
-- **`read { table -> … }`** gives the `Tenant` rows as a `Table` across every tenant: `theatres.read { it.get(tenant) }` is one tenant's row, or `null` when it doesn't exist, and `theatres.read { it.page(after = after, limit = 20) }` gives them oldest first, a page at a time.
+- **`read { tenants -> … }`** pages through the tenants that exist, across every tenant: `theatres.read { it.page(after = after, limit = 20) }` gives them oldest first. See [Listing tenants](#listing-tenants) for the app's own facts.
 - **The tenant is the template's one path variable.** For subdomain or token tenancy, pass both functions: `Workspace(theatres, template, tenant = { request -> … }, root = { tenant -> Uri })`.
 - **`workspace.routes(…)` answers 404** for a tenant that doesn't exist, for pages, routes and streams alike. It reads the tenant's row on every request.
 - **A delete sends the viewers of the tenant's open pages away,** to where the page's `Viewing` sends a refused viewer (`/` unless it names `leaveTo`), and ends their streams.
 - **A scope is only ever handed to you,** never fetched: a job's and a visit's body are given one, as are a Viewing's `onConnect` and a Layout's view, to read once what it shows frozen. Routes bind operations, rules and presence instead. `workspace.uri(request)` is the tenant's root.
 - **`App` creates no tenants;** `main` creates the ones it starts with ([guide step 18](guide.md#step-18-the-app)).
 - **Membership ("not yours") is a rule:** a page names it in its `Viewing`, and a route that reads state binds it. See [Recipe: who may see a page](recipes.md#who-may-see-a-page).
+
+
+### Listing tenants
+
+What the app keeps about a tenant, such as its name, goes in a table of its own with the tenant as each row's id. Each tenant's operations write its row, and the tenancy reads every tenant's row:
+
+```kotlin
+data class Theatre(override val id: TenantId, val name: TheatreName, val city: City) : Identified<TenantId>
+
+// in a tenant
+tables.theatre.insert(Theatre(tables.tenant, opening.name, opening.city))
+tables.theatre.update(tables.tenant) { it.copy(name = name) }
+
+// across every tenant
+theatres.read(THEATRES, Theatre::class) { it.page(Theatre::city eq london, after = after, limit = 20) }
+```
+
+- **`read(name, type) { directory -> … }` reads a table keyed by `TenantId`,** so each tenant has at most one row in it.
+- **A directory only pages,** with the same `where`, order and cursor as a table. A change goes through an operation in its tenant, so open pages show it.
+- **A tenant with no row isn't listed.** `read { … }` lists every tenant.
+- **`directory.sql { connection -> … }`** gives the read's JDBC connection, on SQL storage only, for a query a page can't express. It is bound to no tenant, so a query sees every tenant's rows. The read is read-only.
 
 ## Wiring: `App`
 

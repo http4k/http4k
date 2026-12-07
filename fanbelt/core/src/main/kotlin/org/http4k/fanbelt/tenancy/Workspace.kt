@@ -210,7 +210,7 @@ class Workspace(
 
     internal fun whileExists(scope: Scope, gone: () -> Unit): Subscription = Existence(scope, Existing.tenant, gone)
 
-    private fun known(request: Request) = lensOrNull { tenant(request) }?.let { tenant -> tenancy.read { it.get(tenant) } } != null
+    private fun known(request: Request) = lensOrNull { tenant(request) }?.let(tenancy::exists) == true
 
     private val knownTenant = Guard({ Response(NOT_FOUND) }) { it.takeIf(::known) }
 }

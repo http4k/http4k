@@ -92,6 +92,9 @@ Which tenants exist, and how one is created and deleted. Fanbelt keeps each tena
 **Tenant row**:
 Fanbelt's row for a tenant: its id and when it was created. A tenant exists while its row does. What the app keeps about a tenant, such as its name, is in the app's own tables.
 
+**Directory**:
+A table keyed by tenant, paged across every tenant, to list tenants with what the app keeps about them. It only reads; each tenant's operations write its row.
+
 **Workspace**:
 What finds a request's tenant, from its URL or otherwise.
 

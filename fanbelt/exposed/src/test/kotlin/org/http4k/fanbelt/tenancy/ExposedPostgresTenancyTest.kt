@@ -5,6 +5,6 @@ import org.http4k.fanbelt.store.exposed.ExposedBackend
 import org.http4k.fanbelt.store.postgres.PostgresTestDatabase
 import org.http4k.format.AutoMarshallingJson
 
-class ExposedPostgresTenancyTest : TenancyContract() {
+class ExposedPostgresTenancyTest : SqlTenancyContract() {
     override fun storage(runtime: AppRuntime, json: AutoMarshallingJson<*>) = ExposedBackend(PostgresTestDatabase.dataSource(), PostgresTestDatabase.database, runtime.events).storage(json)
 }

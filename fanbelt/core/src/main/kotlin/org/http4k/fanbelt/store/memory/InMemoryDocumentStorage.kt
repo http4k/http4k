@@ -59,6 +59,8 @@ private class InMemoryTenants(
     override fun tenantTables(tenant: TenantId, key: LockKey?): Tables {
         claim.claim(tenant, key)
         return object : Tables {
+            override val tenant = tenant
+
             override fun <ID : Value<*>, T : Identified<ID>> invoke(name: TableName, type: KClass<T>): Table<ID, T> =
                 InMemoryTable(name, type, { listOf(tenant) }, { tenant }, {})
         }
