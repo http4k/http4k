@@ -12,7 +12,7 @@ import org.http4k.fanbelt.page.PageShell
 import org.http4k.fanbelt.page.Region
 import org.http4k.fanbelt.page.Viewing
 import org.http4k.fanbelt.page.bind
-import org.http4k.fanbelt.tenancy.Tenancy
+import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.Workspace
 import org.http4k.lens.Cookies
 import org.http4k.routing.bind
@@ -36,7 +36,7 @@ fun GreetingApp(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime)
     return Node(workspace.routes(poly(listOf(actions), "/" bind page)), runtime, infra)
 }
 
-fun Boards(infra: AppInfra) = Tenancy(infra)
+fun Boards(infra: AppInfra) = PlainTenancy(infra)
 
 fun personCookie(name: PersonName) = Cookie("person", name.value, path = "/")
 

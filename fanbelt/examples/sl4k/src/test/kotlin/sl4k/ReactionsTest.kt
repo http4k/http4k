@@ -16,10 +16,9 @@ import sl4k.feature.ChatFeature
 class ReactionsTest {
     @Test
     fun `an emoji outside the palette is refused`() {
-        val tenant = TestTenant()
+        val tenant = TestTenant(creating = founding(ChannelName.of("general")))
         val chat = ChatFeature(tenant.runtime)
         val ann = Viewer(viewerNamed("ann"))
-        tenant.foundsTeam(ChannelName.of("general"))
         tenant {
             execute(chat.post, ann, Draft(ChannelName.of("general"), "Shipped it"))
             val message = read(chat.history, Window(ChannelName.of("general"), PAGE))!!.messages.single().id

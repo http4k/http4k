@@ -10,7 +10,7 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.infrastructure.Node
 import org.http4k.fanbelt.page.bind
-import org.http4k.fanbelt.tenancy.Tenancy
+import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.Workspace
 import org.http4k.filter.PolyFilters
 import org.http4k.routing.poly
@@ -46,4 +46,4 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
     return Node(app, runtime, infra)
 }
 
-fun TodoLists(infra: AppInfra) = Tenancy(infra)
+fun TodoLists(infra: AppInfra) = PlainTenancy(infra)

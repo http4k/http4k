@@ -2,18 +2,23 @@ package org.http4k.fanbelt.testing
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
+import com.natpryce.hamkrest.has
+import com.natpryce.hamkrest.throws
 import dev.forkhandles.values.NonBlankStringValueFactory
 import dev.forkhandles.values.StringValue
 import org.http4k.fanbelt.feature.Changes
+import org.http4k.fanbelt.feature.Denied
 import org.http4k.fanbelt.feature.Feature
+import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.store.Identified
 import org.http4k.fanbelt.store.Table
 import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.invoke
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
+import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.Tenancy
 import org.http4k.fanbelt.tenancy.TenantId
-import org.http4k.fanbelt.tenancy.create
+import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.fanbelt.testing.infrastructure.InMemoryCluster
 import org.junit.jupiter.api.Test
 
@@ -27,6 +32,13 @@ class GivenStorageTest {
     private object Board : Feature<Table<PinId, Pin>, Unit>({ tables -> tables(PINS) }) {
         val pin by operation { pins, _, id: String ->
             pins.insert(Pin(PinId.of(id)))
+            Changes.none()
+        }
+    }
+
+    private class Boards(infra: AppInfra) : Tenancy<Table<PinId, Pin>, Unit>(infra, Board) {
+        val start by creating { pins, _, first: String ->
+            pins.insert(Pin(PinId.of(first)))
             Changes.none()
         }
     }
@@ -54,11 +66,23 @@ class GivenStorageTest {
     }
 
     @Test
+    fun `a test tenant is created by the app's creation, when it names one`() {
+        val tenant = TestTenant(creating = { infra, id -> Boards(infra).start(id, "p1") })
+
+        assertThat(tenant { tables { it<PinId, Pin>(PINS).page().items } }, equalTo(listOf(Pin(PinId.of("p1")))))
+    }
+
+    @Test
+    fun `a test tenant whose creation refuses is a mistake in the test`() {
+        assertThat({ TestTenant(creating = { _, _ -> Denied }) }, throws(has(IllegalStateException::message, equalTo("acme wasn't created: Denied"))))
+    }
+
+    @Test
     fun `a cluster's nodes keep their rows in the storage it's given`() {
         val cluster = InMemoryCluster { storage }
 
         val infra = cluster.node()(cluster.runtime).apply { start() }
-        Tenancy(infra).create(TenantId.of("acme"))
+        PlainTenancy(infra).create(TenantId.of("acme"))
 
         infra.scope(TenantId.of("acme")).execute(Board.pin, "p1")
 

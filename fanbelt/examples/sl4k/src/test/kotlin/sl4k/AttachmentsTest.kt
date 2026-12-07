@@ -27,9 +27,8 @@ class AttachmentsTest {
 
     @Test
     fun `a file that isn't base64, has no contents or has no name is refused`() {
-        val tenant = TestTenant()
+        val tenant = TestTenant(creating = founding(ChannelName.of("general")))
         val chat = ChatFeature(tenant.runtime)
-        tenant.foundsTeam(general)
 
         tenant {
             assertThat(execute(chat.post, ann, Draft(general, "Hi", listOf(Upload("a.txt", "text/plain", "%%%")))), equalTo(Verdict.Rejected("That file can't be read")))
@@ -40,9 +39,8 @@ class AttachmentsTest {
 
     @Test
     fun `deleting a message leaves no file behind`() {
-        val tenant = TestTenant()
+        val tenant = TestTenant(creating = founding(ChannelName.of("general")))
         val chat = ChatFeature(tenant.runtime)
-        tenant.foundsTeam(general)
         tenant {
             execute(chat.post, ann, Draft(general, "Hi", listOf(Upload("a.txt", "text/plain", hello))))
             val message = read(chat.history, Window(general, PAGE))!!.messages.single().id
@@ -69,9 +67,8 @@ class AttachmentsTest {
 
     @Test
     fun `a message deleted while you were changing it says so`() {
-        val tenant = TestTenant()
+        val tenant = TestTenant(creating = founding(ChannelName.of("general")))
         val chat = ChatFeature(tenant.runtime)
-        tenant.foundsTeam(general)
         tenant {
             execute(chat.post, ann, Draft(general, "Hi", emptyList()))
             val message = read(chat.history, Window(general, PAGE))!!.messages.single().id

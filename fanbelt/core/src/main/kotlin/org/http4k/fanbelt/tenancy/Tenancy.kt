@@ -1,5 +1,9 @@
 package org.http4k.fanbelt.tenancy
 
+import org.http4k.fanbelt.events.reported
+import org.http4k.fanbelt.feature.Access
+import org.http4k.fanbelt.feature.ActorKey
+import org.http4k.fanbelt.feature.Allowed
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Denied
 import org.http4k.fanbelt.feature.Feature
@@ -7,10 +11,13 @@ import org.http4k.fanbelt.feature.Hidden
 import org.http4k.fanbelt.feature.Operation
 import org.http4k.fanbelt.feature.OperationName
 import org.http4k.fanbelt.feature.Outcome
-import org.http4k.fanbelt.feature.Refused
 import org.http4k.fanbelt.feature.Rejected
+import org.http4k.fanbelt.feature.Rule
+import org.http4k.fanbelt.feature.declared
+import org.http4k.fanbelt.feature.found
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.input.FieldName
+import org.http4k.fanbelt.state.Tracker
 import org.http4k.fanbelt.state.topic
 import org.http4k.fanbelt.store.Directory
 import org.http4k.fanbelt.store.Identified
@@ -22,29 +29,13 @@ import org.http4k.fanbelt.store.first
 import kotlin.reflect.KClass
 
 /**
- * Which tenants exist, and how one is created and deleted. Fanbelt keeps each tenant's row; the app keeps its own facts about a tenant in its own tables.
+ * Which tenants exist, and how one is created and deleted. Its creations and deletions run in the tenant over the domain, as a feature's operations do, and Fanbelt keeps the tenant's row around them.
  */
-class Tenancy<Actor, Input>(
-    internal val infra: AppInfra,
-    private val create: Operation<Actor, Input, *>,
-    private val delete: Operation<Actor, Unit, Unit> = deleteAlways(),
-) {
+abstract class Tenancy<Domain, Actor : Any>(internal val infra: AppInfra, private val domain: (Tables) -> Domain) {
     /**
-     * Creates the tenant, then runs the create operation in it, as the actor, to write its first facts.
+     * A tenancy over the feature's domain, so its creations and deletions share the feature's rules.
      */
-    fun create(tenant: TenantId, actor: Actor, input: Input): Outcome<Tenant> = infra.scope(tenant).execute(createUnlessExists, actor, input)
-
-    /**
-     * Runs the delete operation in the tenant, as the actor, then deletes the tenant and all its rows.
-     */
-    fun delete(tenant: TenantId, actor: Actor): Outcome<Unit> {
-        val scope = infra.scope(tenant)
-        return scope.execute(delete, actor, Unit) { tables, _ ->
-            val tenants = tables.tenants()
-            if (tenants.get(tenant) == null) throw Refused(Rejected(FieldName.of("tenant"), "$tenant doesn't exist"))
-            tenants.delete(tenant)
-        }.also { if (it is Changes) scope.bus.publish(Existing.tenant.topic()) }
-    }
+    constructor(infra: AppInfra, feature: Feature<Domain, Actor>) : this(infra, feature.domain)
 
     /**
      * Reads the tenants, across every tenant.
@@ -59,31 +50,130 @@ class Tenancy<Actor, Input>(
 
     internal fun exists(tenant: TenantId) = infra.storage.read { it.globalTables().tenants().get(tenant) } != null
 
-    private val createUnlessExists = Operation<Actor, Input, Tenant>(create.name, create.key) { tracker, actor, input ->
-        val tenants = tracker.tables.tenants()
-        if (tenants.get(tracker.tenant) != null) return@Operation Rejected(FieldName.of("tenant"), "${tracker.tenant} already exists")
-        val created = Tenant(tracker.tenant, infra.runtime.clock.instant()).also(tenants::insert)
-        when (val decided = create.decide(tracker, actor, input)) {
-            is Changes -> Changes.of(decided.topics, created)
-            is Rejected -> decided
-            Denied -> Denied
-            Hidden -> Hidden
-        }
+    /**
+     * A creation with no rule.
+     */
+    protected fun <Input> creating(decide: (Domain, Actor, Input) -> Outcome<*>) =
+        creating<Input, Unit>({ null }, { _, _, _ -> }) { domain, actor, input, _ -> decide(domain, actor, input) }
+
+    /**
+     * A creation guarded by a rule on a key taken from its input.
+     */
+    protected fun <Input, Key : Any, Found> creating(
+        rule: Rule<Actor, Key, Found>,
+        key: (Input) -> Key,
+        decide: (Domain, Actor, Input, Found) -> Outcome<*>,
+    ) = creating({ input -> key(input).reported() }, { tracker, actor, input -> rule.found(tracker, ActorKey(actor, key(input))) }, decide)
+
+    /**
+     * A creation guarded by a rule keyed on the whole input.
+     */
+    protected fun <Input : Any, Found> creating(
+        rule: Rule<Actor, Input, Found>,
+        decide: (Domain, Actor, Input, Found) -> Outcome<*>,
+    ) = creating(rule, { it }, decide)
+
+    /**
+     * A creation guarded by a rule on the actor alone.
+     */
+    @JvmName("creatingForUnitRule")
+    protected fun <Input, Found> creating(
+        rule: Rule<Actor, Unit, Found>,
+        decide: (Domain, Actor, Input, Found) -> Outcome<*>,
+    ) = creating(rule, { _: Input -> }, decide)
+
+    /**
+     * A creation with no input, guarded by a rule on the actor alone.
+     */
+    @JvmName("creatingWithNoInput")
+    protected fun <Found> creating(
+        rule: Rule<Actor, Unit, Found>,
+        decide: (Domain, Actor, Found) -> Outcome<*>,
+    ) = creating(rule, { _: Unit -> }) { domain, actor, _, found -> decide(domain, actor, found) }
+
+    /**
+     * A deletion with no rule. It allows the delete or refuses it, and names no topics: the tenant's jobs and pages go with it.
+     */
+    protected fun deleting(decide: (Domain, Actor) -> Access<Unit>) =
+        deleting<Unit>({ _, _ -> }) { domain, actor, _ -> decide(domain, actor) }
+
+    /**
+     * A deletion guarded by a rule on the actor alone.
+     */
+    protected fun <Found> deleting(rule: Rule<Actor, Unit, Found>, decide: (Domain, Actor, Found) -> Access<Unit>) =
+        deleting({ tracker, actor -> rule.found(tracker, ActorKey(actor, Unit)) }, decide)
+
+    private fun <Input, Found> creating(
+        key: (Input) -> Any?,
+        found: (Tracker, Actor, Input) -> Found,
+        decide: (Domain, Actor, Input, Found) -> Outcome<*>,
+    ) = declared { name ->
+        Creation(infra, Operation<Actor, Input, Tenant>(OperationName.of(name), key) { tracker, actor, input ->
+            val allowed = found(tracker, actor, input)
+            val tenants = tracker.tables.tenants()
+            if (tenants.get(tracker.tenant) != null) return@Operation Rejected(FieldName.of("tenant"), "${tracker.tenant} already exists")
+            val created = Tenant(tracker.tenant, infra.runtime.clock.instant()).also(tenants::insert)
+            when (val decided = decide(domain(tracker.tables), actor, input, allowed)) {
+                is Changes -> Changes.of(decided.topics, created)
+                is Rejected -> decided
+                Denied -> Denied
+                Hidden -> Hidden
+            }
+        })
+    }
+
+    private fun <Found> deleting(found: (Tracker, Actor) -> Found, decide: (Domain, Actor, Found) -> Access<Unit>) = declared { name ->
+        Deletion(infra, Operation<Actor, Unit, Unit>(OperationName.of(name), { null }) { tracker, actor, _ ->
+            val allowed = found(tracker, actor)
+            val tenants = tracker.tables.tenants()
+            if (tenants.get(tracker.tenant) == null) return@Operation Rejected(FieldName.of("tenant"), "${tracker.tenant} doesn't exist")
+            when (val access = decide(domain(tracker.tables), actor, allowed)) {
+                is Allowed -> Changes.none().also { tenants.delete(tracker.tenant) }
+                is Rejected -> access
+                Denied -> Denied
+                Hidden -> Hidden
+            }
+        })
     }
 }
 
 /**
- * A tenancy whose tenants are created and deleted whenever asked.
+ * A way to create a tenant, declared on a tenancy.
  */
-fun Tenancy(infra: AppInfra): Tenancy<Unit, Unit> = Tenancy(infra, createOnly)
+class Creation<Actor, Input> internal constructor(private val infra: AppInfra, private val operation: Operation<Actor, Input, Tenant>) {
+    /**
+     * Creates the tenant, then runs the creation in it, as the actor, to write its first facts.
+     */
+    operator fun invoke(tenant: TenantId, actor: Actor, input: Input): Outcome<Tenant> = infra.scope(tenant).execute(operation, actor, input)
+}
 
-fun Tenancy<Unit, Unit>.create(tenant: TenantId) = create(tenant, Unit, Unit)
+operator fun <Input> Creation<Unit, Input>.invoke(tenant: TenantId, input: Input) = invoke(tenant, Unit, input)
 
-fun Tenancy<Unit, Unit>.delete(tenant: TenantId) = delete(tenant, Unit)
+operator fun Creation<Unit, Unit>.invoke(tenant: TenantId) = invoke(tenant, Unit, Unit)
 
-private val createOnly = Operation<Unit, Unit, Unit>(OperationName.of("create"), { null }) { _, _, _ -> Changes.of(emptySet(), Unit) }
+/**
+ * A way to delete a tenant, declared on a tenancy.
+ */
+class Deletion<Actor> internal constructor(private val infra: AppInfra, private val operation: Operation<Actor, Unit, Unit>) {
+    /**
+     * Runs the deletion in the tenant, as the actor, then deletes the tenant and all its rows.
+     */
+    operator fun invoke(tenant: TenantId, actor: Actor): Outcome<Unit> {
+        val scope = infra.scope(tenant)
+        return scope.execute(operation, actor, Unit).also { if (it is Changes) scope.bus.publish(Existing.tenant.topic()) }
+    }
+}
 
-private fun <Actor> deleteAlways() = Operation<Actor, Unit, Unit>(OperationName.of("delete"), { null }, { _, _, _ -> Changes.of(emptySet(), Unit) })
+operator fun Deletion<Unit>.invoke(tenant: TenantId) = invoke(tenant, Unit)
+
+/**
+ * A tenancy with nothing to do as a tenant comes or goes: `create(tenant)` and `delete(tenant)`.
+ */
+class PlainTenancy(infra: AppInfra) : Tenancy<Unit, Unit>(infra, {}) {
+    val create by creating { _, _, _: Unit -> Changes.none() }
+
+    val delete by deleting { _, _ -> Allowed(Unit) }
+}
 
 private fun Tables.tenants() = this(Tenants.TABLE, Tenant::class)
 

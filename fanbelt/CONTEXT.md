@@ -87,7 +87,7 @@ The browser's small pieces of state, such as a field's text or an error, declare
 An isolated customer space: a theatre, a team, an organisation. Code is always in exactly one, and can't choose another. It exists from when it's created until it's deleted. Fanbelt keeps its row; the app's operations decide what's in it.
 
 **Tenancy**:
-Which tenants exist, and how one is created and deleted. Fanbelt keeps each tenant's row; the app's operations decide what's in a tenant. Deleting a tenant removes all its rows and closes its open pages.
+Which tenants exist, and how one is created and deleted. Declared as a feature is: its creations write a tenant's first facts and can name jobs, and its deletions allow or refuse. Fanbelt keeps each tenant's row. Deleting a tenant removes all its rows and closes its open pages.
 
 **Tenant row**:
 Fanbelt's row for a tenant: its id and when it was created. A tenant exists while its row does. What the app keeps about a tenant, such as its name, is in the app's own tables.

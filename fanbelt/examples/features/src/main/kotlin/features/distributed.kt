@@ -13,7 +13,7 @@ import org.http4k.fanbelt.store.exposed.ExposedBackend
 import org.http4k.fanbelt.store.postgres.PostgresDatabase
 import org.http4k.fanbelt.store.postgres.PostgresSchema
 import org.http4k.fanbelt.tenancy.TenantId
-import org.http4k.fanbelt.tenancy.create
+import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.server.Jetty
 import org.http4k.server.uri
 

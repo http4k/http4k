@@ -2,7 +2,6 @@ package boxoffice.feature
 
 import boxoffice.domain.Actor
 import boxoffice.domain.Header
-import boxoffice.domain.Opening
 import boxoffice.domain.SeatMap
 import boxoffice.domain.SeatView
 import boxoffice.domain.ShowId
@@ -20,7 +19,6 @@ import java.time.Clock
 import java.util.Random
 
 class BoxOfficeFeature(clock: Clock, random: Random) : Feature<BoxOffice, Actor>({ tables -> BoxOffice(BoxOfficeTables(tables), clock, random) }) {
-    val open by operation { boxOffice, _, opening: Opening -> Changes.of(emptySet(), boxOffice.open(opening)) }
 
     val shows by state { boxOffice -> boxOffice.shows() }
     val bookings by state(ShowId) { boxOffice, id -> boxOffice.bookings(id) }

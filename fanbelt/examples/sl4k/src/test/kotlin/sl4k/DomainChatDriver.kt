@@ -39,13 +39,12 @@ import sl4k.store.ChatTables
 import java.time.Duration
 
 class DomainChatDriver : ChatDriver {
-    private val tenant = TestTenant(TestRuntime(http = fakeSites))
+    private val tenant = TestTenant(TestRuntime(http = fakeSites), creating = founding(ChannelName.of("general"), ChannelName.of("random")))
     private val chat = ChatFeature(tenant.runtime)
     private val general = ChannelName.of("general")
 
     init {
         tenant.runs(chat.unfurling.unfurl)
-        tenant.foundsTeam(general, ChannelName.of("random"))
     }
 
     override fun teammate(name: String): Teammate = DomainTeammate(viewerNamed(name))

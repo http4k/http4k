@@ -3,7 +3,9 @@ package org.http4k.fanbelt.testing
 import dev.forkhandles.values.Value
 import org.http4k.config.Environment.Companion.EMPTY
 import org.http4k.fanbelt.bus.Subscription
+import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Operation
+import org.http4k.fanbelt.feature.Outcome
 import org.http4k.fanbelt.feature.Visit
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
@@ -17,9 +19,10 @@ import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.Tables
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.Acts
-import org.http4k.fanbelt.tenancy.Tenancy
+import org.http4k.fanbelt.tenancy.PlainTenancy
+import org.http4k.fanbelt.tenancy.Tenant
 import org.http4k.fanbelt.tenancy.TenantId
-import org.http4k.fanbelt.tenancy.create
+import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import java.time.Duration
@@ -28,9 +31,15 @@ import java.time.Instant
 /**
  * Drives features for one tenant in a test, without HTTP.
  */
-class TestTenant(private val infra: AppInfra, tenant: TenantId = TenantId.of("acme")) {
-    constructor(runtime: TestRuntime = TestRuntime(), storage: (AppRuntime) -> DocumentStorage = { InMemoryDocumentStorage() }) :
-        this(AppInfra(runtime, env = EMPTY, storage = storage).apply { start() }.also { Tenancy(it).create(TenantId.of("acme")) })
+class TestTenant(private val infra: AppInfra, tenant: TenantId = ACME) {
+    /**
+     * A test tenant, `acme`, on an app of its own, created by [creating]: by default with nothing in it.
+     */
+    constructor(
+        runtime: TestRuntime = TestRuntime(),
+        creating: (AppInfra, TenantId) -> Outcome<Tenant> = { infra, tenant -> PlainTenancy(infra).create(tenant) },
+        storage: (AppRuntime) -> DocumentStorage = { InMemoryDocumentStorage() },
+    ) : this(AppInfra(runtime, env = EMPTY, storage = storage).apply { start() }.also { infra -> created(creating(infra, ACME)) })
 
     private val scope = infra.scope(tenant)
 
@@ -140,3 +149,7 @@ class TestTenant(private val infra: AppInfra, tenant: TenantId = TenantId.of("ac
         return now
     }
 }
+
+private val ACME = TenantId.of("acme")
+
+private fun created(outcome: Outcome<Tenant>) = check(outcome is Changes) { "$ACME wasn't created: $outcome" }

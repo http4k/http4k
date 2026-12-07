@@ -21,10 +21,9 @@ import sl4k.feature.ChatFeature
 class ReadMarksTest {
     @Test
     fun `visiting a channel that doesn't exist leaves no read mark behind`() {
-        val tenant = TestTenant()
+        val tenant = TestTenant(creating = founding(ChannelName.of("general")))
         val chat = ChatFeature(tenant.runtime)
         val ann = viewerNamed("ann")
-        tenant.foundsTeam(ChannelName.of("general"))
 
         tenant {
             open(chat.enter, Viewer(ann), ChannelName.of("nowhere")).close()
@@ -57,12 +56,11 @@ class ReadMarksTest {
 
     @Test
     fun `nothing is new to someone already in the channel, until they leave and more arrives`() {
-        val tenant = TestTenant()
+        val tenant = TestTenant(creating = founding(ChannelName.of("general")))
         val chat = ChatFeature(tenant.runtime)
         val ann = Viewer(viewerNamed("ann"))
         val bob = Viewer(viewerNamed("bob"))
         val general = ChannelName.of("general")
-        tenant.foundsTeam(general)
         tenant {
             val visit = open(chat.enter, ann, general)
 
@@ -78,12 +76,11 @@ class ReadMarksTest {
 
     @Test
     fun `what arrives after your page last showed the channel stays unread, even before your leaving is noticed`() {
-        val tenant = TestTenant()
+        val tenant = TestTenant(creating = founding(ChannelName.of("general")))
         val chat = ChatFeature(tenant.runtime)
         val ann = Viewer(viewerNamed("ann"))
         val bob = Viewer(viewerNamed("bob"))
         val general = ChannelName.of("general")
-        tenant.foundsTeam(general)
         tenant {
             val visit = open(chat.enter, ann, general)
             execute(chat.post, bob, Draft(general, "Hello"))
@@ -98,12 +95,11 @@ class ReadMarksTest {
 
     @Test
     fun `an older page saying it showed less doesn't bring back what you have read`() {
-        val tenant = TestTenant()
+        val tenant = TestTenant(creating = founding(ChannelName.of("general")))
         val chat = ChatFeature(tenant.runtime)
         val ann = Viewer(viewerNamed("ann"))
         val bob = Viewer(viewerNamed("bob"))
         val general = ChannelName.of("general")
-        tenant.foundsTeam(general)
         tenant {
             execute(chat.post, bob, Draft(general, "Hello"))
             execute(chat.post, bob, Draft(general, "Still there?"))

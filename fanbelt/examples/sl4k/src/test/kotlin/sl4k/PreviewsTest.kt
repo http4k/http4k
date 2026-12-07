@@ -30,13 +30,12 @@ class PreviewsTest {
         val tenant = TestTenant(TestRuntime(http = { request: Request ->
             fetched += request.uri.toString()
             sites(request)
-        }))
+        }), creating = founding(ChannelName.of("general")))
         val chat = ChatFeature(tenant.runtime)
         val previews = chat.unfurling
 
         init {
             tenant.runs(previews.unfurl)
-            tenant.foundsTeam(ChannelName.of("general"))
         }
 
         fun row() = tenant { read(previews.previews, message().id) }

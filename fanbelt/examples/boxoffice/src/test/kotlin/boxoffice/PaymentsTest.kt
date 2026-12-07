@@ -2,7 +2,6 @@ package boxoffice
 
 import boxoffice.domain.Actor
 import boxoffice.domain.Layout
-import boxoffice.domain.Opening
 import boxoffice.domain.OrderId
 import boxoffice.domain.OrderStatus.Confirmed
 import boxoffice.domain.OrderStatus.Pending
@@ -31,13 +30,12 @@ class PaymentsTest {
         val tenant = TestTenant(TestRuntime(http = { request ->
             charged += request.form("order").orEmpty()
             Response(answer)
-        }))
+        }), creating = opening(SHOW to Layout(rows = 8, seatsPerRow = 12)))
         val boxOffice = BoxOfficeFeature(tenant.clock, tenant.random)
         val orders = OrdersFeature(boxOffice, tenant.runtime)
 
         init {
             tenant.runs(orders.charge)
-            tenant { given(boxOffice.open, Actor.System, Opening(mapOf(SHOW to Layout(rows = 8, seatsPerRow = 12)))) }
         }
 
         fun checkedOut(): OrderId = tenant {

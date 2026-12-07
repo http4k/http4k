@@ -16,10 +16,10 @@ import org.http4k.core.body.form
 import org.http4k.core.with
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.store.Cursor
-import org.http4k.fanbelt.tenancy.Tenancy
+import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.Workspace
-import org.http4k.fanbelt.tenancy.create
+import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.lens.location
 import org.http4k.routing.RoutingHttpHandler
 import org.http4k.routing.bind
@@ -28,7 +28,7 @@ import org.http4k.template.TemplateRenderer
 import org.http4k.template.ViewModel
 import org.http4k.template.viewModel
 
-fun HomeRoutes(spaces: Tenancy<Unit, Unit>, workspace: Workspace, renderer: TemplateRenderer): RoutingHttpHandler {
+fun HomeRoutes(spaces: PlainTenancy, workspace: Workspace, renderer: TemplateRenderer): RoutingHttpHandler {
     val html = Body.viewModel(renderer, TEXT_HTML).toLens()
     fun home(status: Status, typed: String = "", error: String? = null, after: Cursor? = null): Response {
         val page = spaces.read { it.page(after = after, limit = PAGE) }

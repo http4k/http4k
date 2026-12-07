@@ -200,7 +200,7 @@ abstract class Feature<Domain, Actor : Any>(internal val domain: (Tables) -> Dom
     }
 }
 
-private fun <S> declared(build: (String) -> S) =
+internal fun <S> declared(build: (String) -> S) =
     PropertyDelegateProvider<Any?, ReadOnlyProperty<Any?, S>> { _, property ->
         val declared = build(property.name)
         ReadOnlyProperty { _, _ -> declared }

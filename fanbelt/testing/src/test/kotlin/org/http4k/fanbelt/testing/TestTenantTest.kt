@@ -17,9 +17,9 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.state.StateContext
-import org.http4k.fanbelt.tenancy.Tenancy
+import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.TenantId
-import org.http4k.fanbelt.tenancy.create
+import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -128,7 +128,7 @@ class TestTenantTest {
         val app = AppInfra(runtime).apply { start() }
         val globex = TenantId.of("globex")
         val auction = Auction(AtomicReference("open"), publishes = true)
-        Tenancy(app).create(globex)
+        PlainTenancy(app).create(globex)
         val attached = TestTenant(app, globex)
         attached { read(auction.lot) }
 

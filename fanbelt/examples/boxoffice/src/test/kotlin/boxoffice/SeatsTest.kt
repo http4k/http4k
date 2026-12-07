@@ -2,7 +2,6 @@ package boxoffice
 
 import boxoffice.domain.Actor
 import boxoffice.domain.Layout
-import boxoffice.domain.Opening
 import boxoffice.domain.SeatRef
 import boxoffice.domain.ShowSeat
 import boxoffice.feature.BoxOfficeFeature
@@ -13,12 +12,8 @@ import org.http4k.fanbelt.testing.Verdict
 import org.junit.jupiter.api.Test
 
 class SeatsTest {
-    private val tenant = TestTenant()
+    private val tenant = TestTenant(creating = opening(SHOW to Layout(rows = 2, seatsPerRow = 3)))
     private val boxOffice = BoxOfficeFeature(tenant.clock, tenant.random)
-
-    init {
-        tenant { given(boxOffice.open, Actor.System, Opening(mapOf(SHOW to Layout(rows = 2, seatsPerRow = 3)))) }
-    }
 
     @Test
     fun `a well-formed seat the show doesn't have can't be reserved`() {

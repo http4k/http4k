@@ -25,7 +25,7 @@ import org.http4k.fanbelt.state.DerivedState
 import org.http4k.fanbelt.tenancy.Tenancy
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.Workspace
-import org.http4k.fanbelt.tenancy.delete
+import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.template.ViewModel
 import org.junit.jupiter.api.Test
@@ -84,16 +84,15 @@ class DeletedTenantTest {
 
     @Test
     fun `a delete the app rejects leaves the tenant's pages open`() {
-        val refusing = Tenancy<Unit, Unit>(
-            infra,
-            Operation(OperationName.of("create"), { null }) { _, _, _ -> Changes.of(emptySet(), Unit) },
-            Operation(OperationName.of("close"), { null }) { _, _, _ -> Rejected(FieldName.of("company"), "Not today") },
-        )
+        val refusing = object : Tenancy<Unit, Unit>(infra, {}) {
+            val create by creating { _, _, _: Unit -> Changes.none() }
+            val close by deleting { _, _ -> Rejected(FieldName.of("company"), "Not today") }
+        }
         val initech = TenantId.of("initech")
-        refusing.create(initech, Unit, Unit)
+        refusing.create(initech)
         val stream = watching(Page(Workspace(refusing, "/{company}", { initech }, { Uri.of("/") }), layout), initech)
 
-        refusing.delete(initech, Unit)
+        refusing.close(initech)
         scheduler.runUntilIdle()
 
         assertThat(stream.closed, equalTo(false))

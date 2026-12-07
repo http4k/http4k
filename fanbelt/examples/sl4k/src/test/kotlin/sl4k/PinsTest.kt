@@ -18,11 +18,10 @@ import sl4k.feature.ChatFeature
 class PinsTest {
     @Test
     fun `a reply can't be pinned`() {
-        val tenant = TestTenant()
+        val tenant = TestTenant(creating = founding(ChannelName.of("general")))
         val chat = ChatFeature(tenant.runtime)
         val ann = Viewer(viewerNamed("ann"))
         val general = ChannelName.of("general")
-        tenant.foundsTeam(general)
 
         tenant {
             execute(chat.post, ann, Draft(general, "Shipped it"))
