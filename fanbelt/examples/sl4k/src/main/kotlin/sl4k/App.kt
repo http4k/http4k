@@ -37,7 +37,8 @@ fun App(
     runtime: AppRuntime = AppRuntime(),
     openTelemetry: OpenTelemetry = GlobalOpenTelemetry.get(),
     infrastructure: (AppRuntime) -> AppInfra = ::AppInfra,
-): Node {
+): Sl4k {
+    val runtime = runtime.traced(openTelemetry)
     val infra = infrastructure(runtime)
     val chat = ChatFeature(runtime)
     val workspace = Workspace(infra, "/teams/{team}")
@@ -56,7 +57,12 @@ fun App(
         .then(ReportFailures(runtime.events))
         .then(poly(home, workspace.routes(Authenticated(principal, refused) { it.viewerId()?.let(::Viewer) }.then(oneTeam))))
 
-    return Node(app, runtime, infra, jobs)
+    return Sl4k(Node(app, runtime, infra, jobs), infra)
 }
+
+/**
+ * A running sl4k: its node, and the infra it built, for creating teams.
+ */
+class Sl4k(val node: Node, val infra: AppInfra)
 
 private val refused: HttpHandler = { Response(SEE_OTHER).location(Uri.of("/")) }

@@ -20,7 +20,7 @@ class TransactionEventsTest {
         override val locks = InProcessLocks()
         override fun <R> write(work: (Tenants) -> R): R = error("storage is down")
     }
-    private val http = App(runtime) { AppInfra(it) { brokenStorage } }.handler.http!!
+    private val http = App(runtime) { AppInfra(it) { brokenStorage } }.node.handler.http!!
 
     @Test
     fun `a request that fails is reported with the status it was answered with`() {

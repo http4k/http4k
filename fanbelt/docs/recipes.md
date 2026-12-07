@@ -240,25 +240,35 @@ Add `AddActingUser` in `runtime.withEvents(…)`, and put `RememberActingUser` o
 
 ## Tracing with OpenTelemetry
 
-Mark each event with the current trace, and trace each outbound call, where the runtime is built. Then trace each request at the edge. This is from the [sl4k example](../examples/sl4k):
+Mark each event with the current trace, and trace each outbound call, in the runtime. Then trace each request at the edge. `App` builds the infra from the traced runtime, and returns it beside the node for `main` and tests. This is from the [sl4k example](../examples/sl4k):
 
 ```kotlin
 fun AppRuntime.traced(openTelemetry: OpenTelemetry): AppRuntime =
     withEvents(EventFilters.AddOpenTelemetryTraces().then(events))
         .withHttp(ClientFilters.OpenTelemetryTracing(openTelemetry).then(http))
 
-// main
-val openTelemetry = GlobalOpenTelemetry.get()
-val runtime = AppRuntime().traced(openTelemetry)
-val infra = AppInfra(runtime)
+class Sl4k(val node: Node, val infra: AppInfra)
 
-// App
-val app = PolyFilters.OpenTelemetryTracing(openTelemetry)
-    .then(PolyFilters.ReportTransaction(runtime.events))
-    .then(…)
+fun App(
+    runtime: AppRuntime = AppRuntime(),
+    openTelemetry: OpenTelemetry = GlobalOpenTelemetry.get(),
+    infrastructure: (AppRuntime) -> AppInfra = ::AppInfra,
+): Sl4k {
+    val runtime = runtime.traced(openTelemetry)
+    val infra = infrastructure(runtime)
+    …
+    val app = PolyFilters.OpenTelemetryTracing(openTelemetry)
+        .then(PolyFilters.ReportTransaction(runtime.events))
+        .then(…)
+    return Sl4k(Node(app, runtime, infra, jobs), infra)
+}
+
+// main
+val sl4k = App(AppRuntime()) { AppInfra(it, RedisTransport(redis), RedisPresenceBackend(redis), ENV) }
+Teams(sl4k.infra.runtime).create(sl4k.infra, demo, Founding(channels))
 ```
 
-- **Build the infra from the traced runtime,** so the events of operations, redraws and storage are marked too.
+- **Build the infra from the traced runtime,** so the events of operations, redraws and storage are marked too. A `main` or test that builds its own infra and passes `{ infra }` loses the decoration.
 - **Put the tracing filter outermost,** so the request's own event, and every event it raises, is in its trace.
 - **A page stream is one span,** from when the browser connects until the stream closes.
 - **Gotcha:** only events raised on the request's thread carry its trace. Redraws and jobs run on the scheduler, so their events carry none, and a job's outbound call starts a trace of its own.

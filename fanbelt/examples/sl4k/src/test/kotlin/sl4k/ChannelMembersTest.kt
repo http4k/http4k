@@ -13,7 +13,6 @@ import org.http4k.events.MetadataEvent
 import org.http4k.fanbelt.feature.Hidden
 import org.http4k.fanbelt.feature.OperationName
 import org.http4k.fanbelt.feature.OperationRefused
-import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.state.StateName
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.TestTenant
@@ -29,13 +28,13 @@ import sl4k.web.viewerCookie
 
 class ChannelMembersTest {
     private val runtime = TestRuntime()
-    private val infra = AppInfra(runtime)
-    private val node = App(runtime) { infra }.apply { start() }
+    private val sl4k = App(runtime)
+    private val node = sl4k.node.apply { start() }
     private val http = node.handler.http!!
     private val bob = viewerCookie(viewerNamed("bob"))
     private val acme = TenantId.of("acme")
 
-    private val tenant = TestTenant(infra, acme).apply { given(Teams(runtime).create, Founding(listOf(ChannelName.of("general")))) }
+    private val tenant = TestTenant(sl4k.infra, acme).apply { given(Teams(runtime).create, Founding(listOf(ChannelName.of("general")))) }
 
     init {
         tenant.given(ChatFeature(runtime).create, Viewer(viewerNamed("ann")), NewChannel("secret", private = true))
