@@ -24,6 +24,11 @@ val postgresUrl: String by lazy {
 private fun provision(url: String) = DriverManager.getConnection(url).use { connection ->
     val tables = listOf(notes, listed, tagged, stamped, whispers, theatres)
     connection.createStatement().use { statement ->
-        (PostgresSchema.tenants() + tables.flatMap(PostgresSchema::documents) + PostgresSchema.jobs() + PostgresSchema.presence()).forEach(statement::execute)
+        (PostgresSchema.tenants() + tables.flatMap(PostgresSchema::documents) + PostgresSchema.jobs() + PostgresSchema.presence() + LEDGER).forEach(statement::execute)
     }
 }
+
+/**
+ * A table of the app's own, which refers to its tenant.
+ */
+private const val LEDGER = "CREATE TABLE IF NOT EXISTS ledger (tenant VARCHAR(100) NOT NULL REFERENCES fanbelt_tenants (tenant) ON DELETE CASCADE, entry VARCHAR(100) NOT NULL)"

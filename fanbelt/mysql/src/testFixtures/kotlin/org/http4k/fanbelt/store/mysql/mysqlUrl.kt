@@ -23,6 +23,12 @@ val mysqlUrl: String by lazy {
 private fun provision(url: String) = DriverManager.getConnection(url).use { connection ->
     val tables = listOf(notes, listed, tagged, stamped, whispers, theatres)
     connection.createStatement().use { statement ->
-        (MySqlSchema.tenants() + tables.flatMap(MySqlSchema::documents) + MySqlSchema.jobs() + MySqlSchema.presence() + MySqlSchema.locks()).forEach(statement::execute)
+        (MySqlSchema.tenants() + tables.flatMap(MySqlSchema::documents) + MySqlSchema.jobs() + MySqlSchema.presence() + MySqlSchema.locks() + LEDGER).forEach(statement::execute)
     }
 }
+
+/**
+ * A table of the app's own, which refers to its tenant.
+ */
+private const val LEDGER = "CREATE TABLE IF NOT EXISTS ledger (tenant VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, entry VARCHAR(100) NOT NULL, " +
+    "CONSTRAINT ledger_tenant FOREIGN KEY (tenant) REFERENCES fanbelt_tenants (tenant) ON DELETE CASCADE)"
