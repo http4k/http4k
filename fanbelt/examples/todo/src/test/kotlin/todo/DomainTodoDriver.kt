@@ -1,13 +1,23 @@
 package todo
 
+import org.http4k.fanbelt.infrastructure.AppRuntime
+import org.http4k.fanbelt.store.DocumentStorage
+import org.http4k.fanbelt.store.Tables
+import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.testing.TestTenant
 import todo.domain.TodoTitle
 import todo.feature.TodoFeature
+import todo.feature.Todos
+import todo.store.DocumentTodos
+import java.util.Random
 
-class DomainTodoDriver : TodoDriver {
-    private val tenant = TestTenant().apply { given(PlainTenancy.create) }
-    private val todo = TodoFeature(tenant.runtime.random)
+class DomainTodoDriver(
+    todos: (Tables, Random) -> Todos = ::DocumentTodos,
+    storage: (AppRuntime) -> DocumentStorage = { InMemoryDocumentStorage() },
+) : TodoDriver {
+    private val tenant = TestTenant(storage = storage).apply { given(PlainTenancy.create) }
+    private val todo = TodoFeature(tenant.runtime.random, todos)
 
     override fun user(name: String): User = DomainUser()
 

@@ -10,22 +10,26 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.infrastructure.Node
 import org.http4k.fanbelt.page.bind
+import org.http4k.fanbelt.store.Tables
 import org.http4k.fanbelt.tenancy.Workspace
 import org.http4k.filter.PolyFilters
 import org.http4k.routing.poly
 import org.http4k.template.HandlebarsTemplates
 import todo.feature.TodoFeature
+import todo.feature.Todos
+import todo.store.DocumentTodos
 import todo.web.HomeRoutes
 import todo.web.TodoPage
 import todo.web.TodoRoutes
+import java.util.Random
 
-fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppInfra = ::AppInfra): Node {
+fun App(runtime: AppRuntime = AppRuntime(), todos: (Tables, Random) -> Todos = ::DocumentTodos, infrastructure: (AppRuntime) -> AppInfra = ::AppInfra): Node {
     val runtime = runtime.withEvents(
         EventFilters.AddTimestamp(runtime.clock).then(runtime.events)
     )
     val infra = infrastructure(runtime)
 
-    val todo = TodoFeature(runtime.random)
+    val todo = TodoFeature(runtime.random, todos)
     val workspace = Workspace(infra, "/lists/{list}")
     val renderer = HandlebarsTemplates().CachingClasspath()
 

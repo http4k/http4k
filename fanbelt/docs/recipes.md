@@ -251,7 +251,7 @@ Anything the server renders from goes in the URL instead.
 
 ## Your own SQL tables
 
-For joins, aggregates or a table another system owns, use your own tables inside the operation's transaction. `tables.sql { }` gives the tenant and the JDBC connection, on SQL storage only.
+For joins, aggregates or a table another system owns, use your own tables inside the operation's transaction. `tables.sql { }` gives the tenant and the JDBC connection, on SQL storage only. The [todo example](../examples/todo)'s `SqlTodos` keeps its todos this way, in raw JDBC.
 
 ```kotlin
 object RoomStats : TenantTable("room_stats") {

@@ -5,12 +5,12 @@ import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.feature.orElse
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.state.topic
+import org.http4k.fanbelt.store.Tables
 import todo.domain.TodoId
 import todo.domain.todoTitle
-import todo.store.TodoTables
 import java.util.Random
 
-class TodoFeature(random: Random) : Feature<Todos, Unit>({ tables -> Todos(TodoTables(tables), random) }) {
+class TodoFeature(random: Random, todos: (Tables, Random) -> Todos) : Feature<Todos, Unit>({ tables -> todos(tables, random) }) {
     val list by state { it.all() }
 
     val add by operation { todos, _, raw: String ->

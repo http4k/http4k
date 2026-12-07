@@ -1,20 +1,20 @@
 package todo.feature
 
-import dev.forkhandles.values.random
 import todo.domain.Todo
 import todo.domain.TodoId
 import todo.domain.TodoTitle
-import todo.store.TodoTables
-import java.util.Random
 
-class Todos(private val tables: TodoTables, private val random: Random) {
-    fun all() = tables.todos.page().items
+/**
+ * Where a list's todos are kept: Fanbelt's document table, or the app's own SQL table.
+ */
+interface Todos {
+    fun all(): List<Todo>
 
-    fun add(title: TodoTitle) = tables.todos.insert(Todo(TodoId.random(random), title))
+    fun add(title: TodoTitle)
 
-    fun toggle(id: TodoId) = tables.todos.update(id) { it.copy(done = !it.done) }
+    fun toggle(id: TodoId)
 
-    fun rename(id: TodoId, title: TodoTitle) = tables.todos.update(id) { it.copy(title = title) }
+    fun rename(id: TodoId, title: TodoTitle)
 
-    fun delete(id: TodoId) = tables.todos.delete(id)
+    fun delete(id: TodoId)
 }
