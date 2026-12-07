@@ -40,8 +40,8 @@ fun AutoMappingConfiguration<Moshi.Builder>.withFanbeltMappings(): AutoMappingCo
     value(StateName)
     value(TableName)
     value(TenantId)
-    value(VisitName)
     value(Topic)
+    value(VisitName)
     text(BiDiMapping(Refusal::class.java, { listOf(Hidden, Denied).first { refusal -> refusal.label() == it } }, Refusal::label))
 })
 
