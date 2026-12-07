@@ -76,7 +76,7 @@ abstract class Tenancy<Domain, Actor : Any>(private val domain: (Tables) -> Doma
      * A deletion with no rule. It allows the delete or refuses it, and names no topics: the tenant's jobs and pages go with it.
      */
     protected fun deleting(decide: (Domain, Actor) -> Access<Unit>) =
-        deleting<Unit>({ _, _ -> }) { domain, actor, _ -> decide(domain, actor) }
+        deleting({ _, _ -> }) { domain, actor, _ -> decide(domain, actor) }
 
     /**
      * A deletion guarded by a rule on the actor alone.
