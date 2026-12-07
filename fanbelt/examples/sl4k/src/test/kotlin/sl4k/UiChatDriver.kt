@@ -39,14 +39,14 @@ import java.time.Duration
 class UiChatDriver(private val storage: DocumentStorage = InMemoryDocumentStorage()) : ChatDriver {
     private val scheduler = TestScheduler()
     private val runtime = TestRuntime(scheduler, http = fakeSites)
-    private val sl4k = App(runtime) { AppInfra(it) { storage } }
-    private val node = sl4k.node
+    private val infra = AppInfra(runtime) { storage }
+    private val node = App(runtime) { infra }
     private val tenant: TestTenant
     private val general = ChannelName.of("general")
 
     init {
         node.start()
-        tenant = TestTenant(sl4k.infra, TenantId.of("acme")).apply { given(Teams(runtime).create, Founding(listOf(general, ChannelName.of("random")))) }
+        tenant = TestTenant(infra, TenantId.of("acme")).apply { given(Teams(runtime).create, Founding(listOf(general, ChannelName.of("random")))) }
     }
 
     override fun teammate(name: String): Teammate = UiTeammate(viewerNamed(name))

@@ -28,8 +28,10 @@ import org.http4k.routing.static
 import org.http4k.template.HandlebarsTemplates
 import sl4k.domain.Viewer
 import sl4k.feature.ChatFeature
+import sl4k.feature.Teams
 import sl4k.web.ChatRoutes
 import sl4k.web.EnsureViewer
+import sl4k.web.FoundTeam
 import sl4k.web.principal
 import sl4k.web.viewerId
 
@@ -37,7 +39,7 @@ fun App(
     runtime: AppRuntime = AppRuntime(),
     openTelemetry: OpenTelemetry = GlobalOpenTelemetry.get(),
     infrastructure: (AppRuntime) -> AppInfra = ::AppInfra,
-): Sl4k {
+): Node {
     val runtime = runtime.traced(openTelemetry)
     val infra = infrastructure(runtime)
     val chat = ChatFeature(runtime)
@@ -49,6 +51,7 @@ fun App(
     val home = poly(
         "/public" bind static(ResourceLoader.Classpath("public")),
         EnsureViewer(runtime.random).then("/" bind GET to { Response(SEE_OTHER).location(workspace.uri(TenantId.of("demo"))) }),
+        FoundTeam(workspace, Teams(runtime)),
     )
 
     val app = PolyFilters.OpenTelemetryTracing(openTelemetry)
@@ -57,12 +60,7 @@ fun App(
         .then(ReportFailures(runtime.events))
         .then(poly(home, workspace.routes(Authenticated(principal, refused) { it.viewerId()?.let(::Viewer) }.then(oneTeam))))
 
-    return Sl4k(Node(app, runtime, infra, jobs), infra)
+    return Node(app, runtime, infra, jobs)
 }
-
-/**
- * A running sl4k: its node, and the infra it built, for creating teams.
- */
-class Sl4k(val node: Node, val infra: AppInfra)
 
 private val refused: HttpHandler = { Response(SEE_OTHER).location(Uri.of("/")) }

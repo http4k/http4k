@@ -7,6 +7,7 @@ import org.http4k.core.Method.POST
 import org.http4k.core.Request
 import org.http4k.core.cookie.Cookie
 import org.http4k.core.cookie.cookie
+import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.TestTenant
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
@@ -34,12 +35,12 @@ fun TestTenant.bookmarkNamed(title: String) = chat { tables -> tables.bookmarks.
 class ChatApp(sites: HttpHandler = fakeSites, openTelemetry: OpenTelemetry = OpenTelemetry.noop()) {
     val scheduler = TestScheduler()
     private val recording = TestRuntime(scheduler, http = sites)
-    private val sl4k = App(recording, openTelemetry)
-    val node = sl4k.node.apply { start() }
+    private val infra = AppInfra(recording.traced(openTelemetry))
+    val node = App(recording, openTelemetry) { infra }.apply { start() }
     val events get() = recording.events.toList()
     val http = node.handler.toHttpHandler()
 
-    val tenant = TestTenant(sl4k.infra, acme).apply { given(Teams(recording).create, Founding(listOf(ChannelName.of("general")))) }
+    val tenant = TestTenant(infra, acme).apply { given(Teams(recording).create, Founding(listOf(ChannelName.of("general")))) }
 
     fun post(path: String, cookie: Cookie, body: String) = http(datastarPost(path, cookie, body))
 

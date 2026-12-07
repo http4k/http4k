@@ -52,8 +52,8 @@ class PlaywrightChatDriver(private val storage: DocumentStorage = InMemoryDocume
     private val pump = scheduler.pumping()
     private val clock = scheduler.clock
     private val runtime = AppRuntime(clock = clock, scheduler = scheduler, http = fakeSites)
-    private val sl4k = App(runtime) { AppInfra(it) { storage } }
-    private val server = sl4k.node.asServer(Jetty(0))
+    private val infra = AppInfra(runtime) { storage }
+    private val server = App(runtime) { infra }.asServer(Jetty(0))
     private val tenant: TestTenant
     private val playwright = Playwright.create()
     private val browser: Http4kBrowser
@@ -61,7 +61,7 @@ class PlaywrightChatDriver(private val storage: DocumentStorage = InMemoryDocume
 
     init {
         server.start()
-        tenant = TestTenant(sl4k.infra, TenantId.of("acme")).apply { given(Teams(runtime).create, Founding(listOf(general, ChannelName.of("random")))) }
+        tenant = TestTenant(infra, TenantId.of("acme")).apply { given(Teams(runtime).create, Founding(listOf(general, ChannelName.of("random")))) }
         browser = Http4kBrowser(playwright.chromium().launch(), server.uri())
     }
 
