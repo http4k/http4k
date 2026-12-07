@@ -13,10 +13,10 @@ import sl4k.feature.TeamsFeature
  * Founds a team on the infra an app runs on.
  */
 fun foundTeam(infra: AppInfra, runtime: AppRuntime, team: TenantId, vararg channels: ChannelName) {
-    Teams(infra, runtime).create(team, Unit, Founding(team, channels.toList()))
+    Teams(infra, runtime).create(team, Unit, Founding(channels.toList()))
 }
 
 /**
  * Founds the test tenant's team.
  */
-fun TestTenant.foundsTeam(vararg channels: ChannelName) = this { given(TeamsFeature(runtime).found, Founding(id, channels.toList())) }
+fun TestTenant.foundsTeam(vararg channels: ChannelName) = this { given(TeamsFeature(runtime).found, Founding(channels.toList())) }

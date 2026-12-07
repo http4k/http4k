@@ -13,7 +13,7 @@ fun main() {
     val infra = AppInfra(runtime)
     val statusService = StandInStatusService().start()
     val server = App(runtime, { infra }, statusService = statusService.uri()).asServer(Jetty(0)).start()
-    Spaces(infra).create(Space(TenantId.of("demo"), runtime.clock.instant()))
+    Spaces(infra).create(TenantId.of("demo"))
     StandInCi(Uri.of("http://localhost:${server.port()}/spaces/demo/"))
     println("Fanbelt features on http://localhost:${server.port()}")
 }

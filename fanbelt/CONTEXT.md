@@ -84,13 +84,13 @@ The browser's small pieces of state, such as a field's text or an error, declare
 ## Running it
 
 **Tenant**:
-An isolated customer space: a theatre, a team, an organisation. Code is always in exactly one, and can't choose another. It exists from when it's created until it's deleted, and Fanbelt keeps that record; the app's operations decide what's in it.
+An isolated customer space: a theatre, a team, an organisation. Code is always in exactly one, and can't choose another. It exists from when it's created until it's deleted. Fanbelt keeps its row; the app's operations decide what's in it.
 
 **Tenancy**:
-Which tenants exist, and how one is created and deleted. Fanbelt keeps the record; the app's operations decide what's in a tenant. Deleting a tenant removes all its rows and closes its open pages.
+Which tenants exist, and how one is created and deleted. Fanbelt keeps each tenant's row; the app's operations decide what's in a tenant. Deleting a tenant removes all its rows and closes its open pages.
 
-**Tenant record**:
-What the app keeps about a tenant as a whole, such as its name, with the tenant's id. A tenant exists while its record does.
+**Tenant row**:
+Fanbelt's row for a tenant: its id and when it was created. A tenant exists while its row does. What the app keeps about a tenant, such as its name, is in the app's own tables.
 
 **Workspace**:
 What finds a request's tenant, from its URL or otherwise.

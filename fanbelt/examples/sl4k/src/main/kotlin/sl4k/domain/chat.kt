@@ -22,7 +22,6 @@ import org.http4k.fanbelt.feature.check
 import org.http4k.fanbelt.feature.orElse
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.store.Identified
-import org.http4k.fanbelt.tenancy.TenantId
 import java.net.URI
 import java.time.Duration
 import java.time.Instant
@@ -195,14 +194,9 @@ data class Seen(val channel: ChannelName, val count: Int)
 data class ReadMark(override val id: Reader, val count: Int, val channel: ChannelName = id.channel, val member: ViewerId = id.member) : Identified<Reader>
 
 /**
- * A chat's tenant record.
- */
-data class Team(override val id: TenantId, val foundedAt: Instant) : Identified<TenantId>
-
-/**
  * A team to found, with the channels it opens with.
  */
-data class Founding(val team: TenantId, val channels: List<ChannelName>)
+data class Founding(val channels: List<ChannelName>)
 
 enum class PreviewState { Pending, Ready }
 

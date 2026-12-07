@@ -10,8 +10,6 @@ import dev.forkhandles.values.notBlank
 import org.http4k.fanbelt.feature.check
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.store.Identified
-import org.http4k.fanbelt.tenancy.TenantId
-import java.time.Instant
 import java.util.UUID
 
 class TodoId private constructor(value: UUID) : UUIDValue(value) {
@@ -23,7 +21,5 @@ class TodoTitle private constructor(value: String) : StringValue(value) {
 }
 
 data class Todo(override val id: TodoId, val title: TodoTitle, val done: Boolean = false) : Identified<TodoId>
-
-data class TodoList(override val id: TenantId, val createdAt: Instant) : Identified<TenantId>
 
 fun todoTitle(raw: String, field: FieldName = FieldName.of("title")) = field.check(TodoTitle, raw, "Title can't be blank or longer than 200 characters")

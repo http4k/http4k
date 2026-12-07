@@ -12,9 +12,7 @@ import org.http4k.fanbelt.page.PageShell
 import org.http4k.fanbelt.page.Region
 import org.http4k.fanbelt.page.Viewing
 import org.http4k.fanbelt.page.bind
-import org.http4k.fanbelt.store.Identified
 import org.http4k.fanbelt.tenancy.Tenancy
-import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.Workspace
 import org.http4k.lens.Cookies
 import org.http4k.routing.bind
@@ -38,9 +36,7 @@ fun GreetingApp(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime)
     return Node(workspace.routes(poly(listOf(actions), "/" bind page)), runtime, infra)
 }
 
-data class Board(override val id: TenantId) : Identified<TenantId>
-
-fun Boards(infra: AppInfra) = Tenancy<Board>(infra)
+fun Boards(infra: AppInfra) = Tenancy(infra)
 
 fun personCookie(name: PersonName) = Cookie("person", name.value, path = "/")
 

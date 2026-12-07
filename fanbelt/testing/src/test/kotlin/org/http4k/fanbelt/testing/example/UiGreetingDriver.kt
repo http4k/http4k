@@ -20,7 +20,7 @@ class UiGreetingDriver : GreetingDriver {
     private val node = GreetingApp(runtime) { infra }.apply { start() }
 
     init {
-        Boards(infra).create(Board(TenantId.of("acme")))
+        Boards(infra).create(TenantId.of("acme"))
     }
 
     override fun visitor(name: String): Visitor = object : Visitor {

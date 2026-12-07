@@ -15,9 +15,7 @@ import org.http4k.fanbelt.tenancy.Workspace
 import org.http4k.filter.PolyFilters
 import org.http4k.routing.poly
 import org.http4k.template.HandlebarsTemplates
-import todo.domain.TodoList
 import todo.feature.TodoFeature
-import todo.store.TodoTables
 import todo.web.HomeRoutes
 import todo.web.TodoPage
 import todo.web.TodoRoutes
@@ -38,7 +36,7 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
         "/" bind TodoPage(workspace, todo, renderer),
     )
 
-    val home = poly(HomeRoutes(lists, workspace, renderer, runtime.clock))
+    val home = poly(HomeRoutes(lists, workspace, renderer))
 
     val app = PolyFilters.Compression(ContentEncoding.Brotli())
         .then(PolyFilters.ReportTransaction(runtime.events))
@@ -48,4 +46,4 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
     return Node(app, runtime, infra)
 }
 
-fun TodoLists(infra: AppInfra) = Tenancy<TodoList>(infra)
+fun TodoLists(infra: AppInfra) = Tenancy(infra)

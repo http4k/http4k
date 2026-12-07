@@ -11,7 +11,6 @@ import dev.forkhandles.values.notBlank
 import dev.forkhandles.values.regex
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.store.Identified
-import org.http4k.fanbelt.tenancy.TenantId
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -58,9 +57,7 @@ data class Booking(override val id: ShowSeat, val fan: ViewerId, val expiresAt: 
     fun holdsSeatAt(now: Instant) = order != null || now < expiresAt
 }
 
-data class Theatre(override val id: TenantId, val openedAt: Instant) : Identified<TenantId>
-
-data class Opening(val theatre: TenantId, val shows: Map<ShowTitle, Layout>)
+data class Opening(val shows: Map<ShowTitle, Layout>)
 
 data class SeatView(val seat: SeatRef, val reservedBy: ViewerId?)
 

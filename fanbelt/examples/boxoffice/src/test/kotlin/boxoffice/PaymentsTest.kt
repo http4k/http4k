@@ -37,7 +37,7 @@ class PaymentsTest {
 
         init {
             tenant.runs(orders.charge)
-            tenant { given(boxOffice.open, Actor.System, Opening(tenant.id, mapOf(SHOW to Layout(rows = 8, seatsPerRow = 12)))) }
+            tenant { given(boxOffice.open, Actor.System, Opening(mapOf(SHOW to Layout(rows = 8, seatsPerRow = 12)))) }
         }
 
         fun checkedOut(): OrderId = tenant {

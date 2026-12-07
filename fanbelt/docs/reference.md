@@ -331,30 +331,22 @@ poly(home, workspace.routes(identified.then(oneTheatre)))
 ## Tenancy
 
 ```kotlin
-data class Theatre(override val id: TenantId, val openedAt: Instant) : Identified<TenantId>
-
 val open by operation { boxOffice, _, opening: Opening -> Changes.of(emptySet(), boxOffice.open(opening)) }
 
-// in BoxOffice, whose tables have `val theatre = tables.record(Theatre::class)`
-fun open(opening: Opening): Theatre {
-    val theatre = Theatre(opening.theatre, clock.instant()).also(tables.theatre::insert)
-    opening.shows.forEach { (title, layout) -> tables.shows.insert(Show(ShowId.random(random), title, layout)) }
-    return theatre
-}
-
 val theatres = Tenancy(infra, boxOffice.open)
-theatres.create(demo, Actor.System, Opening(demo, mapOf(title to layout)))
+theatres.create(demo, Actor.System, Opening(mapOf(title to layout)))
 theatres.delete(demo, Actor.System)
 val workspace = Workspace(theatres, "/theatres/{theatre}")
 ```
 
-- **A tenant exists while its tenant record does.** The record is a row of the app's own, with the tenant as its id. Fanbelt keeps it in the `fanbelt_tenants` table. Every row of the tenant's belongs to its record: in SQL, each document table and `fanbelt_jobs` refer to it (see [Schema](#schema)).
-- **`create(tenant, actor, input)` runs the tenancy's operation in the new tenant, as the actor.** The operation inserts the tenant's record through `tables.record(Theatre::class)`, before any other row, then writes the tenant's first rows and gives the record as its result. Or it rejects. A tenant that exists already is `Rejected` on the field `tenant`, and its operation doesn't run. An operation that doesn't keep a record with the tenant as its id throws `IllegalArgumentException`, and creates nothing.
-- **`delete(tenant, actor)` runs the tenancy's delete operation in the tenant, as the actor:** pass one as `delete = …`. It takes no input and gives `Unit`, or it rejects. If it doesn't reject, Fanbelt deletes the tenant's record in the same transaction, and with it every row and recorded job the tenant has. A tenant that doesn't exist is `Rejected` on the field `tenant`. With no delete operation, every delete is allowed. Presence expires on its own.
-- **A tenancy with no operations keeps the record it's given:** `Tenancy<TodoList>(infra)`, then `lists.create(TodoList(id, now))` and `lists.delete(id)`.
-- **`read { table -> … }`** gives the records as a `Table` across every tenant, with the tenant as each record's id: `theatres.read { it.get(tenant) }` is one tenant's record, or `null` when it doesn't exist, and `theatres.read { it.page(after = after, limit = 20) }` gives them oldest first, a page at a time. Inside a tenant, `scope.read(theatres.record)` is its record.
+- **A tenant exists while its `Tenant` row does.** Fanbelt keeps the row, with the tenant's id and when it was created, in the `fanbelt_tenants` table. Every row of the tenant's belongs to it: in SQL, each document table and `fanbelt_jobs` refer to it (see [Schema](#schema)).
+- **What the app keeps about a tenant goes in the app's own tables,** such as a theatre's name. Its operations change it, and its states read it, so open pages show each change.
+- **`create(tenant, actor, input)` creates the tenant, then runs the tenancy's operation in it, as the actor,** to write the tenant's first rows. It gives the new `Tenant`. If the operation rejects, the tenant isn't created. A tenant that exists already is `Rejected` on the field `tenant`, and the operation doesn't run.
+- **`delete(tenant, actor)` runs the tenancy's delete operation in the tenant, as the actor:** pass one as `delete = …`. It takes no input and gives `Unit`, or it rejects. If it doesn't reject, Fanbelt deletes the tenant's row in the same transaction, and with it every row and recorded job the tenant has. A tenant that doesn't exist is `Rejected` on the field `tenant`. With no delete operation, every delete is allowed. Presence expires on its own.
+- **A tenancy with no operations creates and deletes whenever asked:** `Tenancy(infra)`, then `lists.create(id)` and `lists.delete(id)`.
+- **`read { table -> … }`** gives the `Tenant` rows as a `Table` across every tenant: `theatres.read { it.get(tenant) }` is one tenant's row, or `null` when it doesn't exist, and `theatres.read { it.page(after = after, limit = 20) }` gives them oldest first, a page at a time.
 - **The tenant is the template's one path variable.** For subdomain or token tenancy, pass both functions: `Workspace(theatres, template, tenant = { request -> … }, root = { tenant -> Uri })`.
-- **`workspace.routes(…)` answers 404** for a tenant that doesn't exist, for pages, routes and streams alike. It reads the record on every request.
+- **`workspace.routes(…)` answers 404** for a tenant that doesn't exist, for pages, routes and streams alike. It reads the tenant's row on every request.
 - **A delete sends the viewers of the tenant's open pages away,** to where the page's `Viewing` sends a refused viewer (`/` unless it names `leaveTo`), and ends their streams.
 - **A scope is only ever handed to you,** never fetched: a job's and a visit's body are given one, as are a Viewing's `onConnect` and a Layout's view, to read once what it shows frozen. Routes bind operations, rules and presence instead. `workspace.uri(request)` is the tenant's root.
 - **`App` creates no tenants;** `main` creates the ones it starts with ([guide step 18](guide.md#step-18-the-app)).
@@ -415,12 +407,12 @@ The rest (indexes, poolers, proxies, locking, presence leases) is in [Recipe: pr
 
 ### Schema
 
-Fanbelt never creates schema. Your migrations run this SQL, and each statement runs again safely. For migrations written in Kotlin, `PostgresSchema` and `MySqlSchema` give the same statements: `tenants()`, `documents(name)`, `jobs()`, `presence()`, and on MySQL `locks()`. Create `fanbelt_tenants` first: every document table and `fanbelt_jobs` refers to it, so a tenant's rows are deleted with its record.
+Fanbelt never creates schema. Your migrations run this SQL, and each statement runs again safely. For migrations written in Kotlin, `PostgresSchema` and `MySqlSchema` give the same statements: `tenants()`, `documents(name)`, `jobs()`, `presence()`, and on MySQL `locks()`. Create `fanbelt_tenants` first: every document table and `fanbelt_jobs` refers to it, so a tenant's rows are deleted with it.
 
 **Postgres:**
 
 ```sql
--- fanbelt_tenants, the tenant records
+-- fanbelt_tenants, the tenants
 CREATE TABLE IF NOT EXISTS fanbelt_tenants (tenant VARCHAR(100) NOT NULL UNIQUE, id TEXT NOT NULL, seq BIGSERIAL NOT NULL, doc JSONB NOT NULL, PRIMARY KEY (tenant, id));
 CREATE INDEX IF NOT EXISTS fanbelt_tenants_tenant_seq ON fanbelt_tenants (tenant, seq);
 
@@ -439,7 +431,7 @@ CREATE TABLE IF NOT EXISTS fanbelt_presence (key TEXT NOT NULL, connection VARCH
 **MySQL:**
 
 ```sql
--- fanbelt_tenants, the tenant records
+-- fanbelt_tenants, the tenants
 CREATE TABLE IF NOT EXISTS fanbelt_tenants (tenant VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id_hash BINARY(32) AS (UNHEX(SHA2(id, 256))) STORED NOT NULL, seq BIGINT NOT NULL AUTO_INCREMENT, doc JSON NOT NULL, PRIMARY KEY (tenant, id_hash), UNIQUE KEY fanbelt_tenants_seq (seq), KEY fanbelt_tenants_tenant_seq (tenant, seq), KEY fanbelt_tenants_tenant_id (tenant, id(255)), UNIQUE KEY fanbelt_tenants_tenant (tenant));
 
 -- A document table, one for each TableName: here `orders`

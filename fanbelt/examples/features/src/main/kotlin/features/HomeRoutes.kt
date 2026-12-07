@@ -27,9 +27,8 @@ import org.http4k.routing.routes
 import org.http4k.template.TemplateRenderer
 import org.http4k.template.ViewModel
 import org.http4k.template.viewModel
-import java.time.Clock
 
-fun HomeRoutes(spaces: Tenancy<Unit, Space, Space>, workspace: Workspace, renderer: TemplateRenderer, clock: Clock): RoutingHttpHandler {
+fun HomeRoutes(spaces: Tenancy<Unit, Unit>, workspace: Workspace, renderer: TemplateRenderer): RoutingHttpHandler {
     val html = Body.viewModel(renderer, TEXT_HTML).toLens()
     fun home(status: Status, typed: String = "", error: String? = null, after: Cursor? = null): Response {
         val page = spaces.read { it.page(after = after, limit = PAGE) }
@@ -43,7 +42,7 @@ fun HomeRoutes(spaces: Tenancy<Unit, Space, Space>, workspace: Workspace, render
             val typed = request.form("space").orEmpty()
             when (val space = TenantId.parseOrNull(typed.trim())) {
                 null -> home(BAD_REQUEST, typed, "A space name is letters, digits, - and _ (up to 100)")
-                else -> when (spaces.create(Space(space, clock.instant()))) {
+                else -> when (spaces.create(space)) {
                     is Changes -> Response(SEE_OTHER).location(workspace.uri(space))
                     else -> home(CONFLICT, typed, "That name is taken")
                 }

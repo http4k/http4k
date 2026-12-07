@@ -1,7 +1,6 @@
 package org.http4k.fanbelt.store
 
 import dev.forkhandles.values.Value
-import org.http4k.fanbelt.tenancy.TenantId
 import kotlin.reflect.KClass
 
 /**
@@ -12,8 +11,3 @@ interface Tables {
 }
 
 inline operator fun <ID : Value<*>, reified T : Identified<ID>> Tables.invoke(name: TableName) = this(name, T::class)
-
-/**
- * The tenant's record, with the tenant as its id. A create operation inserts it before any other row of the tenant's.
- */
-fun <Record : Identified<TenantId>> Tables.record(type: KClass<Record>): Table<TenantId, Record> = this(Tenants.TABLE, type)

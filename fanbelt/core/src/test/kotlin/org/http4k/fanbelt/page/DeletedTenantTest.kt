@@ -8,7 +8,6 @@ import com.natpryce.hamkrest.isEmpty
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
 import org.http4k.core.Uri
-import org.http4k.fanbelt.Company
 import org.http4k.fanbelt.acme
 import org.http4k.fanbelt.companies
 import org.http4k.fanbelt.connect
@@ -23,7 +22,6 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.state.DerivedState
-import org.http4k.fanbelt.store.record
 import org.http4k.fanbelt.tenancy.Tenancy
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.Workspace
@@ -86,9 +84,9 @@ class DeletedTenantTest {
 
     @Test
     fun `a delete the app rejects leaves the tenant's pages open`() {
-        val refusing = Tenancy<Unit, Unit, Company>(
+        val refusing = Tenancy<Unit, Unit>(
             infra,
-            Operation(OperationName.of("create"), { null }) { tracker, _, _ -> Changes.of(emptySet(), Company(TenantId.of("initech")).also(tracker.tables.record(Company::class)::insert)) },
+            Operation(OperationName.of("create"), { null }) { _, _, _ -> Changes.of(emptySet(), Unit) },
             Operation(OperationName.of("close"), { null }) { _, _, _ -> Rejected(FieldName.of("company"), "Not today") },
         )
         val initech = TenantId.of("initech")

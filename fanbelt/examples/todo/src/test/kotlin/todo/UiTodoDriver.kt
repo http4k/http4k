@@ -13,9 +13,7 @@ import org.http4k.fanbelt.testing.webdriver.verdictAt
 import org.http4k.testing.toHttpHandler
 import org.openqa.selenium.By
 import org.openqa.selenium.WebElement
-import todo.domain.TodoList
 import todo.domain.TodoTitle
-import java.time.Instant.ofEpochMilli
 
 class UiTodoDriver(private val storage: DocumentStorage = InMemoryDocumentStorage()) : TodoDriver {
     private val scheduler = TestScheduler()
@@ -23,7 +21,7 @@ class UiTodoDriver(private val storage: DocumentStorage = InMemoryDocumentStorag
     private val infra = AppInfra(runtime) { storage }
     private val app = App(runtime) { infra }.apply {
         start()
-        TodoLists(infra).create(TodoList(TenantId.of("acme"), ofEpochMilli(0)))
+        TodoLists(infra).create(TenantId.of("acme"))
     }
 
     override fun user(name: String): User = UiUser()

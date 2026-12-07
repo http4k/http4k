@@ -20,7 +20,7 @@ class PlaywrightGreetingDriver : GreetingDriver, AutoCloseable {
     private val server = GreetingApp(runtime) { infra }.asServer(Jetty(0)).start()
 
     init {
-        Boards(infra).create(Board(TenantId.of("acme")))
+        Boards(infra).create(TenantId.of("acme"))
     }
     private val playwright = Playwright.create()
     private val browser = Http4kBrowser(playwright.chromium().launch(), server.uri())

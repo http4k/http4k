@@ -6,7 +6,6 @@ import org.http4k.fanbelt.eventually
 import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.LockKey
 import org.http4k.fanbelt.store.Note
-import org.http4k.fanbelt.store.Opened
 import org.http4k.fanbelt.store.RowId
 import org.http4k.fanbelt.store.SqlDatabase
 import org.http4k.fanbelt.store.Tenants
@@ -20,6 +19,7 @@ import org.junit.jupiter.api.Test
 import org.postgresql.ds.PGSimpleDataSource
 import java.sql.Connection
 import java.sql.DriverManager
+import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
@@ -79,7 +79,7 @@ abstract class PostgresStorageContract {
 
     @Test
     fun `with key locks, a keyed write that also writes its tenant's global rows still doesn't wait for another key`() {
-        assertThat(keyed.waits(holding = random, wanting = eng) { it.globalTables().tenants(Opened::class).update(acme) { opened -> opened.copy(name = "Lyric") } }, equalTo(false))
+        assertThat(keyed.waits(holding = random, wanting = eng) { it.globalTables().tenants().update(acme) { tenant -> tenant.copy(created = Instant.EPOCH.plusSeconds(1)) } }, equalTo(false))
     }
 
     @Test

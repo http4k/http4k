@@ -1,7 +1,6 @@
 package features.grid
 
 import features.App
-import features.Space
 import features.Spaces
 import features.Viewer
 import features.cursorsIn
@@ -19,7 +18,6 @@ import org.http4k.fanbelt.testing.webdriver.verdictAt
 import org.http4k.filter.ClientFilters
 import org.http4k.testing.toHttpHandler
 import org.openqa.selenium.By
-import java.time.Instant.ofEpochMilli
 
 class UiGridDriver : GridDriver {
     private val scheduler = TestScheduler()
@@ -29,7 +27,7 @@ class UiGridDriver : GridDriver {
 
     init {
         node.start()
-        Spaces(infra).create(Space(TenantId.of("acme"), ofEpochMilli(0)))
+        Spaces(infra).create(TenantId.of("acme"))
     }
 
     override fun user(name: String): GridUser = object : GridUser {

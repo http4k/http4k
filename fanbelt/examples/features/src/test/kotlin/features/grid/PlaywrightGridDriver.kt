@@ -5,7 +5,6 @@ import com.microsoft.playwright.Playwright
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import features.App
-import features.Space
 import features.Spaces
 import features.Viewer
 import features.cursorsIn
@@ -27,7 +26,6 @@ import org.http4k.server.uri
 import org.http4k.util.PortBasedTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
-import java.time.Instant.ofEpochMilli
 
 class PlaywrightGridDriver(private val storage: DocumentStorage = InMemoryDocumentStorage()) : GridDriver, AutoCloseable {
     private val runtime = AppRuntime()
@@ -38,7 +36,7 @@ class PlaywrightGridDriver(private val storage: DocumentStorage = InMemoryDocume
     private val browser = Http4kBrowser(playwright.chromium().launch(), server.uri())
 
     init {
-        Spaces(infra).create(Space(TenantId.of("acme"), ofEpochMilli(0)))
+        Spaces(infra).create(TenantId.of("acme"))
     }
 
     override fun close() {

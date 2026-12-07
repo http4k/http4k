@@ -23,7 +23,7 @@ fun main(args: Array<String>) {
     val infra = AppInfra(runtime, RedisTransport(redis), RedisPresenceBackend(redis), ENV)
     val server = App(runtime) { infra }.asServer(Jetty(args.firstOrNull()?.toInt() ?: 9000)).start()
     val demo = TenantId.of("demo")
-    Teams(infra, runtime).create(demo, Unit, Founding(demo, listOf(GENERAL, ChannelName.of("random"))))
+    Teams(infra, runtime).create(demo, Unit, Founding(listOf(GENERAL, ChannelName.of("random"))))
     Runtime.getRuntime().addShutdownHook(Thread { server.stop(); redis.shutdown() })
     println("sl4k on http://localhost:${server.port()}/teams/demo/")
 }

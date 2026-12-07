@@ -34,7 +34,6 @@ import sl4k.domain.Reactions
 import sl4k.domain.ReadMark
 import sl4k.domain.Reader
 import sl4k.domain.ReplySummary
-import sl4k.domain.Team
 import sl4k.domain.Unfurled
 import sl4k.domain.Unread
 import sl4k.domain.ValidFile
@@ -47,10 +46,8 @@ import java.time.Clock
 import java.util.Random
 
 class Chat(private val tables: ChatTables, private val clock: Clock, private val random: Random) {
-    fun found(founding: Founding): Team {
-        val team = Team(founding.team, clock.instant()).also(tables.team::insert)
+    fun found(founding: Founding) {
         founding.channels.forEach { tables.channels.insert(Channel(it, clock.instant())) }
-        return team
     }
 
     private val live = Message::deletedAt eq null

@@ -24,7 +24,7 @@ fun main() {
     val infra = AppInfra(runtime)
     val server = App(runtime) { infra }.asServer(Jetty(9000)).start()
     Theatres(infra, BoxOfficeFeature(runtime.clock, runtime.random))
-        .create(demo, Actor.System, Opening(demo, mapOf(ShowTitle.of("Midnight Owls") to Layout(rows = 8, seatsPerRow = 12), ShowTitle.of("The Lantern Choir") to Layout(rows = 5, seatsPerRow = 10))))
+        .create(demo, Actor.System, Opening(mapOf(ShowTitle.of("Midnight Owls") to Layout(rows = 8, seatsPerRow = 12), ShowTitle.of("The Lantern Choir") to Layout(rows = 5, seatsPerRow = 10))))
     Runtime.getRuntime().addShutdownHook(Thread { server.stop(); payments.stop() })
     println("Fanbelt box office on http://localhost:${server.port()}/theatres/demo/")
 }

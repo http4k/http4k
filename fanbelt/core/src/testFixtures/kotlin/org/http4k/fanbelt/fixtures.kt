@@ -4,7 +4,6 @@ import org.http4k.core.Request
 import org.http4k.core.Uri
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.page.Page
-import org.http4k.fanbelt.store.Identified
 import org.http4k.fanbelt.tenancy.Tenancy
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.Workspace
@@ -18,14 +17,9 @@ import java.util.concurrent.TimeUnit.SECONDS
 val acme: TenantId = TenantId.of("acme")
 
 /**
- * A tenant record that holds nothing but the tenant.
- */
-data class Company(override val id: TenantId) : Identified<TenantId>
-
-/**
  * A tenancy in which every named tenant is created.
  */
-fun companies(infra: AppInfra, vararg tenants: TenantId) = Tenancy<Company>(infra).apply { tenants.forEach { create(Company(it)) } }
+fun companies(infra: AppInfra, vararg tenants: TenantId) = Tenancy(infra).apply { tenants.forEach { create(it) } }
 
 fun acmeWorkspace(infra: AppInfra) = Workspace(companies(infra, acme), "/", { acme }, { Uri.of("/") })
 

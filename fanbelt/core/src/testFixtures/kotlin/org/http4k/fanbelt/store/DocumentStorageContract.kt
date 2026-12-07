@@ -6,8 +6,10 @@ import com.natpryce.hamkrest.equalTo
 import com.natpryce.hamkrest.throws
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.job.JobRow
+import org.http4k.fanbelt.tenancy.Tenant
 import org.http4k.fanbelt.tenancy.TenantId
 import org.junit.jupiter.api.Test
+import java.time.Instant.EPOCH
 import java.util.concurrent.CountDownLatch
 import kotlin.concurrent.thread
 
@@ -121,25 +123,25 @@ abstract class DocumentStorageContract {
     fun `the tenants table has each tenant's row, read across tenants and written by that tenant's own write`() {
         val first = unrecorded()
         val second = unrecorded()
-        storage.write { it.globalTables().tenants(Opened::class).insert(Opened(first, "Lyric")) }
-        storage.write { it.globalTables().tenants(Opened::class).insert(Opened(second, "Globe")) }
-        storage.write { it.globalTables().tenants(Opened::class).update(second) { opened -> opened.copy(name = "New Globe") } }
+        storage.write { it.globalTables().tenants().insert(Tenant(first, EPOCH)) }
+        storage.write { it.globalTables().tenants().insert(Tenant(second, EPOCH)) }
+        storage.write { it.globalTables().tenants().update(second) { tenant -> tenant.copy(created = EPOCH.plusSeconds(1)) } }
 
-        val mine = Opened::id oneOf setOf(first, second)
-        assertThat(storage.read { it.globalTables().tenants(Opened::class).page(mine).items }, equalTo(listOf(Opened(first, "Lyric"), Opened(second, "New Globe"))))
-        assertThat(storage.read { it.globalTables().tenants(Opened::class).count(mine) }, equalTo(2))
-        assertThat(storage.read { it.globalTables().tenants(Opened::class).get(first) }, equalTo(Opened(first, "Lyric")))
+        val mine = Tenant::id oneOf setOf(first, second)
+        assertThat(storage.read { it.globalTables().tenants().page(mine).items }, equalTo(listOf(Tenant(first, EPOCH), Tenant(second, EPOCH.plusSeconds(1)))))
+        assertThat(storage.read { it.globalTables().tenants().count(mine) }, equalTo(2))
+        assertThat(storage.read { it.globalTables().tenants().get(first) }, equalTo(Tenant(first, EPOCH)))
         assertThat(
-            storage.read { it.tenantTables(first)<TenantId, Opened>(Tenants.TABLE).get(first) },
-            equalTo(Opened(first, "Lyric"))
+            storage.read { it.tenantTables(first)<TenantId, Tenant>(Tenants.TABLE).get(first) },
+            equalTo(Tenant(first, EPOCH))
         )
 
-        storage.write { it.globalTables().tenants(Opened::class).delete(first) }
-        assertThat(storage.read { it.globalTables().tenants(Opened::class).get(first) }, absent())
+        storage.write { it.globalTables().tenants().delete(first) }
+        assertThat(storage.read { it.globalTables().tenants().get(first) }, absent())
 
         val third = unrecorded()
-        assertThat({ storage.write { it.globalTables().tenants(Opened::class).insert(Opened(third, "Rose")); it.globalTables().tenants(Opened::class).insert(Opened(unrecorded(), "Swan")) } }, throws<Exception>())
-        assertThat(storage.read { it.globalTables().tenants(Opened::class).get(third) }, absent())
+        assertThat({ storage.write { it.globalTables().tenants().insert(Tenant(third, EPOCH)); it.globalTables().tenants().insert(Tenant(unrecorded(), EPOCH)) } }, throws<Exception>())
+        assertThat(storage.read { it.globalTables().tenants().get(third) }, absent())
     }
 
     @Test
@@ -182,7 +184,7 @@ abstract class DocumentStorageContract {
             storage.write { it.globalTables().jobs().insert(JobRow(Topic.of("@charge/$tenant/42"))) }
         }
 
-        storage.write { it.globalTables().tenants(Opened::class).delete(gone) }
+        storage.write { it.globalTables().tenants().delete(gone) }
 
         val rows = { tenant: TenantId ->
             storage.read { tenants ->

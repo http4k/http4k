@@ -38,7 +38,7 @@ import kotlin.reflect.KProperty1
  * Routes each request to its tenant's Scope.
  */
 class Workspace(
-    private val tenancy: Tenancy<*, *, *>,
+    private val tenancy: Tenancy<*, *>,
     private val template: String,
     private val tenant: (Request) -> TenantId,
     private val root: (TenantId) -> Uri,
@@ -46,7 +46,7 @@ class Workspace(
     /**
      * Takes the tenant from the template's path variable, such as `/{tenant}`.
      */
-    constructor(tenancy: Tenancy<*, *, *>, template: String) : this(
+    constructor(tenancy: Tenancy<*, *>, template: String) : this(
         tenancy,
         template,
         Path.value(TenantId).of(variableIn(template)),
@@ -208,7 +208,7 @@ class Workspace(
         value: (Request) -> Carried,
     ): HttpHandler = carry(presence, actor, { }, value)
 
-    internal fun whileExists(scope: Scope, gone: () -> Unit): Subscription = Existence(scope, tenancy.record, gone)
+    internal fun whileExists(scope: Scope, gone: () -> Unit): Subscription = Existence(scope, Existing.tenant, gone)
 
     private fun known(request: Request) = lensOrNull { tenant(request) }?.let { tenant -> tenancy.read { it.get(tenant) } } != null
 

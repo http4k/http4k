@@ -11,7 +11,6 @@ import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.create
 import org.http4k.server.Jetty
 import org.http4k.server.uri
-import java.time.Clock
 
 fun main() {
     val storage = InMemoryDocumentStorage()
@@ -23,7 +22,7 @@ fun main() {
     val nodes = listOf(9001, 9002).zip(infras) { port, (runtime, infra) ->
         App(runtime, { infra }, statusService = statusService.uri()).asServer(Jetty(port)).start()
     }
-    Spaces(infras.first().second).create(Space(TenantId.of("demo"), Clock.systemUTC().instant()))
+    Spaces(infras.first().second).create(TenantId.of("demo"))
     val ci = StandInCi(Uri.of("http://localhost:9001/spaces/demo/"))
     Runtime.getRuntime().addShutdownHook(Thread { ci.close(); nodes.forEach { it.stop() }; statusService.stop() })
     nodes.forEach { println("Fanbelt features node on http://localhost:${it.port()}/spaces/demo/") }

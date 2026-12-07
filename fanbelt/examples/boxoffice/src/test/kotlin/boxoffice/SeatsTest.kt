@@ -17,7 +17,7 @@ class SeatsTest {
     private val boxOffice = BoxOfficeFeature(tenant.clock, tenant.random)
 
     init {
-        tenant { given(boxOffice.open, Actor.System, Opening(tenant.id, mapOf(SHOW to Layout(rows = 2, seatsPerRow = 3)))) }
+        tenant { given(boxOffice.open, Actor.System, Opening(mapOf(SHOW to Layout(rows = 2, seatsPerRow = 3)))) }
     }
 
     @Test

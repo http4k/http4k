@@ -26,12 +26,10 @@ import org.http4k.routing.bind
 import org.http4k.routing.routes
 import org.http4k.template.TemplateRenderer
 import org.http4k.template.viewModel
-import todo.domain.TodoList
 import todo.view.ListLink
 import todo.view.ListsPageView
-import java.time.Clock
 
-fun HomeRoutes(lists: Tenancy<Unit, TodoList, TodoList>, workspace: Workspace, renderer: TemplateRenderer, clock: Clock): RoutingHttpHandler {
+fun HomeRoutes(lists: Tenancy<Unit, Unit>, workspace: Workspace, renderer: TemplateRenderer): RoutingHttpHandler {
     val html = Body.viewModel(renderer, TEXT_HTML).toLens()
     fun home(status: Status, typed: String = "", error: String? = null, after: Cursor? = null): Response {
         val page = lists.read { it.page(after = after, limit = PAGE) }
@@ -45,7 +43,7 @@ fun HomeRoutes(lists: Tenancy<Unit, TodoList, TodoList>, workspace: Workspace, r
             val typed = request.form("list").orEmpty()
             when (val created = TenantId.parseOrNull(typed.trim())) {
                 null -> home(BAD_REQUEST, typed, "A list name is letters, digits, - and _ (up to 100)")
-                else -> when (lists.create(TodoList(created, clock.instant()))) {
+                else -> when (lists.create(created)) {
                     is Changes -> Response(SEE_OTHER).location(workspace.uri(created))
                     else -> home(CONFLICT, typed, "That name is taken")
                 }

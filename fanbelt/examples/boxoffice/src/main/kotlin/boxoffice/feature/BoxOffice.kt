@@ -6,7 +6,6 @@ import boxoffice.domain.RESERVED_FOR
 import boxoffice.domain.Show
 import boxoffice.domain.ShowId
 import boxoffice.domain.ShowSeat
-import boxoffice.domain.Theatre
 import boxoffice.domain.ViewerId
 import boxoffice.store.BoxOfficeTables
 import dev.forkhandles.values.random
@@ -15,10 +14,8 @@ import java.time.Clock
 import java.util.Random
 
 class BoxOffice(private val tables: BoxOfficeTables, private val clock: Clock, private val random: Random) {
-    fun open(opening: Opening): Theatre {
-        val theatre = Theatre(opening.theatre, clock.instant()).also(tables.theatre::insert)
+    fun open(opening: Opening) {
         opening.shows.forEach { (title, layout) -> tables.shows.insert(Show(ShowId.random(random), title, layout)) }
-        return theatre
     }
 
     fun shows() = tables.shows.page().items

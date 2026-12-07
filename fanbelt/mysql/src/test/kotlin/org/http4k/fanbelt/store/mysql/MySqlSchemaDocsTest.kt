@@ -11,7 +11,7 @@ class MySqlSchemaDocsTest {
     @Test
     fun `the reference shows every table MySQL needs, as the schema writes it`() {
         val schema = sqlBlock(
-            "fanbelt_tenants, the tenant records" to MySqlSchema.tenants(),
+            "fanbelt_tenants, the tenants" to MySqlSchema.tenants(),
             "A document table, one for each TableName: here `orders`" to MySqlSchema.documents(TableName.of("orders")),
             "fanbelt_jobs, if the app runs jobs" to MySqlSchema.jobs(),
             "fanbelt_presence, if presence is kept in MySQL" to MySqlSchema.presence(),

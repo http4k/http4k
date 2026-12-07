@@ -24,7 +24,7 @@ class DomainBoxOfficeDriver : BoxOfficeDriver {
 
     init {
         tenant.runs(orders.charge)
-        tenant { given(boxOffice.open, Actor.System, Opening(tenant.id, mapOf(SHOW to Layout(rows = 8, seatsPerRow = 12)))) }
+        tenant { given(boxOffice.open, Actor.System, Opening(mapOf(SHOW to Layout(rows = 8, seatsPerRow = 12)))) }
     }
 
     override fun fan(name: String): Fan = DomainFan(viewerNamed(name))
