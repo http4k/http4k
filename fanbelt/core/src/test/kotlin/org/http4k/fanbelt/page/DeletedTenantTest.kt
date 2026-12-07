@@ -24,6 +24,7 @@ import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.Tenancy
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.Workspace
+import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.template.ViewModel
 import org.junit.jupiter.api.Test
@@ -51,7 +52,7 @@ class DeletedTenantTest {
     fun `deleting a tenant sends its open pages' viewers home and ends their streams`() {
         val stream = watching(page, acme)
 
-        infra.delete(PlainTenancy.delete, acme)
+        PlainTenancy.delete(infra, acme)
         scheduler.runUntilIdle()
 
         assertThat(stream.received, anyElement(containsSubstring("""window.location.assign("/")""")))
@@ -62,7 +63,7 @@ class DeletedTenantTest {
     fun `a deleted tenant's viewers go where their page sends a refused viewer`() {
         val stream = watching(toLobby, acme)
 
-        infra.delete(PlainTenancy.delete, acme)
+        PlainTenancy.delete(infra, acme)
         scheduler.runUntilIdle()
 
         assertThat(stream.received, anyElement(containsSubstring("""window.location.assign("/lobby")""")))
@@ -72,7 +73,7 @@ class DeletedTenantTest {
     fun `deleting a tenant leaves another tenant's pages open`() {
         val stream = watching(page, globex)
 
-        infra.delete(PlainTenancy.delete, acme)
+        PlainTenancy.delete(infra, acme)
         scheduler.runUntilIdle()
 
         assertThat(stream.received.filter { it.contains("window.location.assign") }, isEmpty)
@@ -86,10 +87,10 @@ class DeletedTenantTest {
             val close by deleting { _, _ -> Rejected(FieldName.of("company"), "Not today") }
         }
         val initech = TenantId.of("initech")
-        infra.create(refusing.create, initech)
+        refusing.create(infra, initech)
         val stream = watching(Page(Workspace(infra, "/{company}", { initech }, { Uri.of("/") }), layout), initech)
 
-        infra.delete(refusing.close, initech)
+        refusing.close(infra, initech)
         scheduler.runUntilIdle()
 
         assertThat(stream.closed, equalTo(false))

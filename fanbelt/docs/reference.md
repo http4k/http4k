@@ -35,7 +35,7 @@ Every call follows one rule, so a call you haven't seen can be guessed.
 | `ctx` | a derived state's or rule's block | `read` |
 | `scope` | a job, a visit, `onConnect`, a webhook | `read`, `execute`, `join`, `carry`, `open` |
 | `workspace` | a route: returns an `HttpHandler` | `read` (a rule), `execute` (an operation), `carry` (a presence) |
-| `infra` | `main`, or a route that lists or creates tenants | `create` (a creation), `delete` (a deletion), `read` (across every tenant) |
+| `infra` | `main`, or a route that lists tenants | `read` (across every tenant) |
 | `tenant` | a test | `read`, `execute`, `given`, `join`, `carry`, `open` |
 
 - **The actor comes before the key,** in calls, declarations and lambdas alike: `scope.join(watching, fan, show)`, `presence(Members, Keys)`, `rule { ctx, actor, key -> }`, a region's view `{ model, actor, key -> }`.
@@ -342,17 +342,17 @@ class Theatres(boxOffice: BoxOfficeFeature) : Tenancy<BoxOffice, Actor>(boxOffic
 }
 
 val theatres = Theatres(boxOffice)
-infra.create(theatres.open, demo, Actor.System, Opening(mapOf(title to layout)))
-infra.delete(theatres.close, demo, Actor.System)
+theatres.open(infra, demo, Actor.System, Opening(mapOf(title to layout)))
+theatres.close(infra, demo, Actor.System)
 val workspace = Workspace(infra, "/theatres/{theatre}")
 ```
 
 - **A tenant exists while its `Tenant` row does.** Fanbelt keeps the row, with the tenant's id and when it was created, in the `fanbelt_tenants` table. Every row of the tenant's belongs to it: in SQL, each document table and `fanbelt_jobs` refer to it (see [Schema](#schema)).
 - **What the app keeps about a tenant goes in the app's own tables,** such as a theatre's name. Its operations change it, and its states read it, so open pages show each change.
 - **A tenancy is declared as a feature is,** over the feature's domain, or over a domain of its own: `Tenancy<Domain, Actor>({ tables -> … })`. It holds no infra. Its creations and deletions take rules as operations do: `creating(rule) { domain, actor, input, found -> … }` and `deleting(rule) { domain, actor, found -> … }`.
-- **`by creating { domain, actor, input -> … }` creates the tenant, then runs the block in it, as the actor,** to write the tenant's first rows. The block answers as an operation does, so it can name topics and jobs, which run in the new tenant. `infra.create(theatres.open, tenant, actor, input)` gives the new `Tenant`. If the block or its rule refuses, the tenant isn't created. A tenant that exists already is `Rejected` on the field `tenant`.
-- **`by deleting { domain, actor -> … }` runs the block in the tenant, as the actor,** and answers `Allowed(Unit)` or refuses. If it allows, Fanbelt deletes the tenant's row in the same transaction, and with it every row and recorded job the tenant has. It names no topics or jobs. `infra.delete(theatres.close, tenant, actor)` gives `Unit`. A tenant that doesn't exist is `Rejected` on the field `tenant`. Presence expires on its own.
-- **`PlainTenancy` creates and deletes whenever asked:** `infra.create(PlainTenancy.create, id)` and `infra.delete(PlainTenancy.delete, id)`.
+- **`by creating { domain, actor, input -> … }` creates the tenant, then runs the block in it, as the actor,** to write the tenant's first rows. The block answers as an operation does, so it can name topics and jobs, which run in the new tenant. `theatres.open(infra, tenant, actor, input)` gives the new `Tenant`. If the block or its rule refuses, the tenant isn't created. A tenant that exists already is `Rejected` on the field `tenant`.
+- **`by deleting { domain, actor -> … }` runs the block in the tenant, as the actor,** and answers `Allowed(Unit)` or refuses. If it allows, Fanbelt deletes the tenant's row in the same transaction, and with it every row and recorded job the tenant has. It names no topics or jobs. `theatres.close(infra, tenant, actor)` gives `Unit`. A tenant that doesn't exist is `Rejected` on the field `tenant`. Presence expires on its own.
+- **`PlainTenancy` creates and deletes whenever asked:** `PlainTenancy.create(infra, id)` and `PlainTenancy.delete(infra, id)`.
 - **`infra.read { tenants -> … }`** pages through the tenants that exist, across every tenant: `infra.read { it.page(after = after, limit = 20) }` gives them oldest first. See [Listing tenants](#listing-tenants) for the app's own facts.
 - **The tenant is the template's one path variable.** For subdomain or token tenancy, pass both functions: `Workspace(infra, template, tenant = { request -> … }, root = { tenant -> Uri })`.
 - **`workspace.routes(…)` answers 404** for a tenant that doesn't exist, for pages, routes and streams alike. It reads the tenant's row on every request.

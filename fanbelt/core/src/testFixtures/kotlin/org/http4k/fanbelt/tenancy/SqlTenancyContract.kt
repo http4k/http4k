@@ -13,8 +13,8 @@ import java.sql.SQLException
 abstract class SqlTenancyContract : TenancyContract() {
     @Test
     fun `a directory's SQL reads across every tenant, and can't write`() {
-        infra.create(tenancy.open, acme, "ann", Opening("Midnight Owls", "London"))
-        infra.create(tenancy.open, globex, "ann", Opening("Hamlet", "Paris"))
+        tenancy.open(infra, acme, "ann", Opening("Midnight Owls", "London"))
+        tenancy.open(infra, globex, "ann", Opening("Hamlet", "Paris"))
 
         val counted = infra.read(theatres, Theatre::class) { directory ->
             directory.sql { connection ->

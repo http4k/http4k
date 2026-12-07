@@ -667,7 +667,7 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
 
 - **`AppRuntime`** is everything with side effects: the clock, randomness, the scheduler, the events sink and outbound HTTP. Tests pass a `TestRuntime`.
 - **`AppInfra`** is storage, the bus and presence, shared by every feature; each defaults to in memory.
-- **`workspace.routes(…)`** mounts a theatre's pages and routes under `/theatres/{theatre}`. `Theatres(boxOffice)` is the app's tenancy: `infra.create(theatres.open, …)` creates a theatre and runs in it to add its shows, and a delete removes the theatre and every row of its. `App` creates none.
+- **`workspace.routes(…)`** mounts a theatre's pages and routes under `/theatres/{theatre}`. `Theatres(boxOffice)` is the app's tenancy: `theatres.open(infra, …)` creates a theatre and runs in it to add its shows, and a delete removes the theatre and every row of its. `App` creates none.
 - **`Node`** is the handler, plus everything with background work (the bus, presence, `Jobs`), in start order. `node.asServer(…).start()` starts them, then serves; `stop()` reverses it.
 - **The wrapping is yours.** Compression, an event per request, the viewer cookie, auth and health checks are ordinary http4k filters around it.
 
@@ -676,7 +676,7 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
 ```kotlin
 val infra = AppInfra(runtime)
 val server = App(runtime) { infra }.asServer(Jetty(9000)).start()
-infra.create(Theatres(BoxOfficeFeature(runtime.clock, runtime.random)).open, demo, Actor.System, Opening(shows))
+Theatres(BoxOfficeFeature(runtime.clock, runtime.random)).open(infra, demo, Actor.System, Opening(shows))
 ```
 
 ### Many nodes

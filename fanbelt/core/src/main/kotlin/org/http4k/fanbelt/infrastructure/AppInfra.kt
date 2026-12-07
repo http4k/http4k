@@ -4,8 +4,6 @@ import org.http4k.config.Environment
 import org.http4k.fanbelt.bus.Backplane
 import org.http4k.fanbelt.bus.LocalTransport
 import org.http4k.fanbelt.bus.Transport
-import org.http4k.fanbelt.feature.Changes
-import org.http4k.fanbelt.feature.Outcome
 import org.http4k.fanbelt.infrastructure.FanbeltSettings.FANBELT_BACKPLANE_HEAL
 import org.http4k.fanbelt.infrastructure.FanbeltSettings.FANBELT_PRESENCE_HEARTBEAT
 import org.http4k.fanbelt.infrastructure.FanbeltSettings.FANBELT_PRESENCE_TTL
@@ -15,16 +13,12 @@ import org.http4k.fanbelt.presence.Presence
 import org.http4k.fanbelt.presence.PresenceBackend
 import org.http4k.fanbelt.presence.SharedPresence
 import org.http4k.fanbelt.presence.memory.InMemoryPresenceBackend
-import org.http4k.fanbelt.state.topic
 import org.http4k.fanbelt.store.Directory
 import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.Identified
 import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
-import org.http4k.fanbelt.tenancy.Creating
-import org.http4k.fanbelt.tenancy.Deleting
-import org.http4k.fanbelt.tenancy.Existing
 import org.http4k.fanbelt.tenancy.Scope
 import org.http4k.fanbelt.tenancy.Tenant
 import org.http4k.fanbelt.tenancy.TenantId
@@ -54,33 +48,6 @@ class AppInfra(
     private val redrawing = Semaphore(FANBELT_REDRAW_LIMIT(env).value, true)
 
     fun scope(tenant: TenantId) = Scope(tenant, storage, bus, presence, redrawing, runtime)
-
-    /**
-     * Creates the tenant, then runs the creation in it, as the actor, to write its first facts.
-     */
-    fun <Actor, Input> create(creation: Creating<Actor, Input>, tenant: TenantId, actor: Actor, input: Input): Outcome<Tenant> =
-        scope(tenant).execute(creation.operation, actor, input)
-
-    /**
-     * Creates the tenant with a creation that has no actor.
-     */
-    fun <Input> create(creation: Creating<Unit, Input>, tenant: TenantId, input: Input) = create(creation, tenant, Unit, input)
-
-    /**
-     * Creates the tenant with a creation that has no actor or input.
-     */
-    fun create(creation: Creating<Unit, Unit>, tenant: TenantId) = create(creation, tenant, Unit, Unit)
-
-    /**
-     * Runs the deletion in the tenant, as the actor, then deletes the tenant and all its rows.
-     */
-    fun <Actor> delete(deletion: Deleting<Actor>, tenant: TenantId, actor: Actor): Outcome<Unit> =
-        scope(tenant).let { scope -> scope.execute(deletion.operation, actor, Unit).also { if (it is Changes) scope.bus.publish(Existing.tenant.topic()) } }
-
-    /**
-     * Deletes the tenant with a deletion that has no actor.
-     */
-    fun delete(deletion: Deleting<Unit>, tenant: TenantId) = delete(deletion, tenant, Unit)
 
     /**
      * Reads the tenants, across every tenant.

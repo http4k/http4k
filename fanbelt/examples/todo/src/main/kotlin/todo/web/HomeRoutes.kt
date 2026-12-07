@@ -20,6 +20,7 @@ import org.http4k.fanbelt.store.Cursor
 import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.Workspace
+import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.lens.location
 import org.http4k.routing.RoutingHttpHandler
 import org.http4k.routing.bind
@@ -43,7 +44,7 @@ fun HomeRoutes(infra: AppInfra, workspace: Workspace, renderer: TemplateRenderer
             val typed = request.form("list").orEmpty()
             when (val created = TenantId.parseOrNull(typed.trim())) {
                 null -> home(BAD_REQUEST, typed, "A list name is letters, digits, - and _ (up to 100)")
-                else -> when (infra.create(PlainTenancy.create, created)) {
+                else -> when (PlainTenancy.create(infra, created)) {
                     is Changes -> Response(SEE_OTHER).location(workspace.uri(created))
                     else -> home(CONFLICT, typed, "That name is taken")
                 }

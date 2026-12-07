@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test
 
 class WorkspaceTest {
     private val infra = AppInfra(AppRuntime(scheduler = TestScheduler())).apply { start() }
-        .apply { create(PlainTenancy.create, TenantId.of("acme")) }
+        .apply { PlainTenancy.create(this, TenantId.of("acme")) }
 
     private val workspace = Workspace(infra, "/lists/{list}")
 

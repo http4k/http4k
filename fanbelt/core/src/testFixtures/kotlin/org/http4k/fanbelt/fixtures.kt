@@ -7,6 +7,7 @@ import org.http4k.fanbelt.page.Page
 import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.Workspace
+import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.sse.Sse
 import org.http4k.sse.SseMessage
 import java.io.IOException
@@ -19,7 +20,7 @@ val acme: TenantId = TenantId.of("acme")
  * A tenancy in which every named tenant is created.
  */
 fun companies(infra: AppInfra, vararg tenants: TenantId) =
-    infra.apply { tenants.forEach { create(PlainTenancy.create, it) } }
+    infra.apply { tenants.forEach { PlainTenancy.create(this, it) } }
 
 fun acmeWorkspace(infra: AppInfra) = Workspace(companies(infra, acme), "/", { acme }, { Uri.of("/") })
 

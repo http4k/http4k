@@ -15,15 +15,17 @@ import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.feature.Rule
 import org.http4k.fanbelt.feature.declared
 import org.http4k.fanbelt.feature.found
+import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.state.Tracker
+import org.http4k.fanbelt.state.topic
 import org.http4k.fanbelt.store.Table
 import org.http4k.fanbelt.store.Tables
 import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.store.first
 
 /**
- * How a tenant is created and deleted: its creations and deletions run in the tenant over the domain, as a feature's operations do, and Fanbelt keeps the tenant's row around them. `infra.create(…)` and `infra.delete(…)` run them.
+ * How a tenant is created and deleted: its creations and deletions run in the tenant over the domain, as a feature's operations do, and Fanbelt keeps the tenant's row around them. A creation or deletion runs on the infra it is given: `theatres.open(infra, tenant, actor, input)`.
  */
 abstract class Tenancy<Domain, Actor : Any>(private val domain: (Tables) -> Domain) {
     /**
@@ -119,17 +121,43 @@ abstract class Tenancy<Domain, Actor : Any>(private val domain: (Tables) -> Doma
 }
 
 /**
- * A way to create a tenant, declared on a tenancy: `infra.create(creation, tenant, actor, input)` runs it.
+ * A way to create a tenant, declared on a tenancy.
  */
-class Creating<Actor, Input> internal constructor(internal val operation: Operation<Actor, Input, Tenant>)
+class Creating<Actor, Input> internal constructor(private val operation: Operation<Actor, Input, Tenant>) {
+    /**
+     * Creates the tenant on the infra, then runs the creation in it, as the actor, to write its first facts.
+     */
+    operator fun invoke(infra: AppInfra, tenant: TenantId, actor: Actor, input: Input): Outcome<Tenant> = infra.scope(tenant).execute(operation, actor, input)
+}
 
 /**
- * A way to delete a tenant, declared on a tenancy: `infra.delete(deletion, tenant, actor)` runs it.
+ * Creates the tenant with a creation that has no actor.
  */
-class Deleting<Actor> internal constructor(internal val operation: Operation<Actor, Unit, Unit>)
+operator fun <Input> Creating<Unit, Input>.invoke(infra: AppInfra, tenant: TenantId, input: Input) = this(infra, tenant, Unit, input)
 
 /**
- * A tenancy with nothing to do as a tenant comes or goes: `infra.create(PlainTenancy.create, tenant)` and `infra.delete(PlainTenancy.delete, tenant)`.
+ * Creates the tenant with a creation that has no actor or input.
+ */
+operator fun Creating<Unit, Unit>.invoke(infra: AppInfra, tenant: TenantId) = this(infra, tenant, Unit, Unit)
+
+/**
+ * A way to delete a tenant, declared on a tenancy.
+ */
+class Deleting<Actor> internal constructor(private val operation: Operation<Actor, Unit, Unit>) {
+    /**
+     * Runs the deletion in the tenant on the infra, as the actor, then deletes the tenant and all its rows.
+     */
+    operator fun invoke(infra: AppInfra, tenant: TenantId, actor: Actor): Outcome<Unit> =
+        infra.scope(tenant).let { scope -> scope.execute(operation, actor, Unit).also { if (it is Changes) scope.bus.publish(Existing.tenant.topic()) } }
+}
+
+/**
+ * Deletes the tenant with a deletion that has no actor.
+ */
+operator fun Deleting<Unit>.invoke(infra: AppInfra, tenant: TenantId) = this(infra, tenant, Unit)
+
+/**
+ * A tenancy with nothing to do as a tenant comes or goes: `PlainTenancy.create(infra, tenant)` and `PlainTenancy.delete(infra, tenant)`.
  */
 object PlainTenancy : Tenancy<Unit, Unit>({}) {
     val create by creating { _, _, _: Unit -> Changes.none() }

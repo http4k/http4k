@@ -15,6 +15,7 @@ import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.fanbelt.testing.eventually
 import org.http4k.fanbelt.testing.playwright.newPage
 import org.http4k.fanbelt.testing.playwright.posting
@@ -35,7 +36,7 @@ class PlaywrightGridDriver(private val storage: DocumentStorage = InMemoryDocume
     private val browser = Http4kBrowser(playwright.chromium().launch(), server.uri())
 
     init {
-        infra.create(PlainTenancy.create, TenantId.of("acme"))
+        PlainTenancy.create(infra, TenantId.of("acme"))
     }
 
     override fun close() {

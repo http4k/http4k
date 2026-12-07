@@ -13,6 +13,6 @@ import java.util.Random
 
 fun openTheatre(infra: AppInfra, runtime: AppRuntime, random: Random, theatre: String, vararg shows: Pair<ShowTitle, Layout>) {
     val id = TenantId.of(theatre)
-    infra.create(Theatres(BoxOfficeFeature(runtime.clock, random)).open, id, Actor.System, Opening(mapOf(*shows)))
+    Theatres(BoxOfficeFeature(runtime.clock, random)).open(infra, id, Actor.System, Opening(mapOf(*shows)))
 }
 

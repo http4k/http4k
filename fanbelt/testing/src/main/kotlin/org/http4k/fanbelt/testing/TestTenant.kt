@@ -140,7 +140,7 @@ fun <Actor, Input> TestTenant(
     actor: Actor,
     input: Input,
     storage: (AppRuntime) -> DocumentStorage = { InMemoryDocumentStorage() },
-) = TestTenant(started(runtime, storage) { it.create(creation, ACME, actor, input) })
+) = TestTenant(started(runtime, storage) { creation(it, ACME, actor, input) })
 
 /**
  * A test tenant created by a creation that has no actor.

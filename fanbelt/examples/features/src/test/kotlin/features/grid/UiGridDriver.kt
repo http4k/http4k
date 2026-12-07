@@ -9,6 +9,7 @@ import org.http4k.core.then
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.fanbelt.testing.Verdict
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
@@ -26,7 +27,7 @@ class UiGridDriver : GridDriver {
 
     init {
         node.start()
-        infra.create(PlainTenancy.create, TenantId.of("acme"))
+        PlainTenancy.create(infra, TenantId.of("acme"))
     }
 
     override fun user(name: String): GridUser = object : GridUser {
