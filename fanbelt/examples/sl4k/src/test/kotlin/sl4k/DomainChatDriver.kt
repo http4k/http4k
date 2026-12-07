@@ -1,6 +1,5 @@
 package sl4k
 
-import java.time.Duration
 import org.http4k.fanbelt.feature.Allowed
 import org.http4k.fanbelt.feature.orNull
 import org.http4k.fanbelt.testing.TestTenant
@@ -9,8 +8,8 @@ import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import sl4k.domain.AttachmentRef
 import sl4k.domain.BookmarkRef
 import sl4k.domain.CanvasEdit
-import sl4k.domain.Completing
 import sl4k.domain.ChannelName
+import sl4k.domain.Completing
 import sl4k.domain.Draft
 import sl4k.domain.Edit
 import sl4k.domain.Emoji
@@ -37,7 +36,7 @@ import sl4k.domain.Window
 import sl4k.domain.directChannel
 import sl4k.feature.ChatFeature
 import sl4k.store.ChatTables
-import sl4k.store.Teams
+import java.time.Duration
 
 class DomainChatDriver : ChatDriver {
     private val tenant = TestTenant(TestRuntime(http = fakeSites))
@@ -46,7 +45,7 @@ class DomainChatDriver : ChatDriver {
 
     init {
         tenant.runs(chat.unfurling.unfurl)
-        Teams(tenant.storage).create(tenant.id, tenant.clock, general, ChannelName.of("random"))
+        tenant.foundsTeam(general, ChannelName.of("random"))
     }
 
     override fun teammate(name: String): Teammate = DomainTeammate(viewerNamed(name))

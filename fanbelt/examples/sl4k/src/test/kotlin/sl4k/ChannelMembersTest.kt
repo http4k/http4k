@@ -15,29 +15,26 @@ import org.http4k.fanbelt.feature.OperationName
 import org.http4k.fanbelt.feature.OperationRefused
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.state.StateName
-import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
-import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.testing.TestTenant
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.junit.jupiter.api.Test
 import sl4k.domain.ChannelName
 import sl4k.domain.NewChannel
 import sl4k.domain.Viewer
 import sl4k.feature.ChatFeature
-import sl4k.store.Teams
 import sl4k.web.viewerCookie
 
 class ChannelMembersTest {
-    private val storage = InMemoryDocumentStorage()
     private val runtime = TestRuntime()
-    private val infra = mutableListOf<AppInfra>()
-    private val node = App(runtime) { AppInfra(it) { storage }.also(infra::add) }.apply { start() }
+    private val infra = AppInfra(runtime)
+    private val node = App(runtime) { infra }.apply { start() }
     private val http = node.handler.http!!
     private val bob = viewerCookie(viewerNamed("bob"))
+    private val tenant = TestTenant(infra)
 
     init {
-        val acme = TenantId.of("acme")
-        Teams(storage).create(acme, runtime.clock, ChannelName.of("general"))
-        AppInfra(runtime) { storage }.apply { start() }.scope(acme).execute(ChatFeature(runtime).create, Viewer(viewerNamed("ann")), NewChannel("secret", private = true))
+        foundTeam(infra, runtime, tenant.id, ChannelName.of("general"))
+        tenant { given(ChatFeature(runtime).create, Viewer(viewerNamed("ann")), NewChannel("secret", private = true)) }
     }
 
     @Test
@@ -87,16 +84,15 @@ class ChannelMembersTest {
 
     @Test
     fun `typing in a channel you can't see is ignored, and answers as typing in one that doesn't exist does`() {
-        val scope = infra.single().scope(TenantId.of("acme"))
         val chat = ChatFeature(runtime)
         val ann = viewerNamed("ann")
-        scope.join(chat.here, ann, ChannelName.of("secret"))
+        tenant { join(chat.here, ann, ChannelName.of("secret")) }
 
         val answers = listOf("secret", "nowhere").map { http(Request(POST, "/teams/acme/c/$it/typing").cookie(bob)).status }
         assertThat(answers[1], equalTo(answers[0]))
-        assertThat(scope.read(chat.typing, ChannelName.of("secret")), equalTo(emptySet()))
+        assertThat(tenant { read(chat.typing, ChannelName.of("secret")) }, equalTo(emptySet()))
 
         http(Request(POST, "/teams/acme/c/secret/typing").cookie(viewerCookie(ann)))
-        assertThat(scope.read(chat.typing, ChannelName.of("secret")), equalTo(setOf(ann)))
+        assertThat(tenant { read(chat.typing, ChannelName.of("secret")) }, equalTo(setOf(ann)))
     }
 }

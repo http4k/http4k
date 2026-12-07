@@ -2,6 +2,7 @@ package boxoffice
 
 import boxoffice.domain.Actor
 import boxoffice.domain.Layout
+import boxoffice.domain.Opening
 import boxoffice.domain.SeatRef
 import boxoffice.domain.Shopper
 import boxoffice.domain.ShowSeat
@@ -11,7 +12,6 @@ import boxoffice.domain.ViewerId
 import boxoffice.fakes.FakePaymentProvider
 import boxoffice.feature.BoxOfficeFeature
 import boxoffice.feature.OrdersFeature
-import boxoffice.store.Theatres
 import org.http4k.fanbelt.testing.TestTenant
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import java.time.Duration
@@ -19,12 +19,12 @@ import java.time.Duration
 class DomainBoxOfficeDriver : BoxOfficeDriver {
     private val provider = FakePaymentProvider()
     private val tenant = TestTenant(TestRuntime(http = provider))
-    private val boxOffice = BoxOfficeFeature(tenant.clock)
+    private val boxOffice = BoxOfficeFeature(tenant.clock, tenant.random)
     private val orders = OrdersFeature(boxOffice, tenant.runtime)
 
     init {
         tenant.runs(orders.charge)
-        Theatres(tenant.storage).create(tenant.id, tenant.clock, tenant.random, SHOW to Layout(rows = 8, seatsPerRow = 12))
+        tenant { given(boxOffice.open, Actor.System, Opening(tenant.id, mapOf(SHOW to Layout(rows = 8, seatsPerRow = 12)))) }
     }
 
     override fun fan(name: String): Fan = DomainFan(viewerNamed(name))

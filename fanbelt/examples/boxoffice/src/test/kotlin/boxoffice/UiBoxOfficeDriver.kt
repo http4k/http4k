@@ -7,16 +7,13 @@ import boxoffice.domain.ShowTitle
 import boxoffice.domain.Viewer
 import boxoffice.domain.ViewerId
 import boxoffice.fakes.FakePaymentProvider
-import boxoffice.store.Theatres
 import boxoffice.web.viewerCookie
 import org.http4k.core.then
 import org.http4k.events.Events
 import org.http4k.fanbelt.infrastructure.AppInfra
-import org.http4k.fanbelt.store.DocumentStorage
-import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
-import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.Verdict
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.fanbelt.testing.webdriver.textAs
 import org.http4k.fanbelt.testing.webdriver.toFanBeltBrowser
 import org.http4k.fanbelt.testing.webdriver.verdictAt
@@ -26,19 +23,19 @@ import org.http4k.testing.toHttpHandler
 import org.openqa.selenium.By
 import java.time.Duration
 import java.util.Random
-import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 
 class UiBoxOfficeDriver(
     private val scheduler: TestScheduler = TestScheduler(),
     private val provider: FakePaymentProvider = FakePaymentProvider(),
-    storage: DocumentStorage = InMemoryDocumentStorage(),
     events: Events = RecordingEvents(),
 ) : BoxOfficeDriver {
-    private val node = App(TestRuntime(scheduler, http = provider).withEvents(events)) { AppInfra(it) { storage } }
+    private val runtime = TestRuntime(scheduler, http = provider).withEvents(events)
+    val infra = AppInfra(runtime)
+    private val node = App(runtime) { infra }
 
     init {
-        Theatres(storage).create(TenantId.of("acme"), TestRuntime(scheduler).clock, Random(1), SHOW to Layout(rows = 8, seatsPerRow = 12))
         node.start()
+        openTheatre(infra, runtime, Random(1), "acme", SHOW to Layout(rows = 8, seatsPerRow = 12))
     }
 
     override fun fan(name: String): Fan = fan(name, "acme")

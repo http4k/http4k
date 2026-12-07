@@ -5,10 +5,10 @@ import boxoffice.domain.Layout
 import boxoffice.domain.SeatRef
 import boxoffice.domain.Shopper
 import boxoffice.store.BoxOfficeTables
-import boxoffice.store.Theatres
-import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.testing.TestTenant
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.fanbelt.testing.visualisation.HtmlMarbles
 import org.http4k.fanbelt.testing.visualisation.MarbleEvents
 import org.http4k.testing.ApprovalTest
@@ -18,7 +18,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.extension.RegisterExtension
 import java.util.Random
-import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 
 @ExtendWith(ApprovalTest::class)
 class BoxOfficeMarblesTest {
@@ -26,13 +25,12 @@ class BoxOfficeMarblesTest {
     val marbles = MarbleEvents()
 
     private val scheduler = TestScheduler()
-    private val storage = InMemoryDocumentStorage()
-    private val driver = UiBoxOfficeDriver(scheduler, storage = storage, events = marbles)
+    private val driver = UiBoxOfficeDriver(scheduler, events = marbles)
 
     @Test
     fun `two fans go for the same seat, while a fan of another theatre takes it at theirs`(approver: Approver) {
         listOf("nyc" to 1L, "la" to 2L).forEach { (theatre, seed) ->
-            Theatres(storage).create(TenantId.of(theatre), TestRuntime(scheduler).clock, Random(seed), SHOW to Layout(rows = 8, seatsPerRow = 12))
+            openTheatre(driver.infra, TestRuntime(scheduler), Random(seed), theatre, SHOW to Layout(rows = 8, seatsPerRow = 12))
         }
         val ann = driver.fan("ann", "nyc")
         val bob = driver.fan("bob", "nyc")
@@ -56,7 +54,8 @@ class BoxOfficeMarblesTest {
     }
 
     private fun nameTheShowAndFans(theatre: String, vararg fans: String) {
-        val show = storage.read { BoxOfficeTables(it.tables(TenantId.of(theatre))).shows.page().items.single().id }
+        val tenant = TestTenant(driver.infra, TenantId.of(theatre))
+        val show = tenant { tables { BoxOfficeTables(it).shows.page().items.single().id } }
         marbles.alias(show, SHOW.value)
         fans.forEach {
             marbles.alias(Shopper(show, viewerNamed(it)), it)

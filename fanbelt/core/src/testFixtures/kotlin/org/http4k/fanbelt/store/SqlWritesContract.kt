@@ -22,7 +22,7 @@ abstract class SqlWritesContract(private val sql: SqlTestDatabase) {
 
     @Test
     fun `concurrent writes to one tenant queue rather than retry, and none is lost`() {
-        storage.write { it.tables(acme)<RowId, Note>(notes).insert(Note(RowId.of("counter"), "count", null, 0)) }
+        storage.write { it.tenantTables(acme)<RowId, Note>(notes).insert(Note(RowId.of("counter"), "count", null, 0)) }
         val writers = Executors.newFixedThreadPool(16)
 
         val attempts = AtomicInteger()
@@ -32,7 +32,7 @@ abstract class SqlWritesContract(private val sql: SqlTestDatabase) {
                 runCatching {
                     storage.write {
                         attempts.incrementAndGet()
-                        it.tables(acme)<RowId, Note>(notes).update(RowId.of("counter")) { note -> note.copy(size = note.size + 1) }
+                        it.tenantTables(acme)<RowId, Note>(notes).update(RowId.of("counter")) { note -> note.copy(size = note.size + 1) }
                     }
                 }
             }
@@ -41,7 +41,7 @@ abstract class SqlWritesContract(private val sql: SqlTestDatabase) {
 
         assertThat(outcomes.count { it.isFailure }, equalTo(0))
         assertThat(attempts.get(), equalTo(50))
-        assertThat(storage.read { it.tables(acme)<RowId, Note>(notes).get(RowId.of("counter")) }?.size, equalTo(50))
+        assertThat(storage.read { it.tenantTables(acme)<RowId, Note>(notes).get(RowId.of("counter")) }?.size, equalTo(50))
     }
 
     @Test
@@ -53,7 +53,7 @@ abstract class SqlWritesContract(private val sql: SqlTestDatabase) {
             writers.submit<Int> {
                 var attempt = 0
                 storage.write { tenants ->
-                    val table = tenants.tables(tenant)<RowId, Note>(notes)
+                    val table = tenants.tenantTables(tenant)<RowId, Note>(notes)
                     table.page(where = Note::topic eq "scan")
                     if (attempt++ == 0) bothRead.await(10, SECONDS)
                     table.insert(Note(RowId.of("n"), "scan", null, 1))
@@ -64,6 +64,6 @@ abstract class SqlWritesContract(private val sql: SqlTestDatabase) {
         writers.shutdown()
 
         assertThat(attempts, equalTo(listOf(1, 1)))
-        assertThat(listOf(acme, globex).map { tenant -> storage.read { it.tables(tenant)<RowId, Note>(notes).page().items.size } }, equalTo(listOf(1, 1)))
+        assertThat(listOf(acme, globex).map { tenant -> storage.read { it.tenantTables(tenant)<RowId, Note>(notes).page().items.size } }, equalTo(listOf(1, 1)))
     }
 }

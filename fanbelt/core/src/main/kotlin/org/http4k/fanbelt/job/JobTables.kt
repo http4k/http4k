@@ -4,43 +4,35 @@ import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.store.Cursor
 import org.http4k.fanbelt.store.Identified
 import org.http4k.fanbelt.store.Rows
-import org.http4k.fanbelt.store.Tables
-import org.http4k.fanbelt.store.Tenants
+import org.http4k.fanbelt.store.Table
 import org.http4k.fanbelt.tenancy.TenantId
 
-internal data class JobRow(override val id: Topic, val named: Int = 1) : Identified<Topic>
+data class JobRow(override val id: Topic, val named: Int = 1) : Identified<Topic>
 
 /**
- * The job keys a tenant still owes. Each row is keyed by its topic placed in the tenant, so recovery reads every tenant's rows in pages.
+ * The job keys every tenant still owes. Each row is keyed by its topic placed in its tenant, `@job/tenant/key`, so the topic names the tenant.
  */
-internal class JobTables(tables: Tables, private val tenant: TenantId) {
-    private val rows = tables(Jobs.TABLE, JobRow::class)
-
-    fun record(topics: Set<Topic>) = topics
+internal class JobTables(private val rows: Table<Topic, JobRow>) {
+    fun record(tenant: TenantId, topics: Set<Topic>) = topics
         .filterIsInstance<JobTopic>()
-        .forEach { topic ->
-            if (rows.get(topic.row) == null) {
-                rows.insert(JobRow(topic.row))
-            } else {
-                rows.update(topic.row) { it.copy(named = it.named + 1) }
+        .map(tenant::invoke)
+        .forEach { placed ->
+            when {
+                rows.get(placed) == null -> rows.insert(JobRow(placed))
+                else -> rows.update(placed) { it.copy(named = it.named + 1) }
             }
         }
 
-    fun named(topic: JobTopic) = rows.get(topic.row)?.named
+    fun named(placed: Topic) = rows.get(placed)?.named
 
-    fun done(topic: JobTopic, named: Int): Boolean {
-        val row = rows.get(topic.row) ?: return true
+    fun done(placed: Topic, named: Int): Boolean {
+        val row = rows.get(placed) ?: return true
         if (row.named != named) return false
-        rows.delete(topic.row)
+        rows.delete(placed)
         return true
     }
 
-    private val JobTopic.row get() = placedIn(tenant.value)
-
-    companion object {
-        fun recorded(tenants: Tenants, after: Cursor?): Rows<Pair<TenantId, JobTopic>> =
-            tenants.page(Jobs.TABLE, JobRow::class, after, RECOVERY_PAGE).let { rows -> Rows(rows.items.map { JobTopic.placed(it.id.value) }, rows.next) }
-    }
+    fun recorded(after: Cursor?): Rows<Topic> = rows.page(after = after, limit = RECOVERY_PAGE).let { Rows(it.items.map(JobRow::id), it.next) }
 }
 
 private const val RECOVERY_PAGE = 100

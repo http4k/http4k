@@ -19,6 +19,7 @@
     <li><a href="{{href}}">{{name}}</a></li>
   {{/each}}
   </ul>
+  {{#if more}}<p><a href="{{more}}">More spaces</a></p>{{/if}}
   <form method="post" action="spaces">
     <input name="space" placeholder="New team" value="{{typed}}" required>
     <button>Create</button>

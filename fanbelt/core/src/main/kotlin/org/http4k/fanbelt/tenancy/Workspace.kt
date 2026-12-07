@@ -11,6 +11,7 @@ import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Uri
 import org.http4k.core.appendToPath
 import org.http4k.core.then
+import org.http4k.fanbelt.bus.Subscription
 import org.http4k.fanbelt.events.reported
 import org.http4k.fanbelt.feature.ActorKey
 import org.http4k.fanbelt.feature.Allowed
@@ -21,11 +22,11 @@ import org.http4k.fanbelt.feature.Rule
 import org.http4k.fanbelt.feature.refusal
 import org.http4k.fanbelt.feature.resets
 import org.http4k.fanbelt.http.Guard
-import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.input.ErrorSignals
 import org.http4k.fanbelt.input.Feedback
 import org.http4k.fanbelt.input.SignalsJson.datastarModel
 import org.http4k.fanbelt.input.lensOrNull
+import org.http4k.fanbelt.page.Existence
 import org.http4k.fanbelt.state.PresenceState
 import org.http4k.lens.Path
 import org.http4k.lens.value
@@ -37,22 +38,22 @@ import kotlin.reflect.KProperty1
  * Routes each request to its tenant's Scope.
  */
 class Workspace(
-    internal val infra: AppInfra,
+    private val tenancy: Tenancy<*, *, *>,
     private val template: String,
-    private val exists: (TenantId) -> Boolean,
     private val tenant: (Request) -> TenantId,
     private val root: (TenantId) -> Uri,
 ) {
     /**
      * Takes the tenant from the template's path variable, such as `/{tenant}`.
      */
-    constructor(infra: AppInfra, template: String, exists: (TenantId) -> Boolean) : this(
-        infra,
+    constructor(tenancy: Tenancy<*, *, *>, template: String) : this(
+        tenancy,
         template,
-        exists,
         Path.value(TenantId).of(variableIn(template)),
         { tenant -> Uri.of(variable.replace(template, tenant.value)).appendToPath("/") },
     )
+
+    internal val infra get() = tenancy.infra
 
     fun routes(tenantRoutes: PolyHandler) = poly(template bind knownTenant.then(tenantRoutes))
 
@@ -207,7 +208,9 @@ class Workspace(
         value: (Request) -> Carried,
     ): HttpHandler = carry(presence, actor, { }, value)
 
-    private fun known(request: Request) = lensOrNull { tenant(request) }?.let(exists) == true
+    internal fun whileExists(scope: Scope, gone: () -> Unit): Subscription = Existence(scope, tenancy.record, gone)
+
+    private fun known(request: Request) = lensOrNull { tenant(request) }?.let { tenant -> tenancy.read { it.get(tenant) } } != null
 
     private val knownTenant = Guard({ Response(NOT_FOUND) }) { it.takeIf(::known) }
 }

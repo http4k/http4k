@@ -2,6 +2,7 @@ package boxoffice
 
 import boxoffice.domain.Actor
 import boxoffice.domain.Layout
+import boxoffice.domain.Opening
 import boxoffice.domain.OrderId
 import boxoffice.domain.OrderStatus.Confirmed
 import boxoffice.domain.OrderStatus.Pending
@@ -9,7 +10,6 @@ import boxoffice.domain.SeatRef
 import boxoffice.domain.ShowSeat
 import boxoffice.feature.BoxOfficeFeature
 import boxoffice.feature.OrdersFeature
-import boxoffice.store.Theatres
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.http4k.core.Response
@@ -32,12 +32,12 @@ class PaymentsTest {
             charged += request.form("order").orEmpty()
             Response(answer)
         }))
-        val boxOffice = BoxOfficeFeature(tenant.clock)
+        val boxOffice = BoxOfficeFeature(tenant.clock, tenant.random)
         val orders = OrdersFeature(boxOffice, tenant.runtime)
 
         init {
             tenant.runs(orders.charge)
-            Theatres(tenant.storage).create(tenant.id, tenant.clock, tenant.random, SHOW to Layout(rows = 8, seatsPerRow = 12))
+            tenant { given(boxOffice.open, Actor.System, Opening(tenant.id, mapOf(SHOW to Layout(rows = 8, seatsPerRow = 12)))) }
         }
 
         fun checkedOut(): OrderId = tenant {

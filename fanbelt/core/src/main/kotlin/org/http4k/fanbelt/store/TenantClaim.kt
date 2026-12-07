@@ -21,8 +21,8 @@ fun interface TenantClaim {
             var owner: TenantId? = null
             return TenantClaim { tenant, key ->
                 check(owner == null || owner == tenant) { "A write belongs to one tenant: it has $owner, so it can't also write $tenant" }
+                if (owner == null || key != null) lock(tenant, key)
                 owner = tenant
-                lock(tenant, key)
             }
         }
     }

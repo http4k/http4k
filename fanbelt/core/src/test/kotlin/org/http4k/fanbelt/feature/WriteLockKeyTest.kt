@@ -12,7 +12,6 @@ import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.junit.jupiter.api.Test
-import java.time.Instant
 
 class WriteLockKeyTest {
     private object Channels : Feature<Unit, String>({}) {
@@ -29,9 +28,9 @@ class WriteLockKeyTest {
 
         override fun <R> write(work: (Tenants) -> R): R = storage.write { tenants ->
             work(object : Tenants by tenants {
-                override fun tables(tenant: TenantId, key: LockKey?): Tables {
+                override fun tenantTables(tenant: TenantId, key: LockKey?): Tables {
                     written += key
-                    return tenants.tables(tenant, key)
+                    return tenants.tenantTables(tenant, key)
                 }
             })
         }

@@ -1,6 +1,5 @@
 package boxoffice.domain
 
-import dev.forkhandles.values.NonBlankStringValueFactory
 import dev.forkhandles.values.StringValue
 import dev.forkhandles.values.StringValueFactory
 import dev.forkhandles.values.UUIDValue
@@ -12,6 +11,7 @@ import dev.forkhandles.values.notBlank
 import dev.forkhandles.values.regex
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.store.Identified
+import org.http4k.fanbelt.tenancy.TenantId
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -58,15 +58,9 @@ data class Booking(override val id: ShowSeat, val fan: ViewerId, val expiresAt: 
     fun holdsSeatAt(now: Instant) = order != null || now < expiresAt
 }
 
-class TheatreId private constructor(value: String) : StringValue(value) {
-    companion object : NonBlankStringValueFactory<TheatreId>(::TheatreId)
-}
+data class Theatre(override val id: TenantId, val openedAt: Instant) : Identified<TenantId>
 
-data class Theatre(val createdAt: Instant, override val id: TheatreId = SELF) : Identified<TheatreId> {
-    companion object {
-        val SELF = TheatreId.of("self")
-    }
-}
+data class Opening(val theatre: TenantId, val shows: Map<ShowTitle, Layout>)
 
 data class SeatView(val seat: SeatRef, val reservedBy: ViewerId?)
 

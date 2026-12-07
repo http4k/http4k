@@ -173,7 +173,7 @@ You don't write SQL. Fanbelt stores every row as a JSON document, and you name t
 class BoxOfficeTables(tables: Tables) {
     val shows = tables<ShowId, Show>(SHOWS)
     val bookings = tables<ShowSeat, Booking>(BOOKINGS)
-    // orders, and the theatre's own row …
+    // and orders …
 
     companion object {
         val SHOWS = TableName.of("shows")
@@ -244,12 +244,12 @@ sealed interface Actor {
     data object System : Actor
 }
 
-class BoxOfficeFeature(clock: Clock) : Feature<BoxOffice, Actor>({ tables -> BoxOffice(BoxOfficeTables(tables), clock) }) {
+class BoxOfficeFeature(clock: Clock, random: Random) : Feature<BoxOffice, Actor>({ tables -> BoxOffice(BoxOfficeTables(tables), clock, random) }) {
     // states, rules and operations: steps 5 to 9
 }
 ```
 
-- **The function builds the domain for each transaction.** The feature is a class because its domain needs a `Clock`, which the app hands it. A feature whose domain needs nothing can be an `object`.
+- **The function builds the domain for each transaction.** The feature is a class because its domain needs a `Clock` and a `Random`, which the app hands it. A feature whose domain needs nothing can be an `object`.
 - **The actor is whoever is acting, and not every actor is a person.** A fan reserves seats; the job that takes payment acts as `System`. A feature with nobody to tell apart (the [todo example](../examples/todo)) uses `Unit`, and then nothing passes an actor at all.
 - **An app can have several, which build on each other one way.** Orders turns reservations into paid tickets: it's given the box office and reads its states, and the box office doesn't know it exists. Features share the tenant's tables, so checkout writes the order and marks its seats sold in one transaction.
 
@@ -388,7 +388,7 @@ Input that arrives as text is checked the same way: `FieldName.check` turns it i
 
 ```kotlin
 val tenant = TestTenant()
-val boxOffice = BoxOfficeFeature(tenant.clock)
+val boxOffice = BoxOfficeFeature(tenant.clock, tenant.random)
 
 tenant {
     given(boxOffice.reserve, Actor.Fan(bob), ShowSeat(show, a1))      // setup: must be accepted, returns its result
@@ -444,7 +444,7 @@ That's all of either that this guide needs.
 **An operation is bound to a POST route by invoking it** with the workspace, the actor and where its input comes from:
 
 ```kotlin
-val workspace = Workspace(infra, "/theatres/{theatre}", theatres::exists)
+val workspace = Workspace(theatres, "/theatres/{theatre}")
 val asFan = { request: Request -> Actor.Fan(principal(request).id) }
 val showId = Path.value(ShowId).of("show")
 val seat = Path.value(SeatRef).of("seat")
@@ -457,7 +457,7 @@ val seat = Path.value(SeatRef).of("seat")
 <button id="seat-{{seat}}" class="seat" data-on:click="@post('shows/{{../../show}}/seats/{{seat}}/reserve')">{{number}}</button>
 ```
 
-- **The workspace finds the tenant** from the URL, and the operation runs in that tenant. `theatres::exists` says which theatres there are.
+- **The workspace finds the tenant** from the URL, and the operation runs in that tenant. `theatres` says which theatres there are ([step 18](#step-18-the-app)).
 - **The actor is a function of the request.** The request says who the *user* is (here, an anonymous cookie the app sets on its home page); this function says which *actor* they act as. A real app authenticates with http4k: see [Recipe: authentication](recipes.md#authentication).
 - **The input is any `(Request) -> Input`:** path lenses here, so "12F" is a 400 before the operation runs. It can also come from the signals Datastar posts, as the [todo example](../examples/todo)'s routes do.
 
@@ -649,10 +649,9 @@ The outer ring: what the features run on, the work they leave for later, and the
 ```kotlin
 fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppInfra = ::AppInfra): Node {
     val infra = infrastructure(runtime)
-    val theatres = Theatres(infra.storage)
-    val boxOffice = BoxOfficeFeature(runtime.clock)
+    val boxOffice = BoxOfficeFeature(runtime.clock, runtime.random)
     val orders = OrdersFeature(boxOffice, runtime)
-    val workspace = Workspace(infra, "/theatres/{theatre}", theatres::exists)
+    val workspace = Workspace(Theatres(infra, boxOffice), "/theatres/{theatre}")
     val renderer = HandlebarsTemplates().CachingClasspath()
 
     val oneTheatre = poly(
@@ -668,11 +667,17 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
 
 - **`AppRuntime`** is everything with side effects: the clock, randomness, the scheduler, the events sink and outbound HTTP. Tests pass a `TestRuntime`.
 - **`AppInfra`** is storage, the bus and presence, shared by every feature; each defaults to in memory.
-- **`workspace.routes(…)`** mounts a theatre's pages and routes under `/theatres/{theatre}`. The app owns its theatres: each gets a row of its own when it's created, which `theatres::exists` looks for. `App` creates none.
+- **`workspace.routes(…)`** mounts a theatre's pages and routes under `/theatres/{theatre}`. `Theatres(infra, boxOffice)` is `Tenancy(infra, BoxOfficeTables.all, boxOffice.open)`: a theatre exists once `open` has run in it and given the theatre's record, and a delete clears its rows in those tables. `App` creates none.
 - **`Node`** is the handler, plus everything with background work (the bus, presence, `Jobs`), in start order. `node.asServer(…).start()` starts them, then serves; `stop()` reverses it.
 - **The wrapping is yours.** Compression, an event per request, the viewer cookie, auth and health checks are ordinary http4k filters around it.
 
-`main` picks the runtime, the infrastructure and the starting data: here, storage in memory with one theatre, and a fake payment provider over HTTP. Tests pass test ones.
+`main` picks the runtime, the infrastructure and the starting data: here, storage in memory with one theatre, and a fake payment provider over HTTP. It creates the theatre through the app's tenancy, on the infra it gives to `App`, once the node has started. Tests pass test ones.
+
+```kotlin
+val infra = AppInfra(runtime)
+val server = App(runtime) { infra }.asServer(Jetty(9000)).start()
+Theatres(infra, BoxOfficeFeature(runtime.clock, runtime.random)).create(demo, Actor.System, Opening(demo, shows))
+```
 
 ### Many nodes
 
@@ -709,7 +714,7 @@ val charge by job(OrderId) { scope, id ->
 - **An operation that makes work names the key,** with `charge.topic(order.id)` in its `Changes`, as checkout does. That records the key in the tenant's `fanbelt_jobs` table, in checkout's own transaction, and the job runs at once.
 - **It records what happened through operations, as `System`,** so pages update like any other change. `take` executes `paid` or `declined`, or throws when the provider fails.
 - **It's done when the body returns,** and the key's row is deleted. A body that throws is reported as `JobFailed`, and runs again a second later. The box office retries forever; an app that wants to give up records its attempts in its domain and stops.
-- **Work survives a restart.** As a node starts, and once per heal, `Jobs` runs every recorded key.
+- **Work survives a restart.** As a node starts, when its bus reconnects, and once per heal, `Jobs` runs every recorded key.
 
 **Every node hears the wake, and one runs the key.** Each run takes a lock on the job, tenant and key. A node that can't take it leaves the key to the node that has it. Postgres storage takes the lock in Postgres, so it holds across nodes.
 

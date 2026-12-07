@@ -1,6 +1,10 @@
 package org.http4k.fanbelt.testing.example
 
 import com.microsoft.playwright.Playwright
+import org.http4k.fanbelt.infrastructure.AppInfra
+import org.http4k.fanbelt.infrastructure.AppRuntime
+import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.tenancy.create
 import org.http4k.fanbelt.testing.Verdict
 import org.http4k.fanbelt.testing.playwright.newPage
 import org.http4k.fanbelt.testing.playwright.verdictAt
@@ -11,7 +15,13 @@ import org.http4k.util.PortBasedTest
 import org.junit.jupiter.api.AfterEach
 
 class PlaywrightGreetingDriver : GreetingDriver, AutoCloseable {
-    private val server = GreetingApp().asServer(Jetty(0)).start()
+    private val runtime = AppRuntime()
+    private val infra = AppInfra(runtime)
+    private val server = GreetingApp(runtime) { infra }.asServer(Jetty(0)).start()
+
+    init {
+        Boards(infra).create(Board(TenantId.of("acme")))
+    }
     private val playwright = Playwright.create()
     private val browser = Http4kBrowser(playwright.chromium().launch(), server.uri())
 

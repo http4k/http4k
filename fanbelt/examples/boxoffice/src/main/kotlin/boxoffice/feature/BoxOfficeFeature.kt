@@ -2,6 +2,7 @@ package boxoffice.feature
 
 import boxoffice.domain.Actor
 import boxoffice.domain.Header
+import boxoffice.domain.Opening
 import boxoffice.domain.SeatMap
 import boxoffice.domain.SeatView
 import boxoffice.domain.ShowId
@@ -11,13 +12,16 @@ import boxoffice.domain.seatField
 import boxoffice.store.BoxOfficeTables
 import org.http4k.fanbelt.feature.Allowed
 import org.http4k.fanbelt.feature.Changes
-import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.feature.Denied
+import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.feature.flatMap
 import java.time.Clock
+import java.util.Random
 
-class BoxOfficeFeature(clock: Clock) : Feature<BoxOffice, Actor>({ tables -> BoxOffice(BoxOfficeTables(tables), clock) }) {
+class BoxOfficeFeature(clock: Clock, random: Random) : Feature<BoxOffice, Actor>({ tables -> BoxOffice(BoxOfficeTables(tables), clock, random) }) {
+    val open by operation { boxOffice, _, opening: Opening -> Changes.of(emptySet(), boxOffice.open(opening)) }
+
     val shows by state { boxOffice -> boxOffice.shows() }
     val bookings by state(ShowId) { boxOffice, id -> boxOffice.bookings(id) }
     val watching by presence(ViewerId, ShowId)

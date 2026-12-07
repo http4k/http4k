@@ -10,12 +10,14 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.infrastructure.Node
 import org.http4k.fanbelt.page.bind
+import org.http4k.fanbelt.tenancy.Tenancy
 import org.http4k.fanbelt.tenancy.Workspace
 import org.http4k.filter.PolyFilters
 import org.http4k.routing.poly
 import org.http4k.template.HandlebarsTemplates
+import todo.domain.TodoList
 import todo.feature.TodoFeature
-import todo.store.Lists
+import todo.store.TodoTables
 import todo.web.HomeRoutes
 import todo.web.TodoPage
 import todo.web.TodoRoutes
@@ -25,10 +27,10 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
         EventFilters.AddTimestamp(runtime.clock).then(runtime.events)
     )
     val infra = infrastructure(runtime)
-    val lists = Lists(infra.storage)
+    val lists = TodoLists(infra)
 
     val todo = TodoFeature(runtime.random)
-    val workspace = Workspace(infra, "/lists/{list}", lists::exists)
+    val workspace = Workspace(lists, "/lists/{list}")
     val renderer = HandlebarsTemplates().CachingClasspath()
 
     val oneList = poly(
@@ -45,3 +47,5 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
 
     return Node(app, runtime, infra)
 }
+
+fun TodoLists(infra: AppInfra) = Tenancy<TodoList>(infra, TodoTables.all)

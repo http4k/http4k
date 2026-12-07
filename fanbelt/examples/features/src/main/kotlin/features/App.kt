@@ -3,6 +3,9 @@ package features
 import features.builds.BuildsFeature
 import features.builds.BuildsPage
 import features.builds.BuildsWebhook
+import features.grid.GridFeature
+import features.grid.GridPage
+import features.grid.GridRoutes
 import features.notes.NotesFeature
 import features.notes.NotesPage
 import features.notes.NotesRoutes
@@ -11,23 +14,20 @@ import features.rooms.RoomPage
 import features.rooms.RoomRoutes
 import features.rooms.RoomsFeature
 import features.rooms.RoomsPage
-import org.http4k.fanbelt.job.Jobs
 import features.status.StatusFeature
 import features.status.StatusPage
-import org.http4k.core.Uri
-import org.http4k.filter.ClientFilters
-import features.grid.GridFeature
-import features.grid.GridPage
-import features.grid.GridRoutes
 import org.http4k.core.Brotli
 import org.http4k.core.ContentEncoding
+import org.http4k.core.Uri
 import org.http4k.core.then
 import org.http4k.fanbelt.events.ReportFailures
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.infrastructure.Node
+import org.http4k.fanbelt.job.Jobs
 import org.http4k.fanbelt.page.bind
 import org.http4k.fanbelt.tenancy.Workspace
+import org.http4k.filter.ClientFilters
 import org.http4k.filter.PolyFilters
 import org.http4k.routing.poly
 import org.http4k.template.HandlebarsTemplates
@@ -39,14 +39,14 @@ fun App(
     statusService: Uri = Uri.of("http://localhost:9090"),
 ): Node {
     val infra = infrastructure(runtime)
-    val spaces = Spaces(infra.storage)
+    val spaces = Spaces(infra)
     val grid = GridFeature()
     val builds = BuildsFeature(runtime.random)
     val notes = NotesFeature(runtime.random)
     val announcements = AnnouncementsFeature(notes, runtime.random)
     val rooms = RoomsFeature(announcements, runtime.random)
     val status = StatusFeature(ClientFilters.SetBaseUriFrom(statusService).then(runtime.http), runtime.clock)
-    val workspace = Workspace(infra, "/spaces/{space}", spaces::exists)
+    val workspace = Workspace(spaces, "/spaces/{space}")
     val renderer = HandlebarsTemplates().CachingClasspath()
 
     val oneSpace = poly(

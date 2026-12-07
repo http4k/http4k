@@ -4,8 +4,10 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.tenancy.create
 import org.http4k.fanbelt.testing.Verdict
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.fanbelt.testing.webdriver.toFanBeltBrowser
 import org.http4k.fanbelt.testing.webdriver.verdictAt
 import org.http4k.testing.toHttpHandler
@@ -13,15 +15,15 @@ import org.openqa.selenium.By
 import org.openqa.selenium.WebElement
 import todo.domain.TodoList
 import todo.domain.TodoTitle
-import todo.store.Lists
 import java.time.Instant.ofEpochMilli
-import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 
 class UiTodoDriver(private val storage: DocumentStorage = InMemoryDocumentStorage()) : TodoDriver {
     private val scheduler = TestScheduler()
-    private val app = App(TestRuntime(scheduler)) { AppInfra(it) { storage } }.apply {
+    private val runtime = TestRuntime(scheduler)
+    private val infra = AppInfra(runtime) { storage }
+    private val app = App(runtime) { infra }.apply {
         start()
-        Lists(storage).create(TenantId.of("acme"), TodoList(ofEpochMilli(0)))
+        TodoLists(infra).create(TodoList(TenantId.of("acme"), ofEpochMilli(0)))
     }
 
     override fun user(name: String): User = UiUser()

@@ -7,7 +7,6 @@ import boxoffice.domain.ShowTitle
 import boxoffice.domain.Viewer
 import boxoffice.domain.ViewerId
 import boxoffice.fakes.FakePaymentProvider
-import boxoffice.store.Theatres
 import boxoffice.web.viewerCookie
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.Playwright
@@ -15,8 +14,8 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
-import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.Verdict
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.fanbelt.testing.playwright.newPage
 import org.http4k.fanbelt.testing.playwright.textAs
 import org.http4k.fanbelt.testing.playwright.verdictAt
@@ -26,22 +25,23 @@ import org.http4k.server.uri
 import org.http4k.util.PortBasedTest
 import org.junit.jupiter.api.AfterEach
 import java.time.Duration
-import java.util.Random
-import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import java.time.Instant
+import java.util.Random
 
 class PlaywrightBoxOfficeDriver(private val storage: DocumentStorage = InMemoryDocumentStorage()) : BoxOfficeDriver, AutoCloseable {
     private val scheduler = TestScheduler(Instant.now())
     private val pump = scheduler.pumping()
     private val clock = scheduler.clock
     private val provider = FakePaymentProvider()
-    private val server = App(AppRuntime(clock = clock, scheduler = scheduler, http = provider)) { AppInfra(it) { storage } }.asServer(Jetty(0))
+    private val runtime = AppRuntime(clock = clock, scheduler = scheduler, http = provider)
+    private val infra = AppInfra(runtime) { storage }
+    private val server = App(runtime) { infra }.asServer(Jetty(0))
     private val playwright = Playwright.create()
     private val browser: Http4kBrowser
 
     init {
-        Theatres(storage).create(TenantId.of("acme"), clock, Random(1), SHOW to Layout(rows = 8, seatsPerRow = 12))
         server.start()
+        openTheatre(infra, runtime, Random(1), "acme", SHOW to Layout(rows = 8, seatsPerRow = 12))
         browser = Http4kBrowser(playwright.chromium().launch(), server.uri())
     }
 

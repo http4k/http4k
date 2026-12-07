@@ -10,14 +10,14 @@ import org.http4k.core.body.form
 import org.http4k.core.cookie.cookie
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.server.Jetty
-import org.http4k.server.asServer
 import org.http4k.server.uri
+import org.http4k.util.PortBasedTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 
 @Timeout(10)
-class DatastarPostsTest {
+class DatastarPostsTest : PortBasedTest {
     private val server = App(AppRuntime()).asServer(Jetty(0)).start()
     private val http = JavaHttpClient()
     private val ann = viewerCookie(viewerNamed("ann"))

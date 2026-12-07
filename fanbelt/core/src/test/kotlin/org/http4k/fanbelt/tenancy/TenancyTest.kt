@@ -1,14 +1,17 @@
 package org.http4k.fanbelt.tenancy
 
+import com.natpryce.hamkrest.absent
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import com.natpryce.hamkrest.throws
+import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.input.FieldName
+import org.http4k.fanbelt.job.JobRow
 import org.http4k.fanbelt.store.Identified
 import org.http4k.fanbelt.store.RowId
 import org.http4k.fanbelt.store.Rows
@@ -32,6 +35,11 @@ class TenancyTest {
             Changes.of(emptySet(), Theatre(opening.theatre, opening.name))
         }
 
+        val close by operation { _, actor, _: Unit ->
+            if (actor != "owner") return@operation Rejected(FieldName.of("theatre"), "Only its owner closes a theatre")
+            Changes.of(emptySet(), Unit)
+        }
+
         val shows by state { shows -> shows.page().map { it.title } }
     }
 
@@ -41,18 +49,18 @@ class TenancyTest {
 
     @Test
     fun `a tenant exists once its record is created, and the record is a state in it`() {
-        val tenancy = Tenancy<Theatre>(infra)
+        val tenancy = Tenancy<Theatre>(infra, tables = emptySet())
 
         assertThat(tenancy.create(Theatre(acme, "Lyric")), equalTo(Changes.of(emptySet(), Theatre(acme, "Lyric"))))
 
-        assertThat(tenancy.exists(acme), equalTo(true))
-        assertThat(tenancy.exists(globex), equalTo(false))
+        assertThat(tenancy.read { it.get(acme) }, equalTo(Theatre(acme, "Lyric")))
+        assertThat(tenancy.read { it.get(globex) }, absent())
         assertThat(infra.scope(acme).read(tenancy.record), equalTo(Theatre(acme, "Lyric")))
     }
 
     @Test
     fun `creating a tenant that exists is rejected`() {
-        val tenancy = Tenancy<Theatre>(infra)
+        val tenancy = Tenancy<Theatre>(infra, tables = emptySet())
         tenancy.create(Theatre(acme, "Lyric"))
 
         assertThat(tenancy.create(Theatre(acme, "Globe")), equalTo(Rejected(FieldName.of("tenant"), "acme already exists")))
@@ -61,33 +69,77 @@ class TenancyTest {
 
     @Test
     fun `the app's operation writes a new tenant's first facts and its record, and a tenant it rejects is not created`() {
-        val tenancy = Tenancy(infra, create = BoxOffice.open)
+        val tenancy = Tenancy(infra, tables = setOf(SHOWS), create = BoxOffice.open)
 
         assertThat(tenancy.create(acme, "ann", Opening(acme, "Lyric", "Midnight Owls")), equalTo(Changes.of(emptySet(), Theatre(acme, "Lyric"))))
         assertThat(infra.scope(acme).read(BoxOffice.shows), equalTo(listOf("Midnight Owls")))
 
         assertThat(tenancy.create(globex, "ann", Opening(globex, "Globe", "")), equalTo(Rejected(FieldName.of("show"), "A theatre opens with a show")))
-        assertThat(tenancy.exists(globex), equalTo(false))
+        assertThat(tenancy.read { it.get(globex) }, absent())
     }
 
     @Test
     fun `a record for another tenant is a mistake in the app, and creates nothing`() {
-        val tenancy = Tenancy(infra, create = BoxOffice.open)
+        val tenancy = Tenancy(infra, tables = setOf(SHOWS), create = BoxOffice.open)
 
         assertThat({ tenancy.create(globex, "ann", Opening(acme, "Lyric", "Midnight Owls")) }, throws<IllegalArgumentException>())
-        assertThat(tenancy.exists(globex), equalTo(false))
-        assertThat(tenancy.exists(acme), equalTo(false))
+        assertThat(tenancy.read { it.get(globex) }, absent())
+        assertThat(tenancy.read { it.get(acme) }, absent())
     }
 
     @Test
-    fun `tenants are listed a page at a time, oldest first`() {
-        val tenancy = Tenancy<Theatre>(infra)
+    fun `tenants are read as a table across every tenant, a page at a time`() {
+        val tenancy = Tenancy<Theatre>(infra, tables = emptySet())
         val initech = TenantId.of("initech")
         listOf(acme, globex, initech).forEach { tenancy.create(Theatre(it, it.value)) }
 
-        val first = tenancy.page(limit = 2)
+        val first = tenancy.read { it.page(limit = 2) }
         assertThat(first.items, equalTo(listOf(Theatre(acme, "acme"), Theatre(globex, "globex"))))
-        assertThat(tenancy.page(after = first.next, limit = 2), equalTo(Rows(listOf(Theatre(initech, "initech")), null)))
+        assertThat(tenancy.read { it.page(after = first.next, limit = 2) }, equalTo(Rows(listOf(Theatre(initech, "initech")), null)))
+    }
+
+    @Test
+    fun `deleting a tenant runs the app's operation, then removes its rows in the app's tables, its recorded jobs and its record`() {
+        val tenancy = Tenancy(infra, create = BoxOffice.open, delete = BoxOffice.close, tables = setOf(SHOWS))
+        tenancy.create(acme, "ann", Opening(acme, "Lyric", "Midnight Owls"))
+        tenancy.create(globex, "ann", Opening(globex, "Globe", "Hamlet"))
+        infra.storage.write { it.globalTables().jobs().insert(JobRow(Topic.of("@charge/acme/42"))) }
+
+        assertThat(tenancy.delete(acme, "owner"), equalTo(Changes.of(emptySet(), Unit)))
+
+        assertThat(tenancy.read { it.get(acme) }, absent())
+        assertThat(infra.storage.read { it.globalTables().jobs().page().items }, equalTo(emptyList()))
+        assertThat(infra.scope(globex).read(BoxOffice.shows), equalTo(listOf("Hamlet")))
+
+        tenancy.create(acme, "ann", Opening(acme, "Rose", "Swan Lake"))
+        assertThat(infra.scope(acme).read(BoxOffice.shows), equalTo(listOf("Swan Lake")))
+    }
+
+    @Test
+    fun `a delete the app's operation rejects deletes nothing`() {
+        val tenancy = Tenancy(infra, create = BoxOffice.open, delete = BoxOffice.close, tables = setOf(SHOWS))
+        tenancy.create(acme, "ann", Opening(acme, "Lyric", "Midnight Owls"))
+
+        assertThat(tenancy.delete(acme, "ann"), equalTo(Rejected(FieldName.of("theatre"), "Only its owner closes a theatre")))
+
+        assertThat(tenancy.read { it.get(acme) }, equalTo(Theatre(acme, "Lyric")))
+        assertThat(infra.scope(acme).read(BoxOffice.shows), equalTo(listOf("Midnight Owls")))
+    }
+
+    @Test
+    fun `deleting a tenant that doesn't exist is rejected`() {
+        val tenancy = Tenancy<Theatre>(infra, tables = emptySet())
+
+        assertThat(tenancy.delete(acme), equalTo(Rejected(FieldName.of("tenant"), "acme doesn't exist")))
+    }
+
+    @Test
+    fun `a tenancy with no delete operation always deletes`() {
+        val tenancy = Tenancy<Theatre>(infra, tables = emptySet())
+        tenancy.create(Theatre(acme, "Lyric"))
+
+        assertThat(tenancy.delete(acme), equalTo(Changes.of(emptySet(), Unit)))
+        assertThat(tenancy.read { it.get(acme) }, absent())
     }
 }
 

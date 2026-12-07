@@ -2,34 +2,22 @@ package org.http4k.fanbelt.store.exposed
 
 import dev.forkhandles.tx.RetryPolicy
 import dev.forkhandles.tx.Transactor
-import dev.forkhandles.values.Value
 import org.http4k.events.Events
 import org.http4k.fanbelt.store.Among
 import org.http4k.fanbelt.store.AnyOf
 import org.http4k.fanbelt.store.Clause
 import org.http4k.fanbelt.store.Containing
-import org.http4k.fanbelt.store.Cursor
 import org.http4k.fanbelt.store.DocumentStorage
-import org.http4k.fanbelt.store.Identified
-import org.http4k.fanbelt.store.LockKey
 import org.http4k.fanbelt.store.Locks
 import org.http4k.fanbelt.store.Order
 import org.http4k.fanbelt.store.Range
-import org.http4k.fanbelt.store.Rows
 import org.http4k.fanbelt.store.SqlAccess
 import org.http4k.fanbelt.store.SqlDatabase
-import org.http4k.fanbelt.store.SqlTables
-import org.http4k.fanbelt.store.Table
-import org.http4k.fanbelt.store.TableName
-import org.http4k.fanbelt.store.Tables
-import org.http4k.fanbelt.store.TenantClaim
-import org.http4k.fanbelt.store.TenantConnection
+import org.http4k.fanbelt.store.SqlDocuments
+import org.http4k.fanbelt.store.SqlTenants
 import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.store.Where
-import org.http4k.fanbelt.store.checkPage
-import org.http4k.fanbelt.store.pageOf
 import org.http4k.fanbelt.store.release
-import org.http4k.fanbelt.store.sameId
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.format.AutoMarshalling
 import org.http4k.format.AutoMarshallingJson
@@ -67,7 +55,6 @@ import org.jetbrains.exposed.v1.jdbc.transactions.transactionManager
 import org.jetbrains.exposed.v1.jdbc.update
 import java.sql.Connection
 import java.sql.SQLException
-import kotlin.reflect.KClass
 
 /**
  * Document storage in a SQL database through Exposed.
@@ -108,7 +95,10 @@ private class ExposedTransactor(
     override fun configureResource(resource: JdbcTransaction) = Unit
     override fun destroyResource(resource: JdbcTransaction) = resource.bound { database.release(resource.jdbc(), events, resource::close) }
 
-    override fun createApi(resource: JdbcTransaction) = ExposedTenants(resource, json, database, dialect, access.claim(database) { resource.jdbc() })
+    override fun createApi(resource: JdbcTransaction) = ExposedTenants(
+        resource,
+        SqlTenants(json, database, access.claim(database) { resource.jdbc() }, resource::jdbc) { ExposedDocuments(json, dialect, dialect.schema(it)) },
+    )
     override fun startTransaction(resource: JdbcTransaction) = access.begin(resource.jdbc(), database)
     override fun commitTransaction(resource: JdbcTransaction) = resource.commit()
     override fun rollbackTransaction(resource: JdbcTransaction) = resource.rollback()
@@ -116,107 +106,62 @@ private class ExposedTransactor(
     override fun retryBackoff(attempt: Int) = retryPolicy(attempt)
 }
 
-private class ExposedTenants(
-    private val tx: JdbcTransaction,
-    private val json: AutoMarshalling,
-    private val database: SqlDatabase,
-    private val dialect: DocumentDialect,
-    private val claim: TenantClaim,
-) : Tenants {
+private class ExposedTenants(private val tx: JdbcTransaction, tenants: Tenants) : Tenants by tenants {
     fun <R> bound(work: () -> R): R = tx.bound(work)
-
-    override fun tables(tenant: TenantId, key: LockKey?): Tables {
-        claim.claim(tenant, key)
-        return ExposedTables(tx, json, tenant, database, dialect)
-    }
-
-    override fun <T> having(name: TableName, where: Where<T>): Set<TenantId> {
-        val docs = dialect.schema(name)
-        return docs.select(docs.tenant)
-            .where(where.toOp(Op.TRUE, docs, json, dialect))
-            .withDistinct()
-            .map { TenantId.of(it[docs.tenant]) }
-            .toSet()
-    }
-
-    override fun <ID : Value<*>, T : Identified<ID>> page(name: TableName, type: KClass<T>, after: Cursor?, limit: Int): Rows<T> {
-        Order.Oldest.checkPage(after, limit)
-        val docs = dialect.schema(name)
-        val rows = docs.selectAll().where(if (after == null) Op.TRUE else docs.seq greater after.value).orderBy(docs.seq, ASC).limit(limit + 1).toList()
-        return pageOf(rows, limit, { it[docs.seq] }) { json.asA(it[docs.doc], type) }
-    }
 }
 
-private class ExposedTables(
-    private val resource: JdbcTransaction,
-    private val json: AutoMarshalling,
-    private val tenant: TenantId,
-    private val database: SqlDatabase,
-    private val dialect: DocumentDialect,
-) : SqlTables {
-    override fun <ID : Value<*>, T : Identified<ID>> invoke(name: TableName, type: KClass<T>): Table<ID, T> =
-        TenantDocumentTable(json, dialect, dialect.schema(name), tenant.value, type)
+private class ExposedDocuments(private val json: AutoMarshalling, private val dialect: DocumentDialect, private val docs: DocumentSchema) : SqlDocuments {
+    override fun get(tenant: TenantId, id: String) = docs.select(docs.doc).where(row(tenant, id)).singleOrNull()?.get(docs.doc)
 
-    override fun <R> sql(block: (TenantConnection) -> R): R {
-        val connection = resource.jdbc()
-        database.bind(connection, tenant)
-        return block(TenantConnection(tenant, connection))
-    }
-}
-
-private class TenantDocumentTable<ID : Value<*>, T : Identified<ID>>(
-    private val json: AutoMarshalling,
-    private val dialect: DocumentDialect,
-    private val docs: DocumentSchema,
-    private val owner: String,
-    private val rowType: KClass<T>,
-) : Table<ID, T> {
-
-    private fun ownedRows() = docs.tenant eq owner
-
-    private fun row(id: ID) = ownedRows() and (docs.id eq id.value.toString())
-
-    override fun page(where: Where<T>, order: Order<T>, after: Cursor?, limit: Int?): Rows<T> {
-        order.checkPage(after, limit)
-        val filtered = filtered(where)
-        if (order is Order.By) {
-            val sort = if (order.descending) DESC_NULLS_FIRST else ASC_NULLS_LAST
-            val query = docs.selectAll().where(filtered).orderBy(dialect.sorted(docs.doc, listOf(order.field.name), order.type) to sort, docs.seq to ASC)
-            return Rows((if (limit == null) query else query.limit(limit)).map { json.asA(it[docs.doc], rowType) }, null)
+    override fun insert(tenant: TenantId, id: String, document: String) {
+        docs.insert {
+            it[docs.tenant] = tenant.value
+            it[docs.id] = id
+            it[docs.doc] = dialect.document(document)
         }
+    }
+
+    override fun update(tenant: TenantId, id: String, document: String) {
+        val row = row(tenant, id)
+        docs.update({ row }) { it[docs.doc] = dialect.document(document) }
+    }
+
+    override fun delete(tenant: TenantId, id: String) {
+        val row = row(tenant, id)
+        docs.deleteWhere { row }
+    }
+
+    override fun <T> count(tenant: TenantId?, where: Where<T>) = docs.selectAll().where(filtered(tenant, where)).count().toInt()
+
+    override fun <T> inOrder(tenant: TenantId?, where: Where<T>, after: Long?, newest: Boolean, limit: Int?): List<Pair<Long, String>> {
+        val filtered = filtered(tenant, where)
         val bounded = when {
             after == null -> filtered
-            order == Order.Newest -> filtered and (docs.seq less after.value)
-            else -> filtered and (docs.seq greater after.value)
+            newest -> filtered and (docs.seq less after)
+            else -> filtered and (docs.seq greater after)
         }
-        val query = docs.selectAll().where(bounded).orderBy(docs.seq, if (order == Order.Newest) DESC else ASC)
-        val rows = (if (limit == null) query else query.limit(limit + 1)).toList()
-        return pageOf(rows, limit, { it[docs.seq] }) { json.asA(it[docs.doc], rowType) }
+        val query = docs.select(docs.seq, docs.doc).where(bounded).orderBy(docs.seq, if (newest) DESC else ASC)
+        return (if (limit == null) query else query.limit(limit)).map { it[docs.seq] to it[docs.doc] }
     }
 
-    override fun count(where: Where<T>) = docs.selectAll().where(filtered(where)).count().toInt()
-
-    private fun filtered(where: Where<T>) = where.toOp(ownedRows(), docs, json, dialect)
-
-    override fun get(id: ID) = docs.selectAll().where(row(id)).singleOrNull()?.let { json.asA(it[docs.doc], rowType) }
-
-    override fun insert(row: T) {
-        docs.insert {
-            it[docs.tenant] = owner
-            it[docs.id] = row.id.value.toString()
-            it[docs.doc] = dialect.document(json.asFormatString(row))
-        }
+    override fun <T> sorted(tenant: TenantId?, where: Where<T>, order: Order.By<T>, limit: Int?): List<String> {
+        val sort = if (order.descending) DESC_NULLS_FIRST else ASC_NULLS_LAST
+        val query = docs.select(docs.doc).where(filtered(tenant, where))
+            .orderBy(dialect.sorted(docs.doc, listOf(order.field.name), order.type) to sort, docs.seq to ASC)
+        return (if (limit == null) query else query.limit(limit)).map { it[docs.doc] }
     }
 
-    override fun update(id: ID, change: (T) -> T) {
-        val current = get(id) ?: return
-        val changed = change(current).sameId(id)
-        docs.update({ row(id) }) { it[docs.doc] = dialect.document(json.asFormatString(changed)) }
+    override fun <T> owners(tenant: TenantId?, where: Where<T>) =
+        docs.select(docs.tenant).where(filtered(tenant, where)).withDistinct().map { TenantId.of(it[docs.tenant]) }
+
+    override fun <T> delete(tenant: TenantId?, where: Where<T>) {
+        val filtered = filtered(tenant, where)
+        docs.deleteWhere { filtered }
     }
 
-    override fun delete(id: ID) {
-        docs.deleteWhere { row(id) }
-    }
+    private fun row(tenant: TenantId, id: String) = (docs.tenant eq tenant.value) and (docs.id eq id)
+
+    private fun <T> filtered(tenant: TenantId?, where: Where<T>) = where.toOp(tenant?.let { docs.tenant eq it.value } ?: Op.TRUE, docs, json, dialect)
 }
 
 private fun <T> Clause<T>.toOp(docs: DocumentSchema, json: AutoMarshalling, dialect: DocumentDialect): Op<Boolean> = when (this) {

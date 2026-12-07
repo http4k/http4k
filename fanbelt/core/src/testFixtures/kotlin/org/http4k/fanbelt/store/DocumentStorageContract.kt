@@ -17,13 +17,15 @@ abstract class DocumentStorageContract {
 
     private fun newTenant() = TenantId.of("t-${System.nanoTime()}")
 
-    private fun Tenants.notes(tenant: TenantId): Table<RowId, Note> = tables(tenant)(notes)
+    private fun Tenants.notes(tenant: TenantId): Table<RowId, Note> = tenantTables(tenant)(notes)
 
     private fun <R> writing(tenant: TenantId, block: (Table<RowId, Note>) -> R) = storage.write { block(it.notes(tenant)) }
 
     private fun <R> reading(tenant: TenantId, block: (Table<RowId, Note>) -> R) = storage.read { block(it.notes(tenant)) }
 
     private fun note(id: String, size: Int = 1) = Note(RowId.of(id), "topic", null, size)
+
+    private fun Tenants.listedEverywhere() = globalTables()(listed, Note::class) { id: RowId -> TenantId.of(id.value.substringBefore('.')) }
 
     @Test
     fun `a tenant sees only its own rows`() {
@@ -75,33 +77,97 @@ abstract class DocumentStorageContract {
     }
 
     @Test
-    fun `having names exactly the tenants with a matching row`() {
-        val wanted = "topic-${System.nanoTime()}"
-        val first = newTenant()
-        val second = newTenant()
-        val other = newTenant()
-        writing(first) { it.insert(note("n1").copy(topic = wanted)) }
-        writing(second) { table -> listOf("n1", "n2").forEach { table.insert(note(it).copy(topic = wanted)) } }
-        writing(other) { it.insert(note("n1")) }
-
-        assertThat(storage.read { it.having(notes, Note::topic eq wanted) }, equalTo(setOf(first, second)))
-    }
-
-    @Test
-    fun `a page across tenants runs over every tenant's rows, oldest first`() {
+    fun `a global table's page runs over every tenant's rows, oldest first`() {
         val run = System.nanoTime()
         val first = newTenant()
         val second = newTenant()
-        val insert = { tenant: TenantId, id: String -> storage.write { it.tables(tenant)<RowId, Note>(listed).insert(note(id)) } }
+        val insert =
+            { tenant: TenantId, id: String -> storage.write { it.tenantTables(tenant)<RowId, Note>(listed).insert(note("$tenant.$id")) } }
         insert(first, "$run-a")
         insert(second, "$run-b")
         insert(first, "$run-c")
 
-        val pages = generateSequence(storage.read { it.page(listed, Note::class, null, 2) }) { rows ->
-            rows.next?.let { next -> storage.read { it.page(listed, Note::class, next, 2) } }
+        val pages = generateSequence(storage.read { it.listedEverywhere().page(limit = 2) }) { rows ->
+            rows.next?.let { next -> storage.read { it.listedEverywhere().page(after = next, limit = 2) } }
         }
 
-        assertThat(pages.flatMap { it.items }.map { it.id.value }.filter { it.startsWith("$run-") }.toList(), equalTo(listOf("$run-a", "$run-b", "$run-c")))
+        assertThat(pages.flatMap { it.items }.map { it.id.value.substringAfter('.') }.filter { it.startsWith("$run-") }.toList(), equalTo(listOf("$run-a", "$run-b", "$run-c")))
+    }
+
+    @Test
+    fun `a global table's page filters and orders as a page in one tenant does`() {
+        val topic = "run-${System.nanoTime()}"
+        val first = newTenant()
+        val second = newTenant()
+        val insert = { tenant: TenantId, id: String, size: Int ->
+            storage.write {
+                it.tenantTables(tenant)<RowId, Note>(listed).insert(Note(RowId.of("$tenant.$id"), topic, null, size))
+            }
+        }
+        insert(first, "a", 2)
+        insert(second, "b", 3)
+        insert(first, "c", 1)
+        insert(second, "d", 9)
+
+        val ids = { where: Where<Note>, order: Order<Note> -> storage.read { it.listedEverywhere().page(where, order) }.map { it.id.value.substringAfter('.') } }
+
+        assertThat(ids((Note::topic eq topic) and (Note::size lt 5), Order.Newest), equalTo(listOf("c", "b", "a")))
+        assertThat(ids(Note::topic eq topic, descending(Note::size)), equalTo(listOf("d", "b", "a", "c")))
+    }
+
+    @Test
+    fun `the tenants table has each tenant's row, read across tenants and written by that tenant's own write`() {
+        val first = newTenant()
+        val second = newTenant()
+        storage.write { it.globalTables().tenants(Opened::class).insert(Opened(first, "Lyric")) }
+        storage.write { it.globalTables().tenants(Opened::class).insert(Opened(second, "Globe")) }
+        storage.write { it.globalTables().tenants(Opened::class).update(second) { opened -> opened.copy(name = "New Globe") } }
+
+        val mine = Opened::id oneOf setOf(first, second)
+        assertThat(storage.read { it.globalTables().tenants(Opened::class).page(mine).items }, equalTo(listOf(Opened(first, "Lyric"), Opened(second, "New Globe"))))
+        assertThat(storage.read { it.globalTables().tenants(Opened::class).count(mine) }, equalTo(2))
+        assertThat(storage.read { it.globalTables().tenants(Opened::class).get(first) }, equalTo(Opened(first, "Lyric")))
+        assertThat(
+            storage.read { it.tenantTables(first)<TenantId, Opened>(Tenants.TABLE).get(first) },
+            equalTo(Opened(first, "Lyric"))
+        )
+
+        storage.write { it.globalTables().tenants(Opened::class).delete(first) }
+        assertThat(storage.read { it.globalTables().tenants(Opened::class).get(first) }, absent())
+
+        val third = newTenant()
+        assertThat({ storage.write { it.globalTables().tenants(Opened::class).insert(Opened(third, "Rose")); it.globalTables().tenants(Opened::class).insert(Opened(newTenant(), "Swan")) } }, throws<Exception>())
+        assertThat(storage.read { it.globalTables().tenants(Opened::class).get(third) }, absent())
+    }
+
+    @Test
+    fun `deleting where deletes the tenant's rows that match, and nothing else`() {
+        val mine = newTenant()
+        val theirs = newTenant()
+        writing(mine) { listOf("n1" to "a", "n2" to "b", "n3" to "a").forEach { (id, topic) -> it.insert(Note(RowId.of(id), topic, null, 1)) } }
+        writing(theirs) { it.insert(Note(RowId.of("n1"), "a", null, 1)) }
+
+        writing(mine) { it.delete(Note::topic eq "a") }
+        assertThat(reading(mine) { it.page().items.map(Note::id) }, equalTo(ids("n2")))
+
+        writing(mine) { it.delete(everything()) }
+        assertThat(reading(mine) { it.page().items }, equalTo(emptyList()))
+        assertThat(reading(theirs) { it.page().items.map(Note::id) }, equalTo(ids("n1")))
+    }
+
+    @Test
+    fun `a global table's delete where deletes the matching rows of one tenant, and fails for rows in two`() {
+        val run = "run-${System.nanoTime()}"
+        val first = newTenant()
+        val second = newTenant()
+        storage.write { it.tenantTables(first)<RowId, Note>(listed).insert(Note(RowId.of("$first.a"), run, "first", 1)) }
+        storage.write { it.tenantTables(first)<RowId, Note>(listed).insert(Note(RowId.of("$first.b"), run, null, 1)) }
+        storage.write { it.tenantTables(second)<RowId, Note>(listed).insert(Note(RowId.of("$second.c"), run, null, 1)) }
+
+        storage.write { it.listedEverywhere().delete((Note::topic eq run) and (Note::author eq "first")) }
+        assertThat({ storage.write { it.listedEverywhere().delete(Note::topic eq run) } }, throws<Exception>())
+
+        assertThat(storage.read { it.listedEverywhere().page(Note::topic eq run).items.map { it.id.value.substringAfter('.') } }, equalTo(listOf("b", "c")))
     }
 
     @Test

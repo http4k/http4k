@@ -18,7 +18,6 @@ import sl4k.domain.Viewer
 import sl4k.domain.Window
 import sl4k.feature.ChatFeature
 import sl4k.store.ChatTables
-import sl4k.store.Teams
 import sl4k.web.viewerCookie
 
 class AttachmentsTest {
@@ -30,7 +29,7 @@ class AttachmentsTest {
     fun `a file that isn't base64, has no contents or has no name is refused`() {
         val tenant = TestTenant()
         val chat = ChatFeature(tenant.runtime)
-        Teams(tenant.storage).create(tenant.id, tenant.clock, general)
+        tenant.foundsTeam(general)
 
         tenant {
             assertThat(execute(chat.post, ann, Draft(general, "Hi", listOf(Upload("a.txt", "text/plain", "%%%")))), equalTo(Verdict.Rejected("That file can't be read")))
@@ -43,7 +42,7 @@ class AttachmentsTest {
     fun `deleting a message leaves no file behind`() {
         val tenant = TestTenant()
         val chat = ChatFeature(tenant.runtime)
-        Teams(tenant.storage).create(tenant.id, tenant.clock, general)
+        tenant.foundsTeam(general)
         tenant {
             execute(chat.post, ann, Draft(general, "Hi", listOf(Upload("a.txt", "text/plain", hello))))
             val message = read(chat.history, Window(general, PAGE))!!.messages.single().id
@@ -61,7 +60,7 @@ class AttachmentsTest {
         val cookie = viewerCookie(ann.id)
         app.post("channels", cookie, """{"name":"secret","private":true}""")
         app.post("c/secret/messages", cookie, """{"text":"Hi","upload":[{"name":"a.txt","mime":"text/plain","contents":"$hello"}]}""")
-        val id = app.storage.chat { it.attachments.page().items.single().id }
+        val id = app.tenant.chat { it.attachments.page().items.single().id }
 
         assertThat(app.get("c/secret/files/$id", cookie).status, equalTo(OK))
         assertThat(app.get("c/general/files/$id", cookie).status, equalTo(NOT_FOUND))
@@ -72,7 +71,7 @@ class AttachmentsTest {
     fun `a message deleted while you were changing it says so`() {
         val tenant = TestTenant()
         val chat = ChatFeature(tenant.runtime)
-        Teams(tenant.storage).create(tenant.id, tenant.clock, general)
+        tenant.foundsTeam(general)
         tenant {
             execute(chat.post, ann, Draft(general, "Hi", emptyList()))
             val message = read(chat.history, Window(general, PAGE))!!.messages.single().id
@@ -89,7 +88,7 @@ class AttachmentsTest {
         val cookie = viewerCookie(ann.id)
         val body = """{"text":"Hi","upload":[{"name":"evil\"; x=\r\n.html","mime":"text/html","contents":"$hello"}]}"""
         app.post("c/general/messages", cookie, body)
-        val id = app.storage.chat { it.attachments.page().items.single().id }
+        val id = app.tenant.chat { it.attachments.page().items.single().id }
 
         val response = app.get("c/general/files/$id", cookie)
 

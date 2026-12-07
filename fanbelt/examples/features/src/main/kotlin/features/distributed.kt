@@ -2,10 +2,6 @@ package features
 
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
-import features.builds.BuildLog
-import features.grid.GridTables
-import features.notes.Noticeboard
-import features.rooms.Rooms
 import io.lettuce.core.RedisClient
 import org.http4k.config.Environment.Companion.ENV
 import org.http4k.core.Uri
@@ -17,6 +13,7 @@ import org.http4k.fanbelt.store.exposed.ExposedBackend
 import org.http4k.fanbelt.store.postgres.PostgresDatabase
 import org.http4k.fanbelt.store.postgres.PostgresSchema
 import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.tenancy.create
 import org.http4k.server.Jetty
 import org.http4k.server.uri
 
@@ -28,18 +25,16 @@ fun main() {
     val runtime = AppRuntime()
     val redis = RedisClient.create(REDIS_URL)
     val statusService = StandInStatusService().start()
-    val server = App(runtime, { runtime ->
-        AppInfra(runtime, RedisTransport(redis), RedisPresenceBackend(redis), ENV) {
-            ExposedBackend(dataSource(), PostgresDatabase(), it.events).storage(FeaturesJson)
-                .also { storage -> Spaces(storage).create(TenantId.of("demo"), SpaceDetails(runtime.clock.instant())) }
-        }
-    }, statusService = statusService.uri()).asServer(Jetty(0)).start()
+    val dataSource = dataSource()
+    val storage = { runtime: AppRuntime -> ExposedBackend(dataSource, PostgresDatabase(), runtime.events).storage(FeaturesJson) }
+    val infra = AppInfra(runtime, RedisTransport(redis), RedisPresenceBackend(redis), ENV, storage)
+    val server = App(runtime, { infra }, statusService = statusService.uri()).asServer(Jetty(0)).start()
+    Spaces(infra).create(Space(TenantId.of("demo"), runtime.clock.instant()))
     val ci = StandInCi(Uri.of("http://localhost:${server.port()}/spaces/demo/"))
     Runtime.getRuntime().addShutdownHook(Thread { ci.close(); server.stop(); statusService.stop(); redis.shutdown() })
     println("Fanbelt features on http://localhost:${server.port()}, over Postgres and Redis")
 }
 
 private fun dataSource() = HikariDataSource(HikariConfig().apply { jdbcUrl = POSTGRES_URL }).apply {
-    val tables = listOf(SpaceTables.SPACES, GridTables.CELLS, BuildLog.BUILDS, Noticeboard.NOTES, Rooms.ROOMS, Rooms.LINES, Rooms.SEEN)
-    connection.use { connection -> connection.createStatement().use { statement -> (tables.flatMap(PostgresSchema::documents) + PostgresSchema.jobs()).forEach(statement::execute) } }
+    connection.use { connection -> connection.createStatement().use { statement -> (SPACE_TABLES.flatMap(PostgresSchema::documents) + PostgresSchema.tenants() + PostgresSchema.jobs()).forEach(statement::execute) } }
 }

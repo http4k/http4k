@@ -2,10 +2,10 @@ package boxoffice
 
 import boxoffice.domain.Actor
 import boxoffice.domain.Layout
+import boxoffice.domain.Opening
 import boxoffice.domain.SeatRef
 import boxoffice.domain.ShowSeat
 import boxoffice.feature.BoxOfficeFeature
-import boxoffice.store.Theatres
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.http4k.fanbelt.testing.TestTenant
@@ -14,10 +14,10 @@ import org.junit.jupiter.api.Test
 
 class SeatsTest {
     private val tenant = TestTenant()
-    private val boxOffice = BoxOfficeFeature(tenant.clock)
+    private val boxOffice = BoxOfficeFeature(tenant.clock, tenant.random)
 
     init {
-        Theatres(tenant.storage).create(tenant.id, tenant.clock, tenant.random, SHOW to Layout(rows = 2, seatsPerRow = 3))
+        tenant { given(boxOffice.open, Actor.System, Opening(tenant.id, mapOf(SHOW to Layout(rows = 2, seatsPerRow = 3)))) }
     }
 
     @Test

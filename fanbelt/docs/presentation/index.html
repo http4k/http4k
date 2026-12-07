@@ -213,7 +213,7 @@
     <div class="card"><h3>Its own storage</h3><p>A feature is handed storage for one tenant, so the domain never names one.</p></div>
     <div class="card"><h3>Its writes don’t interleave</h3><p>When two overlap, the second sees what the first did.</p></div>
   </div>
-  <aside class="notes">A Workspace finds each request's tenant from the URL, and checks it exists. The app keeps its own list of tenants: here, each theatre has a row of its own. Code can read which tenant it's in, but never choose another.</aside>
+  <aside class="notes">A Workspace finds each request's tenant from the URL, and checks it exists. Fanbelt keeps a record of each tenant: here, a theatre's record is made when it opens. Code can read which tenant it's in, but never choose another.</aside>
 </section>
 
 <!-- ACT 3: THE DOMAIN -->

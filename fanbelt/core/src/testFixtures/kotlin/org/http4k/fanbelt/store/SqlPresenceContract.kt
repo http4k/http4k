@@ -30,7 +30,7 @@ abstract class SqlPresenceContract(private val sql: SqlTestDatabase) : PresenceB
         val before = connections.opened
 
         storage.read { tenants ->
-            tenants.tables(tenant)<RowId, Note>(notes).count()
+            tenants.tenantTables(tenant)<RowId, Note>(notes).count()
             presence.present(setOf(Topic.of("room")), Instant.now())
         }
 
@@ -40,7 +40,7 @@ abstract class SqlPresenceContract(private val sql: SqlTestDatabase) : PresenceB
     @Test
     fun `several topics are read on one connection`() {
         val (storage, presence) = storageAndPresence(connections, sql.database)
-        storage.read { tenants -> tenants.tables(tenant)<RowId, Note>(notes).count() }
+        storage.read { tenants -> tenants.tenantTables(tenant)<RowId, Note>(notes).count() }
         presence.present(setOf(Topic.of("warm")), Instant.now()) // a library's first use of a database may open one more connection, for its metadata
         val before = connections.opened
 

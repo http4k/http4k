@@ -2,7 +2,6 @@ package boxoffice
 
 import boxoffice.domain.Layout
 import boxoffice.domain.ShowId
-import boxoffice.store.Theatres
 import boxoffice.web.viewerCookie
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
@@ -16,22 +15,20 @@ import org.http4k.core.Status.Companion.SEE_OTHER
 import org.http4k.core.cookie.cookie
 import org.http4k.core.cookie.cookies
 import org.http4k.fanbelt.infrastructure.AppInfra
-import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
-import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.junit.jupiter.api.Test
 import java.util.Random
 import java.util.UUID
-import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 
 class AddressesTest {
-    private val storage = InMemoryDocumentStorage()
     private val runtime = TestRuntime(TestScheduler())
-    private val stranger = App(runtime) { AppInfra(it) { storage } }.handler.http!!
+    private val infra = AppInfra(runtime)
+    private val stranger = App(runtime) { infra }.apply { start() }.handler.http!!
     private val http = { request: Request -> stranger(request.cookie(viewerCookie(viewerNamed("ann")))) }
 
     init {
-        Theatres(storage).create(TenantId.of("acme"), runtime.clock, Random(1), SHOW to Layout(rows = 8, seatsPerRow = 12))
+        openTheatre(infra, runtime, Random(1), "acme", SHOW to Layout(rows = 8, seatsPerRow = 12))
     }
 
     @Test

@@ -60,8 +60,8 @@ class Viewing<Actor, Key, Found> private constructor(
     internal fun admit(scope: Scope, request: Request): Admission {
         val access = entry.check(scope, request)
         if (access is Refusal) report(scope, request, access)
-        return Admission(access.refusal()) { leave ->
-            entry.gate(scope, request) { admitted -> onConnect(scope, admitted) }.open { leave(leaving(request)) }
+        return Admission(access.refusal(), leaving(request)) { leave ->
+            entry.gate(scope, request) { admitted -> onConnect(scope, admitted) }.open(leave)
         }
     }
 
@@ -153,7 +153,7 @@ class Viewing<Actor, Key, Found> private constructor(
 /**
  * A viewer's stream, let in or refused.
  */
-internal class Admission(val refused: Status?, val open: (leave: (Element) -> Unit) -> Subscription)
+internal class Admission(val refused: Status?, val leaving: Element, val open: (leave: () -> Unit) -> Subscription)
 
 private fun interface Gate {
     fun open(leave: () -> Unit): Subscription

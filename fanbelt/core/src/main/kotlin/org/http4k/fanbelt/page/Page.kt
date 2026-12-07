@@ -86,7 +86,9 @@ private class LivePage<Actor, Key, Found>(
             painted,
             actor.reported()
         )
-        connection.own(admission.open(outbox::leave))
+        val leave = { outbox.leave(admission.leaving) }
+        connection.own(admission.open(leave))
+        connection.own(workspace.whileExists(scope, leave))
         sse.send(SseMessage.Retry(Duration.ofMillis(500L + runtime.random.nextInt(4500))))
         if (painted.isNotEmpty()) sse.sendPatchSignals(SignalsJson.asDatastarSignal(mapOf(PAINTED to null)))
         layout.regions.forEach { region ->

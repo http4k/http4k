@@ -37,7 +37,7 @@ class ImageProxyTest {
         fun image(channel: String = "general", cookie: Cookie = ann, otherChannel: String = channel) =
             chat.get("c/$otherChannel/previews/${message()}/0/image", cookie)
 
-        fun message() = chat.storage.chat { it.messages.page().items.single().id }
+        fun message() = chat.tenant.chat { it.messages.page().items.single().id }
     }
 
     @Test

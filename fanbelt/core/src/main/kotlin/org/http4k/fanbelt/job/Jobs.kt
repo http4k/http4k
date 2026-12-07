@@ -7,6 +7,7 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.Lifecycle
 import org.http4k.fanbelt.infrastructure.at
 import org.http4k.fanbelt.store.TableName
+import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.tenancy.TenantId
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
@@ -41,10 +42,7 @@ class Jobs(private val infra: AppInfra, vararg jobs: Job<*>) : Lifecycle {
         listening.forEach(Subscription::close)
     }
 
-    private fun heard(placed: Topic) {
-        val (tenant, topic) = JobTopic.placed(placed.value)
-        wake(tenant, topic)
-    }
+    private fun heard(placed: Topic) = wake(placed)
 
     private fun scan() {
         if (scanning.compareAndSet(false, true)) reporting(::rescan)
@@ -59,12 +57,11 @@ class Jobs(private val infra: AppInfra, vararg jobs: Job<*>) : Lifecycle {
         infra.runtime.scheduler.execute { runCatching(block).onFailure { infra.runtime.events(SubscriberFailed(it)) } }
 
     private fun wakeRecorded() =
-        generateSequence(infra.storage.read {
-            JobTables.recorded(it, null)
-        }) { page -> page.next?.let { next -> infra.storage.read { JobTables.recorded(it, next) } } }
-            .forEach { it.items.forEach { (tenant, topic) -> wake(tenant, topic) } }
+        generateSequence(infra.storage.read { it.jobTables().recorded(null) }) { page -> page.next?.let { next -> infra.storage.read { it.jobTables().recorded(next) } } }
+            .forEach { it.items.forEach(::wake) }
 
-    private fun wake(tenant: TenantId, topic: JobTopic) {
+    private fun wake(placed: Topic) {
+        val (tenant, topic) = JobTopic.placed(placed.value)
         val job = jobs[topic.job] ?: return
         if (!closed && pending.add("$topic/$tenant")) infra.runtime.scheduler.execute { attempt(job, tenant, topic) }
     }
@@ -80,12 +77,14 @@ class Jobs(private val infra: AppInfra, vararg jobs: Job<*>) : Lifecycle {
 
     private fun runUntilDone(job: Job<*>, tenant: TenantId, topic: JobTopic): Boolean {
         while (!closed) {
-            val named = infra.storage.read { JobTables(it.tables(tenant), tenant).named(topic) } ?: return true
+            val named = infra.storage.read { it.jobTables().named(tenant(topic)) } ?: return true
             if (!job.runIn(infra.scope(tenant), topic)) return false
-            if (infra.storage.write { JobTables(it.tables(tenant), tenant).done(topic, named) }) return true
+            if (infra.storage.write { it.jobTables().done(tenant(topic), named) }) return true
         }
         return true
     }
 }
 
 private val RETRY = Duration.ofSeconds(1)
+
+private fun Tenants.jobTables() = JobTables(globalTables().jobs())

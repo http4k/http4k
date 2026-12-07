@@ -14,7 +14,6 @@ import sl4k.domain.ThreadKey
 import sl4k.domain.Viewer
 import sl4k.domain.Window
 import sl4k.feature.ChatFeature
-import sl4k.store.Teams
 
 class PinsTest {
     @Test
@@ -23,7 +22,7 @@ class PinsTest {
         val chat = ChatFeature(tenant.runtime)
         val ann = Viewer(viewerNamed("ann"))
         val general = ChannelName.of("general")
-        Teams(tenant.storage).create(tenant.id, tenant.clock, general)
+        tenant.foundsTeam(general)
 
         tenant {
             execute(chat.post, ann, Draft(general, "Shipped it"))

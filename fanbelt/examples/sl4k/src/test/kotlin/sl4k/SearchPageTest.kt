@@ -20,7 +20,7 @@ class SearchPageTest {
     @Test
     fun `a result opens the thread it's in`() {
         post("c/general/messages", """{"text":"Lunch?"}""")
-        val lunch = app.storage.chat { it.messages.page().items.single().id }
+        val lunch = app.tenant.chat { it.messages.page().items.single().id }
         post("c/general/t/$lunch/replies", """{"reply":"Tacos"}""")
 
         assertThat(search("tacos").selectFirst("#results .result a.channel")?.attr("href"), equalTo("c/general/t/$lunch"))

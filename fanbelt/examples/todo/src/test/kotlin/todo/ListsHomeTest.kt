@@ -8,11 +8,11 @@ import org.http4k.core.Request
 import org.http4k.core.Uri
 import org.http4k.core.body.form
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.fanbelt.testing.webdriver.toFanBeltBrowser
 import org.http4k.testing.toHttpHandler
 import org.junit.jupiter.api.Test
 import org.openqa.selenium.By
-import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 
 class ListsHomeTest {
     private val scheduler = TestScheduler()
@@ -63,6 +63,18 @@ class ListsHomeTest {
         assertThat(Uri.of(browser.currentUrl.orEmpty()).path, equalTo("/lists"))
         assertThat(browser.findElement(By.className("error")).text, equalTo("That name is taken"))
         assertThat(lists(), equalTo(listOf("demo")))
+    }
+
+    @Test
+    fun `lists are shown a page at a time, oldest first, with a link to the next page`() {
+        (1..20).forEach { app.handler.http!!(Request(POST, "/lists").form("list", "list-$it")) }
+        browser.get("http://localhost/")
+        assertThat(lists().size to lists().last(), equalTo(20 to "list-19"))
+
+        browser.findElement(By.linkText("More lists")).click()
+
+        assertThat(lists(), equalTo(listOf("list-20")))
+        assertThat(browser.findElements(By.linkText("More lists")).size, equalTo(0))
     }
 
     @Test

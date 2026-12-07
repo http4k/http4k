@@ -12,6 +12,7 @@ class PostgresSchemaDocsTest {
     fun `the reference shows every table Postgres needs, as the schema writes it`() {
         val schema = sqlBlock(
             "A document table, one for each TableName: here `orders`" to PostgresSchema.documents(TableName.of("orders")),
+            "fanbelt_tenants, the tenant records" to PostgresSchema.tenants(),
             "fanbelt_jobs, if the app runs jobs" to PostgresSchema.jobs(),
             "fanbelt_presence, if presence is kept in Postgres" to PostgresSchema.presence(),
         )

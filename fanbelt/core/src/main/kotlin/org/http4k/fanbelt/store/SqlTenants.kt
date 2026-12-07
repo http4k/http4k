@@ -1,0 +1,89 @@
+package org.http4k.fanbelt.store
+
+import dev.forkhandles.values.Value
+import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.format.AutoMarshalling
+import java.sql.Connection
+import kotlin.reflect.KClass
+
+/**
+ * The tenants in one SQL transaction, for a SQL library's document storage: each table's queries come from [documents].
+ */
+class SqlTenants(
+    private val json: AutoMarshalling,
+    private val database: SqlDatabase,
+    private val claim: TenantClaim,
+    private val connection: () -> Connection,
+    private val documents: (TableName) -> SqlDocuments,
+) : Tenants {
+    override fun tenantTables(tenant: TenantId, key: LockKey?): Tables {
+        claim.claim(tenant, key)
+        return object : SqlTables {
+            override fun <ID : Value<*>, T : Identified<ID>> invoke(name: TableName, type: KClass<T>): Table<ID, T> =
+                DocumentTable(json, documents(name), type, tenant, { tenant }) {}
+
+            override fun <R> sql(block: (TenantConnection) -> R): R {
+                val held = connection()
+                database.bind(held, tenant)
+                return block(TenantConnection(tenant, held))
+            }
+        }
+    }
+
+    override fun globalTables() = object : GlobalTables {
+        override fun <ID : Value<*>, T : Identified<ID>> invoke(
+            name: TableName,
+            type: KClass<T>,
+            owner: (ID) -> TenantId
+        ): Table<ID, T> =
+            DocumentTable(json, documents(name), type, null, owner) { claim.claim(it, null) }
+    }
+}
+
+/**
+ * A document table over the rows in scope: one tenant's, or every tenant's when [scope] is null. Each row belongs to its owner, who is claimed before a write.
+ */
+private class DocumentTable<ID : Value<*>, T : Identified<ID>>(
+    private val json: AutoMarshalling,
+    private val documents: SqlDocuments,
+    private val rowType: KClass<T>,
+    private val scope: TenantId?,
+    private val owner: (ID) -> TenantId,
+    private val claimed: (TenantId) -> Unit,
+) : Table<ID, T> {
+    override fun page(where: Where<T>, order: Order<T>, after: Cursor?, limit: Int?): Rows<T> {
+        order.checkPage(after, limit)
+        if (order is Order.By) return Rows(documents.sorted(scope, where, order, limit).map(::decode), null)
+        val rows = documents.inOrder(scope, where, after?.value, order == Order.Newest, limit?.plus(1))
+        return pageOf(rows, limit, { it.first }) { decode(it.second) }
+    }
+
+    override fun count(where: Where<T>) = documents.count(scope, where)
+
+    override fun get(id: ID) = documents.get(owner(id), id.key())?.let(::decode)
+
+    override fun insert(row: T) {
+        val tenant = owner(row.id).also(claimed)
+        documents.insert(tenant, row.id.key(), json.asFormatString(row))
+    }
+
+    override fun update(id: ID, change: (T) -> T) {
+        val tenant = owner(id).also(claimed)
+        val current = get(id) ?: return
+        documents.update(tenant, id.key(), json.asFormatString(change(current).sameId(id)))
+    }
+
+    override fun delete(id: ID) {
+        val tenant = owner(id).also(claimed)
+        documents.delete(tenant, id.key())
+    }
+
+    override fun delete(where: Where<T>) {
+        documents.owners(scope, where).forEach(claimed)
+        documents.delete(scope, where)
+    }
+
+    private fun decode(document: String) = json.asA(document, rowType)
+
+    private fun ID.key() = value.toString()
+}

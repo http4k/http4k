@@ -98,6 +98,7 @@ internal class Backplane(
     private fun reconnected() {
         events(BackplaneReconnected)
         local.publishSlice(0, 1)
+        local.missed()
     }
 }
 

@@ -3,6 +3,7 @@ package org.http4k.fanbelt.store.mysql
 import org.http4k.fanbelt.job.Jobs
 import org.http4k.fanbelt.presence.PresenceBackend
 import org.http4k.fanbelt.store.TableName
+import org.http4k.fanbelt.store.Tenants
 
 /**
  * The tables Fanbelt reads and writes on MySQL, as SQL statements for your migrations. Each runs again safely.
@@ -22,6 +23,11 @@ object MySqlSchema {
             "doc JSON NOT NULL, " +
             "PRIMARY KEY (tenant, id_hash), UNIQUE KEY ${name}_seq (seq), KEY ${name}_tenant_seq (tenant, seq), KEY ${name}_tenant_id (tenant, id(255)))",
     )
+
+    /**
+     * The table where Fanbelt keeps each tenant's record.
+     */
+    fun tenants() = documents(Tenants.TABLE)
 
     /**
      * The table where jobs record the work they still owe, if the app runs jobs.

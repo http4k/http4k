@@ -6,10 +6,11 @@ import com.natpryce.hamkrest.throws
 import dev.forkhandles.values.Maskers.hidden
 import dev.forkhandles.values.StringValue
 import dev.forkhandles.values.StringValueFactory
-import dev.forkhandles.values.Value
 import org.http4k.events.Event
 import org.http4k.events.MetadataEvent
 import org.http4k.fanbelt.bus.SubscriberFailed
+import org.http4k.fanbelt.bus.Topic
+import org.http4k.fanbelt.bus.Transport
 import org.http4k.fanbelt.bus.memory.InMemoryBroker
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Feature
@@ -17,8 +18,9 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.store.Cursor
 import org.http4k.fanbelt.store.DocumentStorage
-import org.http4k.fanbelt.store.Identified
-import org.http4k.fanbelt.store.TableName
+import org.http4k.fanbelt.store.GlobalTables
+import org.http4k.fanbelt.store.Order
+import org.http4k.fanbelt.store.Table
 import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.store.Where
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
@@ -26,12 +28,10 @@ import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.junit.jupiter.api.Test
 import java.time.Duration
-import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.reflect.KClass
 
 class JobTest {
     class OrderId private constructor(value: String) : StringValue(value) {
@@ -319,8 +319,16 @@ class JobTest {
         val counting = object : DocumentStorage by storage {
             override fun <R> read(work: (Tenants) -> R): R = storage.read { tenants ->
                 work(object : Tenants by tenants {
-                    override fun <ID : Value<*>, T : Identified<ID>> page(name: TableName, type: KClass<T>, after: Cursor?, limit: Int) =
-                        tenants.page(name, type, after, limit).also { searched.incrementAndGet() }
+                    override fun globalTables(): GlobalTables = tenants.globalTables().let { global ->
+                        object : GlobalTables by global {
+                            override fun jobs() = global.jobs().let { rows ->
+                                object : Table<Topic, JobRow> by rows {
+                                    override fun page(where: Where<JobRow>, order: Order<JobRow>, after: Cursor?, limit: Int?) =
+                                        rows.page(where, order, after, limit).also { searched.incrementAndGet() }
+                                }
+                            }
+                        }
+                    }
                 })
             }
         }
@@ -384,6 +392,30 @@ class JobTest {
         scheduler.tick(Duration.ofMinutes(5))
 
         assertThat(missed to orders.ran.toList(), equalTo(emptyList<String>() to listOf("order 42 in acme")))
+    }
+
+    @Test
+    fun `a runner looks again at recorded work when its transport reconnects, so a wake lost in the drop runs without waiting for the heal`() {
+        val storage = InMemoryDocumentStorage()
+        val reconnect = CopyOnWriteArrayList<() -> Unit>()
+        val dropping = object : Transport {
+            override fun send(topics: Set<Topic>) {}
+            override fun start(runtime: AppRuntime, received: (Topic) -> Unit, reconnected: () -> Unit) {
+                reconnect += reconnected
+            }
+            override fun close() {}
+        }
+        val worker = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler, events = {}), dropping) { storage }.apply { start() }
+        val web = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler, events = {})) { storage }.apply { start() }
+        val orders = Orders()
+        Jobs(worker, orders.charge).start()
+        web.scope(TenantId.of("acme")).execute(orders.checkout, listOf("42"))
+        scheduler.runUntilIdle()
+
+        reconnect.single()()
+        scheduler.runUntilIdle()
+
+        assertThat(orders.ran.toList(), equalTo(listOf("order 42 in acme")))
     }
 
     private class Refunds : Feature<Unit, Unit>({}) {

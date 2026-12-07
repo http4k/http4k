@@ -11,6 +11,7 @@ import org.http4k.core.Status.Companion.OK
 import org.http4k.core.Uri
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
+import org.http4k.fanbelt.store.Identified
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.routing.bind
 import org.http4k.routing.poly
@@ -18,16 +19,14 @@ import org.http4k.routing.routes
 import org.http4k.routing.sse
 import org.http4k.routing.sse.bind
 import org.junit.jupiter.api.Test
-import java.time.Instant
 
 class WorkspaceTest {
-    private val created = setOf(TenantId.of("acme"))
+    private data class TodoList(override val id: TenantId) : Identified<TenantId>
 
-    private val workspace = Workspace(
-        AppInfra(AppRuntime(scheduler = TestScheduler())).apply { start() },
-        "/lists/{list}",
-        created::contains,
-    )
+    private val lists = Tenancy<TodoList>(AppInfra(AppRuntime(scheduler = TestScheduler())).apply { start() }, emptySet())
+        .apply { create(TodoList(TenantId.of("acme"))) }
+
+    private val workspace = Workspace(lists, "/lists/{list}")
 
     private val app = workspace.routes(
         poly(

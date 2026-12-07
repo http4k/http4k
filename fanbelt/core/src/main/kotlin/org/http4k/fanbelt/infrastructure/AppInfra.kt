@@ -23,7 +23,7 @@ import java.util.concurrent.Semaphore
  * The storage, bus and presence an app's features share.
  */
 class AppInfra(
-    internal val runtime: AppRuntime,
+    val runtime: AppRuntime,
     transport: Transport = LocalTransport,
     presenceBackend: PresenceBackend = InMemoryPresenceBackend(),
     env: Environment = Environment.EMPTY,

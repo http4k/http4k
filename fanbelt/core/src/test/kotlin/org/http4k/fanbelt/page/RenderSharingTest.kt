@@ -9,6 +9,7 @@ import org.http4k.core.Uri
 import org.http4k.events.Event
 import org.http4k.fanbelt.RecordingSse
 import org.http4k.fanbelt.bus.Topic
+import org.http4k.fanbelt.companies
 import org.http4k.fanbelt.connect
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
@@ -38,9 +39,8 @@ class RenderSharingTest {
     private val reads = AtomicInteger()
     private val values = TableName.of("values")
     private val workspace = Workspace(
-        infra,
+        companies(infra, TenantId.of("acme"), TenantId.of("other")),
         template = "/",
-        exists = { true },
         tenant = { TenantId.of(it.query("tenant") ?: "acme") },
         root = { Uri.of("/?tenant=$it") },
     )
@@ -51,7 +51,7 @@ class RenderSharingTest {
     }
 
     init {
-        listOf("acme", "other").forEach { tenant -> infra.storage.write { it.tables(TenantId.of(tenant)).invoke<RowId, Stored>(values).insert(Stored(RowId.of("v"), "v1")) } }
+        listOf("acme", "other").forEach { tenant -> infra.storage.write { it.tenantTables(TenantId.of(tenant)).invoke<RowId, Stored>(values).insert(Stored(RowId.of("v"), "v1")) } }
     }
     private val region = Region(
         "r", { """<p id="r">$it</p>""" },
@@ -69,7 +69,7 @@ class RenderSharingTest {
     }
 
     private fun change(to: String, tenant: String = "acme") {
-        infra.storage.write { it.tables(TenantId.of(tenant)).invoke<RowId, Stored>(values).update(RowId.of("v")) { stored -> stored.copy(value = to) } }
+        infra.storage.write { it.tenantTables(TenantId.of(tenant)).invoke<RowId, Stored>(values).update(RowId.of("v")) { stored -> stored.copy(value = to) } }
         workspace.scope(Request(GET, "/?tenant=$tenant")).bus.publish(topic)
         scheduler.runUntilIdle()
     }

@@ -9,13 +9,12 @@ import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.body.form
 import org.http4k.core.cookie.cookie
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
-import org.junit.jupiter.api.Test
-import features.viewerCookie
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
+import org.junit.jupiter.api.Test
 
 class UnknownTenantTest {
     private val scheduler = TestScheduler()
-    private val app = App(TestRuntime(scheduler)).handler
+    private val app = App(TestRuntime(scheduler)).apply { start() }.handler
     private val http = app.http!!
 
     init {

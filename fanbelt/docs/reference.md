@@ -69,7 +69,7 @@ class BoxOfficeTables(tables: Tables) {
 
 - **Your migrations create the tables:** the SQL for each `TableName` is in [Schema](#schema). Fanbelt never creates schema.
 - **The `Tables` you're handed is bound to one tenant.** Code can't choose another; a rule or derived state can read which one it is (`ctx.tenant`), to name it to a service outside the app.
-- A `Table` has `page`, `count`, `get`, `first(where, order)`, `insert`, `update` and `delete`.
+- A `Table` has `page`, `count`, `get`, `first(where, order)`, `insert`, `update`, `delete(id)` and `delete(where)`, which deletes the rows that match: `delete(everything())` deletes them all.
 - **A write may run more than once,** so make no external calls with side effects inside one. A state's read is read-only; writing from it fails.
 
 ### Reading: `page`
@@ -98,7 +98,7 @@ Your queries and changes over the tables, built per transaction ([guide step 3](
 A feature is the states, rules and operations of one area of the app, over its domain:
 
 ```kotlin
-class BoxOfficeFeature(clock: Clock) : Feature<BoxOffice, Actor>({ tables -> BoxOffice(BoxOfficeTables(tables), clock) }) {
+class BoxOfficeFeature(clock: Clock, random: Random) : Feature<BoxOffice, Actor>({ tables -> BoxOffice(BoxOfficeTables(tables), clock, random) }) {
     val shows by state { boxOffice -> boxOffice.shows() }
     val bookings by state(ShowId) { boxOffice, id -> boxOffice.bookings(id) }
     val watching by presence(ViewerId, ShowId)
@@ -210,7 +210,7 @@ A job is work on one key ([guide step 19](guide.md#step-19-jobs)), a value type 
 - **Done when the body returns:** the row is deleted.
 - **A body that throws** is one `JobFailed(job, key, cause)` event, naming the key that failed. The row stays, and the key runs again a second later, or at once after a restart.
 - **No backoff or giving up in Fanbelt.** An app that wants to give up records its attempts in its own domain, and the body does nothing once it has given up.
-- **Recorded work is found again:** at start-up and once per heal (`FANBELT_BACKPLANE_HEAL`, five minutes by default), `Jobs` reads every recorded row and runs it.
+- **Recorded work is found again:** at start-up, when the bus reconnects, and once per heal (`FANBELT_BACKPLANE_HEAL`, five minutes by default), `Jobs` reads every recorded row and runs it.
 - **One node per key:** each run takes a lock on its job, tenant and key, without waiting. A node that can't take it leaves the key to the holder, which runs it again if it was named during the run. A key named just as the run finishes waits for the next heal.
 - **The lock keeps runners apart, and nothing else.** Operations never take it, so the key's state can change while the body runs (a fan cancels mid-charge), and the operation that records the result decides from the state as it is then. To make "in progress" something others can see, see [showing work in progress](recipes.md#showing-work-in-progress).
 - **Locks come from the storage.** SQL storage takes the database's session locks (advisory locks on Postgres, `GET_LOCK` on MySQL), which hold across nodes and go with a dead node's connection. If a live node's lock connection fails, its running jobs carry on while another node may start the same keys, so a key can run twice at once. In-memory storage locks within the process.
@@ -221,7 +221,7 @@ A job is work on one key ([guide step 19](guide.md#step-19-jobs)), a value type 
 - **At least once.** A node can make the outside call and die before the row is deleted, and the key runs again. Make outside calls idempotent, with a key the far end checks.
 - **A body can run when its work is already done,** so it reads current state first, as `charge` checks the order is still `Pending`.
 - **The key is a value type, and the job is given its factory** (`job(OrderId)`), which writes the key as text and turns the recorded text back into a key.
-- **SQL storage needs the `fanbelt_jobs` table.** Create it in your migrations: the SQL is in [Schema](#schema). If a large backlog is likely, index it: `CREATE INDEX ON fanbelt_jobs ((doc -> 'key'))`.
+- **SQL storage needs the `fanbelt_jobs` table.** Create it in your migrations: the SQL is in [Schema](#schema). If a large backlog is likely on Postgres, index it: `CREATE INDEX ON fanbelt_jobs (seq)`.
 - **A body waiting on a slow call keeps its key locked** until it returns. Set a timeout on the client.
 - **A job's name is its property name,** unless given one: `job(OrderId, name = JobName.of("charge")) { … }`. `Jobs` refuses two jobs with the same name.
 - **Recorded rows hold the job's name and key as text.** So renaming a job's property, or narrowing its key's type, strands the rows waiting at deploy. To rename the property safely, keep the old name with `name =`.
@@ -331,14 +331,27 @@ poly(home, workspace.routes(identified.then(oneTheatre)))
 ## Tenancy
 
 ```kotlin
-val workspace = Workspace(infra, "/theatres/{theatre}", theatres::exists)
+data class Theatre(override val id: TenantId, val openedAt: Instant) : Identified<TenantId>
+
+val open by operation { boxOffice, _, opening: Opening -> Changes.of(emptySet(), boxOffice.open(opening)) }
+
+val theatres = Tenancy(infra, BoxOfficeTables.all, boxOffice.open)
+theatres.create(demo, Actor.System, Opening(demo, mapOf(title to layout)))
+theatres.delete(demo, Actor.System)
+val workspace = Workspace(theatres, "/theatres/{theatre}")
 ```
 
-- **The tenant is the template's one path variable.** For subdomain or token tenancy, pass both functions: `Workspace(infra, template, exists, tenant = { request -> … }, root = { tenant -> Uri })`.
-- **`workspace.routes(…)` answers 404** for a tenant that `exists` rejects, for pages, routes and streams alike. `exists` runs on every request; cache it if tenants are never deleted.
-- **Deleting a tenant** is the app's to do: delete all its rows, `fanbelt_jobs` included, or the jobs it still owes keep running at every heal. A stream that's already open keeps running, because `exists` is checked only when it connects: to send its viewers away, put the tenant's existence in the page's rule, as for [who may see a page](recipes.md#who-may-see-a-page).
+- **A tenant exists while its tenant record does.** The record is a row of the app's own, with the tenant as its id. Fanbelt keeps it in the `fanbelt_tenants` table.
+- **`create(tenant, actor, input)` runs the tenancy's operation in the new tenant, as the actor.** The operation writes the tenant's first rows and gives the record as its result, or it rejects. Fanbelt keeps the record in the same transaction. A tenant that exists already is `Rejected` on the field `tenant`. A record for another tenant throws `IllegalArgumentException`, and creates nothing.
+- **`tables` names every table the app keeps a tenant's rows in.** A delete clears them.
+- **`delete(tenant, actor)` runs the tenancy's delete operation in the tenant, as the actor:** pass one as `delete = …`. It takes no input and gives `Unit`, or it rejects. If it doesn't reject, Fanbelt deletes the tenant's rows in `tables`, its recorded jobs and its record, in the same transaction. A tenant that doesn't exist is `Rejected` on the field `tenant`. With no delete operation, every delete is allowed. Presence expires on its own.
+- **A tenancy with no operations keeps the record it's given:** `Tenancy<TodoList>(infra, TodoTables.all)`, then `lists.create(TodoList(id, now))` and `lists.delete(id)`.
+- **`read { table -> … }`** gives the records as a `Table` across every tenant, with the tenant as each record's id: `theatres.read { it.get(tenant) }` is one tenant's record, or `null` when it doesn't exist, and `theatres.read { it.page(after = after, limit = 20) }` gives them oldest first, a page at a time. Inside a tenant, `scope.read(theatres.record)` is its record.
+- **The tenant is the template's one path variable.** For subdomain or token tenancy, pass both functions: `Workspace(theatres, template, tenant = { request -> … }, root = { tenant -> Uri })`.
+- **`workspace.routes(…)` answers 404** for a tenant that doesn't exist, for pages, routes and streams alike. It reads the record on every request.
+- **A delete sends the viewers of the tenant's open pages away,** to where the page's `Viewing` sends a refused viewer (`/` unless it names `leaveTo`), and ends their streams.
 - **A scope is only ever handed to you,** never fetched: a job's and a visit's body are given one, as are a Viewing's `onConnect` and a Layout's view, to read once what it shows frozen. Routes bind operations, rules and presence instead. `workspace.uri(request)` is the tenant's root.
-- **The app owns its tenants;** `App` creates none ([guide step 18](guide.md#step-18-the-app)).
+- **`App` creates no tenants;** `main` creates the ones it starts with ([guide step 18](guide.md#step-18-the-app)).
 - **Membership ("not yours") is a rule:** a page names it in its `Viewing`, and a route that reads state binds it. See [Recipe: who may see a page](recipes.md#who-may-see-a-page).
 
 ## Wiring: `App`
@@ -369,8 +382,9 @@ Write scenarios once as a contract, against a driver interface of verbs (`adds`,
 
 **Domain driver: `TestTenant()`.** One tenant on a deterministic `TestRuntime`, in memory unless the last argument builds storage from its runtime, as `AppInfra`'s does (`TestTenant { runtime -> storage }`); build features from `tenant.clock` and `tenant.random`.
 - **Steps run inside the tenant,** with the operation or state as the first argument: `tenant { execute(boxOffice.reserve, actor, seat) }` returns a `Verdict`; `read(seatMap, show)`, `join(watching, actor, show)` and `carry(here, actor, key, value)` (no key: `read(state)`, `join(presence, actor)`, `carry(presence, actor, value)`). Inside the block only these verbs are added, so the tenant's own fields can't shadow yours.
-- **Arrange with `given(operation, actor, input)`:** it returns the operation's result, and fails the test if it is refused. Seed with `tenant.storage` and `tenant.id`. Inside the tenant, `tables { … }` reads rows no state shows, `tick(duration)` moves the clock and `settle()` runs what's pending.
-- `tenant.runtime.events` records events, so a test can check a failure path.
+- **Arrange with `given(operation, actor, input)`:** it returns the operation's result, and fails the test if it is refused. `tenant.id` is its tenant. Inside the tenant, `tables { … }` reads rows no state shows, `tick(duration)` moves the clock and `settle()` runs what's pending.
+- The `TestRuntime` you give it records events in `runtime.events`, so a test can check a failure path.
+- **Attached to an app:** build the infra, give it to `App`, and attach the tenant to it, so the test acts and reads in the app it drives over HTTP: `val infra = AppInfra(runtime)`, `App(runtime) { infra }.apply { start() }`, then `TestTenant(infra, TenantId.of("acme"))`. The app's runtime needs a `TestScheduler`, which the tenant runs as it settles. The node starts and closes the infra. Create the app's tenants through its `Tenancy` on that infra, after the node starts.
 - `tenant.runs(orders.charge)` runs those jobs on the tenant's node: a named job has run by the time `execute` returns, and its retries run as `tick` moves the clock. Build the features from the tenant first, so they can be given to it.
 - **Missed publishes fail the step that missed them.** After each `execute`, `given`, `join`, `carry`, `tick` and `settle`, and before each `read`, every state the test has read is read again, and one that changed without its topics being published fails the step. It only checks states the test has read, so read what a page would show before acting. A visit opens inside the block as a page's would on connecting (`val visit = tenant { open(rooms.enter, ann, plans) }`), settling after arriving and again when it's closed.
 
@@ -395,7 +409,7 @@ The rest (indexes, poolers, proxies, locking, presence leases) is in [Recipe: pr
 
 ### Schema
 
-Fanbelt never creates schema. Your migrations run this SQL, and each statement runs again safely. For migrations written in Kotlin, `PostgresSchema` and `MySqlSchema` give the same statements: `documents(name)`, `jobs()`, `presence()`, and on MySQL `locks()`.
+Fanbelt never creates schema. Your migrations run this SQL, and each statement runs again safely. For migrations written in Kotlin, `PostgresSchema` and `MySqlSchema` give the same statements: `documents(name)`, `tenants()`, `jobs()`, `presence()`, and on MySQL `locks()`.
 
 **Postgres:**
 
@@ -403,6 +417,10 @@ Fanbelt never creates schema. Your migrations run this SQL, and each statement r
 -- A document table, one for each TableName: here `orders`
 CREATE TABLE IF NOT EXISTS orders (tenant VARCHAR(100) NOT NULL, id TEXT NOT NULL, seq BIGSERIAL NOT NULL, doc JSONB NOT NULL, PRIMARY KEY (tenant, id));
 CREATE INDEX IF NOT EXISTS orders_tenant_seq ON orders (tenant, seq);
+
+-- fanbelt_tenants, the tenant records
+CREATE TABLE IF NOT EXISTS fanbelt_tenants (tenant VARCHAR(100) NOT NULL, id TEXT NOT NULL, seq BIGSERIAL NOT NULL, doc JSONB NOT NULL, PRIMARY KEY (tenant, id));
+CREATE INDEX IF NOT EXISTS fanbelt_tenants_tenant_seq ON fanbelt_tenants (tenant, seq);
 
 -- fanbelt_jobs, if the app runs jobs
 CREATE TABLE IF NOT EXISTS fanbelt_jobs (tenant VARCHAR(100) NOT NULL, id TEXT NOT NULL, seq BIGSERIAL NOT NULL, doc JSONB NOT NULL, PRIMARY KEY (tenant, id));
@@ -417,6 +435,9 @@ CREATE TABLE IF NOT EXISTS fanbelt_presence (key TEXT NOT NULL, connection VARCH
 ```sql
 -- A document table, one for each TableName: here `orders`
 CREATE TABLE IF NOT EXISTS orders (tenant VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id_hash BINARY(32) AS (UNHEX(SHA2(id, 256))) STORED NOT NULL, seq BIGINT NOT NULL AUTO_INCREMENT, doc JSON NOT NULL, PRIMARY KEY (tenant, id_hash), UNIQUE KEY orders_seq (seq), KEY orders_tenant_seq (tenant, seq), KEY orders_tenant_id (tenant, id(255)));
+
+-- fanbelt_tenants, the tenant records
+CREATE TABLE IF NOT EXISTS fanbelt_tenants (tenant VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id_hash BINARY(32) AS (UNHEX(SHA2(id, 256))) STORED NOT NULL, seq BIGINT NOT NULL AUTO_INCREMENT, doc JSON NOT NULL, PRIMARY KEY (tenant, id_hash), UNIQUE KEY fanbelt_tenants_seq (seq), KEY fanbelt_tenants_tenant_seq (tenant, seq), KEY fanbelt_tenants_tenant_id (tenant, id(255)));
 
 -- fanbelt_jobs, if the app runs jobs
 CREATE TABLE IF NOT EXISTS fanbelt_jobs (tenant VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id_hash BINARY(32) AS (UNHEX(SHA2(id, 256))) STORED NOT NULL, seq BIGINT NOT NULL AUTO_INCREMENT, doc JSON NOT NULL, PRIMARY KEY (tenant, id_hash), UNIQUE KEY fanbelt_jobs_seq (seq), KEY fanbelt_jobs_tenant_seq (tenant, seq), KEY fanbelt_jobs_tenant_id (tenant, id(255)));

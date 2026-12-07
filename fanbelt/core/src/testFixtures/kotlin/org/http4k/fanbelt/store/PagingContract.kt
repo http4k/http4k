@@ -4,7 +4,6 @@ import com.natpryce.hamkrest.absent
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import com.natpryce.hamkrest.has
-import com.natpryce.hamkrest.hasElement
 import com.natpryce.hamkrest.throws
 import org.http4k.fanbelt.tenancy.TenantId
 import org.junit.jupiter.api.Test
@@ -17,7 +16,7 @@ abstract class PagingContract {
 
     private fun newTenant() = TenantId.of("t-${System.nanoTime()}")
 
-    private fun <R> on(tenant: TenantId, block: (Table<RowId, Note>) -> R) = storage.write { block(it.tables(tenant)(notes)) }
+    private fun <R> on(tenant: TenantId, block: (Table<RowId, Note>) -> R) = storage.write { block(it.tenantTables(tenant)(notes)) }
 
     open fun seeded(): TenantId {
         val tenant = newTenant()
@@ -61,12 +60,12 @@ abstract class PagingContract {
     fun `ids that print alike are still different rows`() {
         val tenant = newTenant()
         storage.write { tenants ->
-            val table = tenants.tables(tenant)<Hushed, Whisper>(whispers)
+            val table = tenants.tenantTables(tenant)<Hushed, Whisper>(whispers)
             table.insert(Whisper(Hushed.of("a"), "first"))
             table.insert(Whisper(Hushed.of("b"), "second"))
         }
 
-        assertThat(storage.read { it.tables(tenant)<Hushed, Whisper>(whispers).get(Hushed.of("b"))?.text }, equalTo("second"))
+        assertThat(storage.read { it.tenantTables(tenant)<Hushed, Whisper>(whispers).get(Hushed.of("b"))?.text }, equalTo("second"))
     }
 
     @Test
@@ -96,10 +95,10 @@ abstract class PagingContract {
     fun `filters can reach inside a composite field`() {
         val tenant = seeded()
         storage.write { tenants ->
-            val table = tenants.tables(tenant)<RowId, Tagged>(tagged)
+            val table = tenants.tenantTables(tenant)<RowId, Tagged>(tagged)
             (1..4).forEach { n -> table.insert(Tagged(RowId.of("t$n"), Tag(if (n % 2 == 0) "even" else "odd", n), n)) }
         }
-        assertThat(storage.read { it.tables(tenant)<RowId, Tagged>(tagged).page(where = (Tagged::tag / Tag::topic) eq "odd").map(Tagged::id) }, equalTo(ids("t1", "t3")))
+        assertThat(storage.read { it.tenantTables(tenant)<RowId, Tagged>(tagged).page(where = (Tagged::tag / Tag::topic) eq "odd").map(Tagged::id) }, equalTo(ids("t1", "t3")))
     }
 
     @Test
@@ -149,13 +148,13 @@ abstract class PagingContract {
         val tenant = newTenant()
         val second = Instant.parse("2026-11-21T10:00:00Z")
         storage.write { tenants ->
-            val table = tenants.tables(tenant)<RowId, Stamped>(stamped)
+            val table = tenants.tenantTables(tenant)<RowId, Stamped>(stamped)
             table.insert(Stamped(RowId.of("half"), Stamp.of(second.plusMillis(500)), Moment.of(second.plusMillis(500))))
             table.insert(Stamped(RowId.of("whole"), Stamp.of(second), Moment.of(second)))
         }
 
-        assertThat(storage.read { it.tables(tenant)<RowId, Stamped>(stamped).page(order = ascending(Stamped::stamp)).map(Stamped::id) }, equalTo(ids("whole", "half")))
-        assertThat(storage.read { it.tables(tenant)<RowId, Stamped>(stamped).page(order = ascending(Stamped::moment)).map(Stamped::id) }, equalTo(ids("whole", "half")))
+        assertThat(storage.read { it.tenantTables(tenant)<RowId, Stamped>(stamped).page(order = ascending(Stamped::stamp)).map(Stamped::id) }, equalTo(ids("whole", "half")))
+        assertThat(storage.read { it.tenantTables(tenant)<RowId, Stamped>(stamped).page(order = ascending(Stamped::moment)).map(Stamped::id) }, equalTo(ids("whole", "half")))
     }
 
     @Test
@@ -197,13 +196,13 @@ abstract class PagingContract {
         val tenant = newTenant()
         val second = Instant.parse("2026-11-21T10:00:00Z")
         storage.write { tenants ->
-            val table = tenants.tables(tenant)<RowId, Stamped>(stamped)
+            val table = tenants.tenantTables(tenant)<RowId, Stamped>(stamped)
             table.insert(Stamped(RowId.of("whole"), Stamp.of(second), Moment.of(second)))
             table.insert(Stamped(RowId.of("half"), Stamp.of(second.plusMillis(500)), Moment.of(second.plusMillis(500))))
         }
 
-        assertThat(storage.read { it.tables(tenant)<RowId, Stamped>(stamped).page(where = Stamped::stamp gt Stamp.of(second)).map(Stamped::id) }, equalTo(ids("half")))
-        assertThat(storage.read { it.tables(tenant)<RowId, Stamped>(stamped).page(where = Stamped::moment lt Moment.of(second.plusMillis(500))).map(Stamped::id) }, equalTo(ids("whole")))
+        assertThat(storage.read { it.tenantTables(tenant)<RowId, Stamped>(stamped).page(where = Stamped::stamp gt Stamp.of(second)).map(Stamped::id) }, equalTo(ids("half")))
+        assertThat(storage.read { it.tenantTables(tenant)<RowId, Stamped>(stamped).page(where = Stamped::moment lt Moment.of(second.plusMillis(500))).map(Stamped::id) }, equalTo(ids("whole")))
     }
 
     @Test
@@ -241,7 +240,7 @@ abstract class PagingContract {
     fun `a read that tries to write fails, and writes nothing`() {
         val tenant = newTenant()
 
-        assertThat({ storage.read { it.tables(tenant)<RowId, Note>(notes).insert(Note(RowId.of("n1"), "x", null, 1)) } }, throws<Exception>())
+        assertThat({ storage.read { it.tenantTables(tenant)<RowId, Note>(notes).insert(Note(RowId.of("n1"), "x", null, 1)) } }, throws<Exception>())
         assertThat(on(tenant) { it.count() }, equalTo(0))
     }
 
@@ -288,22 +287,12 @@ abstract class PagingContract {
 
         assertThat({
             storage.write { tenants ->
-                tenants.tables(one)<RowId, Note>(notes).insert(Note(RowId.of("a"), "x", null, 1))
-                tenants.tables(two)<RowId, Note>(notes).insert(Note(RowId.of("b"), "x", null, 1))
+                tenants.tenantTables(one)<RowId, Note>(notes).insert(Note(RowId.of("a"), "x", null, 1))
+                tenants.tenantTables(two)<RowId, Note>(notes).insert(Note(RowId.of("b"), "x", null, 1))
             }
         }, throws<IllegalStateException>())
 
-        assertThat(storage.read { tenants -> listOf(one, two).map { tenants.tables(it)<RowId, Note>(notes).count() } }, equalTo(listOf(0, 0)))
-    }
-
-    @Test
-    fun `having finds only the tenants with matching rows`() {
-        val tenant = seeded()
-        val other = newTenant()
-        on(other) { it.insert(Note(RowId.of("x"), "rare", null, 1)) }
-        val withRare = storage.write { it.having(notes, Note::topic eq "rare") }
-        assertThat(withRare, hasElement(other))
-        assertThat(withRare, !hasElement(tenant))
+        assertThat(storage.read { tenants -> listOf(one, two).map { tenants.tenantTables(it)<RowId, Note>(notes).count() } }, equalTo(listOf(0, 0)))
     }
 
     @Test
@@ -353,22 +342,11 @@ abstract class PagingContract {
     }
 
     @Test
-    fun `having finds the tenants whose rows contain the text`() {
-        val tenant = seeded()
-        val other = seeded()
-        on(tenant) { it.insert(Note(RowId.of("r1"), "a rare find", null, 8)) }
-
-        val withRare = storage.read { it.having(notes, Note::topic contains "RARE FIND") }
-        assertThat(withRare, hasElement(tenant))
-        assertThat(withRare, !hasElement(other))
-    }
-
-    @Test
     fun `filters match numbers, booleans and composite values`() {
         val tenant = seeded()
         on(tenant) { it.insert(Note(RowId.of("p1"), "odd", null, 9, pinned = true)) }
         storage.write { tenants ->
-            val table = tenants.tables(tenant)<RowId, Tagged>(tagged)
+            val table = tenants.tenantTables(tenant)<RowId, Tagged>(tagged)
             (1..4).forEach { n -> table.insert(Tagged(RowId.of("t$n"), Tag(if (n % 2 == 0) "even" else "odd", n), n)) }
         }
 
@@ -376,13 +354,13 @@ abstract class PagingContract {
         assertThat(on(tenant) { it.page(where = Note::size oneOf listOf(2, 9)).map(Note::id) }, equalTo(ids("n2", "p1")))
         assertThat(on(tenant) { it.page(where = Note::pinned eq true).map(Note::id) }, equalTo(ids("p1")))
         assertThat(on(tenant) { it.count(Note::pinned neq true) }, equalTo(7))
-        assertThat(storage.read { it.tables(tenant)<RowId, Tagged>(tagged).page(where = Tagged::tag eq Tag("odd", 3)).map(Tagged::id) }, equalTo(ids("t3")))
+        assertThat(storage.read { it.tenantTables(tenant)<RowId, Tagged>(tagged).page(where = Tagged::tag eq Tag("odd", 3)).map(Tagged::id) }, equalTo(ids("t3")))
     }
 
     @Test
     fun `a field named in any script filters and orders like any other`() {
         val tenant = newTenant()
-        val named = { block: (Table<RowId, Named>) -> Any? -> storage.write { block(it.tables(tenant)<RowId, Named>(notes)) } }
+        val named = { block: (Table<RowId, Named>) -> Any? -> storage.write { block(it.tenantTables(tenant)<RowId, Named>(notes)) } }
         named { table -> listOf("b" to 2, "a" to 1, "c" to 3).forEach { (text, n) -> table.insert(Named(RowId.of("q$n"), text, Tag(text, n))) } }
 
         assertThat(named { it.page(where = Named::größe eq "b").map(Named::id) }, equalTo(ids("q2")))

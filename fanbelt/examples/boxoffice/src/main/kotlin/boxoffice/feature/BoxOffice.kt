@@ -1,15 +1,25 @@
 package boxoffice.feature
 
 import boxoffice.domain.Booking
+import boxoffice.domain.Opening
 import boxoffice.domain.RESERVED_FOR
+import boxoffice.domain.Show
 import boxoffice.domain.ShowId
 import boxoffice.domain.ShowSeat
+import boxoffice.domain.Theatre
 import boxoffice.domain.ViewerId
 import boxoffice.store.BoxOfficeTables
+import dev.forkhandles.values.random
 import org.http4k.fanbelt.store.eq
 import java.time.Clock
+import java.util.Random
 
-class BoxOffice(private val tables: BoxOfficeTables, private val clock: Clock) {
+class BoxOffice(private val tables: BoxOfficeTables, private val clock: Clock, private val random: Random) {
+    fun open(opening: Opening): Theatre {
+        opening.shows.forEach { (title, layout) -> tables.shows.insert(Show(ShowId.random(random), title, layout)) }
+        return Theatre(opening.theatre, clock.instant())
+    }
+
     fun shows() = tables.shows.page().items
 
     fun show(id: ShowId) = tables.shows.get(id)

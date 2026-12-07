@@ -5,7 +5,6 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.state.reading
-import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.TestTenant
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
@@ -18,7 +17,6 @@ import sl4k.domain.Seen
 import sl4k.domain.Viewer
 import sl4k.domain.Window
 import sl4k.feature.ChatFeature
-import sl4k.store.Teams
 
 class ReadMarksTest {
     @Test
@@ -26,7 +24,7 @@ class ReadMarksTest {
         val tenant = TestTenant()
         val chat = ChatFeature(tenant.runtime)
         val ann = viewerNamed("ann")
-        Teams(tenant.storage).create(tenant.id, tenant.clock, ChannelName.of("general"))
+        tenant.foundsTeam(ChannelName.of("general"))
 
         tenant {
             open(chat.enter, Viewer(ann), ChannelName.of("nowhere")).close()
@@ -38,13 +36,13 @@ class ReadMarksTest {
     @Test
     fun `a teammate visiting a channel leaves your sidebar alone`() {
         val runtime = TestRuntime()
-        val storage = InMemoryDocumentStorage()
-        val scope = AppInfra(runtime) { storage }.apply { start() }.scope(TenantId.of("acme"))
+        val infra = AppInfra(runtime).apply { start() }
+        val scope = infra.scope(TenantId.of("acme"))
         val chat = ChatFeature(runtime)
         val ann = Viewer(viewerNamed("ann"))
         val bob = Viewer(viewerNamed("bob"))
         val general = ChannelName.of("general")
-        Teams(storage).create(scope.tenant, runtime.clock, general, ChannelName.of("random"))
+        foundTeam(infra, runtime, scope.tenant, general, ChannelName.of("random"))
         scope.open(chat.enter, ann, general).close()
         scope.open(chat.enter, bob, general).close()
         runtime.scheduler.runUntilIdle()
@@ -64,7 +62,7 @@ class ReadMarksTest {
         val ann = Viewer(viewerNamed("ann"))
         val bob = Viewer(viewerNamed("bob"))
         val general = ChannelName.of("general")
-        Teams(tenant.storage).create(tenant.id, tenant.clock, general)
+        tenant.foundsTeam(general)
         tenant {
             val visit = open(chat.enter, ann, general)
 
@@ -85,7 +83,7 @@ class ReadMarksTest {
         val ann = Viewer(viewerNamed("ann"))
         val bob = Viewer(viewerNamed("bob"))
         val general = ChannelName.of("general")
-        Teams(tenant.storage).create(tenant.id, tenant.clock, general)
+        tenant.foundsTeam(general)
         tenant {
             val visit = open(chat.enter, ann, general)
             execute(chat.post, bob, Draft(general, "Hello"))
@@ -105,7 +103,7 @@ class ReadMarksTest {
         val ann = Viewer(viewerNamed("ann"))
         val bob = Viewer(viewerNamed("bob"))
         val general = ChannelName.of("general")
-        Teams(tenant.storage).create(tenant.id, tenant.clock, general)
+        tenant.foundsTeam(general)
         tenant {
             execute(chat.post, bob, Draft(general, "Hello"))
             execute(chat.post, bob, Draft(general, "Still there?"))

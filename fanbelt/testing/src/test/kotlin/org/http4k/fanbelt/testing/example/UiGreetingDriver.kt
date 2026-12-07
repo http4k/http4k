@@ -1,6 +1,9 @@
 package org.http4k.fanbelt.testing.example
 
 import org.http4k.core.then
+import org.http4k.fanbelt.infrastructure.AppInfra
+import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.tenancy.create
 import org.http4k.fanbelt.testing.Verdict
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
@@ -12,7 +15,13 @@ import org.openqa.selenium.By
 
 class UiGreetingDriver : GreetingDriver {
     private val scheduler = TestScheduler()
-    private val node = GreetingApp(TestRuntime(scheduler)).apply { start() }
+    private val runtime = TestRuntime(scheduler)
+    private val infra = AppInfra(runtime)
+    private val node = GreetingApp(runtime) { infra }.apply { start() }
+
+    init {
+        Boards(infra).create(Board(TenantId.of("acme")))
+    }
 
     override fun visitor(name: String): Visitor = object : Visitor {
         private val cookie = personCookie(PersonName.of(name))

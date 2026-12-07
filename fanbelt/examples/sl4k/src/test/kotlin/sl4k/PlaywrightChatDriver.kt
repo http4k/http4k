@@ -13,9 +13,10 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
-import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.testing.TestTenant
 import org.http4k.fanbelt.testing.Verdict
 import org.http4k.fanbelt.testing.eventually
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.fanbelt.testing.playwright.attributeAs
 import org.http4k.fanbelt.testing.playwright.navigates
 import org.http4k.fanbelt.testing.playwright.newPage
@@ -35,34 +36,35 @@ import sl4k.domain.Message
 import sl4k.domain.MessageText
 import sl4k.domain.Viewer
 import sl4k.domain.ViewerId
-import sl4k.store.Teams
 import sl4k.web.viewerCookie
 import java.time.Duration
+import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.function.Consumer
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.writeBytes
-import org.http4k.fanbelt.testing.infrastructure.TestScheduler
-import java.time.Instant
 
 class PlaywrightChatDriver(private val storage: DocumentStorage = InMemoryDocumentStorage()) : ChatDriver, AutoCloseable {
     private val scheduler = TestScheduler(Instant.now())
     private val pump = scheduler.pumping()
     private val clock = scheduler.clock
-    private val server = App(AppRuntime(clock = clock, scheduler = scheduler, http = fakeSites)) { AppInfra(it) { storage } }.asServer(Jetty(0))
+    private val runtime = AppRuntime(clock = clock, scheduler = scheduler, http = fakeSites)
+    private val infra = AppInfra(runtime) { storage }
+    private val server = App(runtime) { infra }.asServer(Jetty(0))
+    private val tenant = TestTenant(infra)
     private val playwright = Playwright.create()
     private val browser: Http4kBrowser
     private val general = ChannelName.of("general")
 
     init {
-        Teams(storage).create(TenantId.of("acme"), clock, general, ChannelName.of("random"))
         server.start()
+        foundTeam(infra, runtime, tenant.id, general, ChannelName.of("random"))
         browser = Http4kBrowser(playwright.chromium().launch(), server.uri())
     }
 
     override fun teammate(name: String) = PlaywrightTeammate(viewerNamed(name))
 
-    private fun idOf(text: MessageText) = storage.messageNamed(text).id
+    private fun idOf(text: MessageText) = tenant.messageNamed(text).id
 
     override fun tick(by: Duration) = scheduler.tick(by)
 
@@ -269,7 +271,7 @@ class PlaywrightChatDriver(private val storage: DocumentStorage = InMemoryDocume
             }
 
             override fun downloads(file: String): Downloaded? {
-                val found = storage.attachmentNamed(file) ?: return null
+                val found = tenant.attachmentNamed(file) ?: return null
                 val response = page.request().get(server.uri().path("/teams/acme/c/${channel.value}/files/${found.id}").toString())
                 if (!response.ok()) return null
                 return Downloaded(Base64Blob.encode(response.body()), response.headers().getValue("content-type"), response.headers().getValue("content-disposition").startsWith("inline"))
@@ -401,7 +403,7 @@ class PlaywrightChatDriver(private val storage: DocumentStorage = InMemoryDocume
 
             override fun removes(title: String): Verdict {
                 visit(pathOf(channel))
-                val bookmark = storage.bookmarkNamed(title)
+                val bookmark = tenant.bookmarkNamed(title)
                 val button = page.locator("#b-${bookmark.id} .remove-bookmark")
                 if (button.count() == 0) return Verdict.Unavailable
                 return page.verdictAt("main p.error") { button.click() }
@@ -461,7 +463,7 @@ class PlaywrightChatDriver(private val storage: DocumentStorage = InMemoryDocume
             }
 
             override fun reacts(emoji: Emoji): Verdict {
-                val message = storage.messageNamed(said)
+                val message = tenant.messageNamed(said)
                 visit(pathTo(channel, message))
                 val button = page.locator("#m-${message.id} .add-reaction[data-emoji='$emoji'], #r-${message.id} .add-reaction[data-emoji='$emoji']")
                 if (button.count() == 0) return Verdict.Unavailable
@@ -469,7 +471,7 @@ class PlaywrightChatDriver(private val storage: DocumentStorage = InMemoryDocume
             }
 
             override fun edits(to: String): Verdict {
-                val found = storage.messageNamed(said)
+                val found = tenant.messageNamed(said)
                 if (found.author != id) return Verdict.Unavailable
                 visit(pathTo(channel, found))
                 page.locator("#m-${found.id}, #r-${found.id}").first().hover()
@@ -480,7 +482,7 @@ class PlaywrightChatDriver(private val storage: DocumentStorage = InMemoryDocume
             }
 
             override fun deletes(): Verdict {
-                val found = storage.messageNamed(said)
+                val found = tenant.messageNamed(said)
                 if (found.author != id) return Verdict.Unavailable
                 visit(pathTo(channel, found))
                 page.locator("#m-${found.id}, #r-${found.id}").first().hover()

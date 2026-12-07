@@ -13,6 +13,7 @@ interface Table<ID : Value<*>, T : Identified<ID>> {
     fun insert(row: T)
     fun update(id: ID, change: (T) -> T)
     fun delete(id: ID)
+    fun delete(where: Where<T>)
 }
 
 fun <ID : Value<*>, T : Identified<ID>> Table<ID, T>.first(where: Where<T> = everything(), order: Order<T> = Oldest): T? =

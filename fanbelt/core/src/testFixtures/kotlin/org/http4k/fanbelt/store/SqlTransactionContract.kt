@@ -23,7 +23,7 @@ abstract class SqlTransactionContract(private val sql: SqlTestDatabase) {
     fun `a read can't write, even through SQL`() {
         assertThat({
             storage.read { tenants ->
-                tenants.tables(acme).sql { it.connection.createStatement().use { statement -> statement.executeUpdate("DELETE FROM notes WHERE tenant = 'nobody'") } }
+                tenants.tenantTables(acme).sql { it.connection.createStatement().use { statement -> statement.executeUpdate("DELETE FROM notes WHERE tenant = 'nobody'") } }
             }
         }, throws<SQLException>())
     }
@@ -31,16 +31,16 @@ abstract class SqlTransactionContract(private val sql: SqlTestDatabase) {
     @Test
     fun `a read sees one snapshot, whatever commits while it runs`() {
         val id = RowId.of("s1")
-        storage.write { it.tables(acme)<RowId, Note>(notes).insert(Note(id, "before", null, 1)) }
+        storage.write { it.tenantTables(acme)<RowId, Note>(notes).insert(Note(id, "before", null, 1)) }
 
         val seen = storage.read { tenants ->
-            val table = tenants.tables(acme)<RowId, Note>(notes)
+            val table = tenants.tenantTables(acme)<RowId, Note>(notes)
             val first = table.get(id)?.topic
-            thread { storage.write { it.tables(acme)<RowId, Note>(notes).update(id) { note -> note.copy(topic = "after") } } }.join()
+            thread { storage.write { it.tenantTables(acme)<RowId, Note>(notes).update(id) { note -> note.copy(topic = "after") } } }.join()
             first to table.get(id)?.topic
         }
 
         assertThat(seen, equalTo("before" to "before"))
-        assertThat(storage.read { it.tables(acme)<RowId, Note>(notes).get(id)?.topic }, equalTo("after"))
+        assertThat(storage.read { it.tenantTables(acme)<RowId, Note>(notes).get(id)?.topic }, equalTo("after"))
     }
 }

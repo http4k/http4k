@@ -4,8 +4,6 @@ import dev.forkhandles.values.Constraint.Companion.Invalid
 import dev.forkhandles.values.ConstraintProblem
 import dev.forkhandles.values.InstantValue
 import dev.forkhandles.values.InstantValueFactory
-import dev.forkhandles.values.Message as ProblemMessage
-import dev.forkhandles.values.NonBlankStringValueFactory
 import dev.forkhandles.values.StringValue
 import dev.forkhandles.values.StringValueFactory
 import dev.forkhandles.values.UUIDValue
@@ -24,10 +22,12 @@ import org.http4k.fanbelt.feature.check
 import org.http4k.fanbelt.feature.orElse
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.store.Identified
+import org.http4k.fanbelt.tenancy.TenantId
 import java.net.URI
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
+import dev.forkhandles.values.Message as ProblemMessage
 
 const val PAGE = 50
 
@@ -194,15 +194,15 @@ data class Seen(val channel: ChannelName, val count: Int)
 
 data class ReadMark(override val id: Reader, val count: Int, val channel: ChannelName = id.channel, val member: ViewerId = id.member) : Identified<Reader>
 
-class TeamId private constructor(value: String) : StringValue(value) {
-    companion object : NonBlankStringValueFactory<TeamId>(::TeamId)
-}
+/**
+ * A chat's tenant record.
+ */
+data class Team(override val id: TenantId, val foundedAt: Instant) : Identified<TenantId>
 
-data class Team(val createdAt: Instant, override val id: TeamId = SELF) : Identified<TeamId> {
-    companion object {
-        val SELF = TeamId.of("self")
-    }
-}
+/**
+ * A team to found, with the channels it opens with.
+ */
+data class Founding(val team: TenantId, val channels: List<ChannelName>)
 
 enum class PreviewState { Pending, Ready }
 

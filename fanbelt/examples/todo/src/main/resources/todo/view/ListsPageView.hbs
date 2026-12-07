@@ -19,6 +19,7 @@
     <li><a href="{{href}}">{{name}}</a></li>
   {{/each}}
   </ul>
+  {{#if more}}<p><a href="{{more}}">More lists</a></p>{{/if}}
   <form method="post" action="lists">
     <input name="list" placeholder="New list" value="{{typed}}" required>
     <button>Create</button>

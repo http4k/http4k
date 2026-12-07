@@ -31,7 +31,7 @@ class GivenStorageTest {
 
     private val storage = InMemoryDocumentStorage()
 
-    private fun pins() = storage.read { it.tables(TenantId.of("acme"))<PinId, Pin>(PINS).page().items }
+    private fun pins() = storage.read { it.tenantTables(TenantId.of("acme"))<PinId, Pin>(PINS).page().items }
 
     @Test
     fun `a test tenant keeps its rows in the storage it's given`() {

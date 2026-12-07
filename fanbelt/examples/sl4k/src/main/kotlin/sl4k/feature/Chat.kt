@@ -19,6 +19,7 @@ import sl4k.domain.Channel
 import sl4k.domain.ChannelName
 import sl4k.domain.ChannelTopic
 import sl4k.domain.Emoji
+import sl4k.domain.Founding
 import sl4k.domain.MAX_RESULTS
 import sl4k.domain.Message
 import sl4k.domain.MessageId
@@ -33,6 +34,7 @@ import sl4k.domain.Reactions
 import sl4k.domain.ReadMark
 import sl4k.domain.Reader
 import sl4k.domain.ReplySummary
+import sl4k.domain.Team
 import sl4k.domain.Unfurled
 import sl4k.domain.Unread
 import sl4k.domain.ValidFile
@@ -45,6 +47,11 @@ import java.time.Clock
 import java.util.Random
 
 class Chat(private val tables: ChatTables, private val clock: Clock, private val random: Random) {
+    fun found(founding: Founding): Team {
+        founding.channels.forEach { tables.channels.insert(Channel(it, clock.instant())) }
+        return Team(founding.team, clock.instant())
+    }
+
     private val live = Message::deletedAt eq null
 
     fun channels() = tables.channels.page(order = ascending(Channel::id)).items

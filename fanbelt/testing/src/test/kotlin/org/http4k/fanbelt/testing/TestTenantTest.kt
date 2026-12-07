@@ -12,8 +12,12 @@ import org.http4k.fanbelt.feature.Denied
 import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.feature.Hidden
 import org.http4k.fanbelt.feature.Rejected
+import org.http4k.fanbelt.infrastructure.AppInfra
+import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.state.StateContext
+import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
@@ -113,6 +117,26 @@ class TestTenantTest {
 
             assertThat(read(auction.lot), equalTo("closed"))
         }
+    }
+
+    @Test
+    fun `a test tenant attached to an app's infra acts in the tenant it names, and hears what the app publishes`() {
+        val runtime = TestRuntime()
+        val app = AppInfra(runtime).apply { start() }
+        val globex = TenantId.of("globex")
+        val auction = Auction(AtomicReference("open"), publishes = true)
+        val attached = TestTenant(app, globex)
+        attached { read(auction.lot) }
+
+        app.scope(globex).execute(auction.close, Unit)
+
+        assertThat(attached.id, equalTo(globex))
+        assertThat(attached { read(auction.lot) }, equalTo("closed"))
+    }
+
+    @Test
+    fun `a test tenant can't attach to an app whose scheduler it can't run`() {
+        assertThat({ TestTenant(AppInfra(AppRuntime())) }, throws<IllegalStateException>())
     }
 
     @Test

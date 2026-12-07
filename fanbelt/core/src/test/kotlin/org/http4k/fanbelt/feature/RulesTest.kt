@@ -12,10 +12,8 @@ import org.http4k.core.Status.Companion.FORBIDDEN
 import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.events.Event
 import org.http4k.events.MetadataEvent
+import org.http4k.fanbelt.companies
 import org.http4k.fanbelt.events.eventTenant
-import org.http4k.fanbelt.feature.Denied
-import org.http4k.fanbelt.feature.Hidden
-import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.input.FieldName
@@ -250,7 +248,7 @@ class RulesTest {
     @Test
     fun `over http, hidden is a 404 and denied is a 403`() {
         rooms(Room(RowId.of("kitchen"), setOf("ann"), locked = true))
-        val knock = Workspace(infra, "/{team}") { true }.execute(Rooms.knock, { request: Request -> request.header("who")!! }) { "kitchen" }
+        val knock = Workspace(companies(infra, TenantId.of("acme")), "/{team}").execute(Rooms.knock, { request: Request -> request.header("who")!! }) { "kitchen" }
         val app = routes("/{team}" bind POST to knock)
 
         assertThat(app(Request(POST, "/acme").header("who", "bob")).status, equalTo(NOT_FOUND))

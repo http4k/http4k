@@ -1,7 +1,7 @@
 package features.grid
 
 import features.App
-import features.SpaceDetails
+import features.Space
 import features.Spaces
 import features.Viewer
 import features.cursorsIn
@@ -9,26 +9,27 @@ import features.viewerCookie
 import features.viewerNamed
 import org.http4k.core.then
 import org.http4k.fanbelt.infrastructure.AppInfra
-import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.tenancy.create
 import org.http4k.fanbelt.testing.Verdict
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.fanbelt.testing.webdriver.toFanBeltBrowser
 import org.http4k.fanbelt.testing.webdriver.verdictAt
 import org.http4k.filter.ClientFilters
 import org.http4k.testing.toHttpHandler
 import org.openqa.selenium.By
 import java.time.Instant.ofEpochMilli
-import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 
 class UiGridDriver : GridDriver {
     private val scheduler = TestScheduler()
-    private val storage = InMemoryDocumentStorage()
-    private val node = App(TestRuntime(scheduler), { AppInfra(it) { storage } })
+    private val runtime = TestRuntime(scheduler)
+    private val infra = AppInfra(runtime)
+    private val node = App(runtime, { infra })
 
     init {
         node.start()
-        Spaces(storage).create(TenantId.of("acme"), SpaceDetails(ofEpochMilli(0)))
+        Spaces(infra).create(Space(TenantId.of("acme"), ofEpochMilli(0)))
     }
 
     override fun user(name: String): GridUser = object : GridUser {

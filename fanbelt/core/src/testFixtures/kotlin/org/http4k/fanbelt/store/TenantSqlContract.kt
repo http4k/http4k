@@ -24,7 +24,7 @@ abstract class TenantSqlContract {
     private val mine = TenantId.of("mine-${System.nanoTime()}")
     private val theirs = TenantId.of("theirs-${System.nanoTime()}")
 
-    private fun <R> on(tenant: TenantId, block: (Tables) -> R) = storage.write { block(it.tables(tenant)) }
+    private fun <R> on(tenant: TenantId, block: (Tables) -> R) = storage.write { block(it.tenantTables(tenant)) }
 
     @BeforeEach
     fun provision() {

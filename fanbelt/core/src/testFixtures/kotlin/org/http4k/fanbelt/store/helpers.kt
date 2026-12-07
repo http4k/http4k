@@ -7,6 +7,7 @@ import dev.forkhandles.values.Maskers.hidden
 import dev.forkhandles.values.NonBlankStringValueFactory
 import dev.forkhandles.values.StringValue
 import dev.forkhandles.values.StringValueFactory
+import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.format.ConfigurableMoshi
 import org.http4k.format.standardConfig
 import org.http4k.format.value
@@ -57,4 +58,6 @@ data class Whisper(override val id: Hushed, val text: String) : Identified<Hushe
 
 val whispers = TableName.of("whispers")
 
-object PagingJson : ConfigurableMoshi(standardConfig().value(Stamp).value(Moment).value(Hushed).value(RowId).done())
+data class Opened(override val id: TenantId, val name: String) : Identified<TenantId>
+
+object PagingJson : ConfigurableMoshi(standardConfig().value(Stamp).value(Moment).value(Hushed).value(RowId).value(TenantId).done())

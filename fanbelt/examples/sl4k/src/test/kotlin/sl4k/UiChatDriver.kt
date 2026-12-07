@@ -10,9 +10,10 @@ import org.http4k.core.then
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
-import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.testing.TestTenant
 import org.http4k.fanbelt.testing.Verdict
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.fanbelt.testing.webdriver.attributeAs
 import org.http4k.fanbelt.testing.webdriver.textAs
 import org.http4k.fanbelt.testing.webdriver.toFanBeltBrowser
@@ -29,24 +30,25 @@ import sl4k.domain.Message
 import sl4k.domain.MessageText
 import sl4k.domain.Viewer
 import sl4k.domain.ViewerId
-import sl4k.store.Teams
 import sl4k.web.viewerCookie
 import java.time.Duration
-import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 
 class UiChatDriver(private val storage: DocumentStorage = InMemoryDocumentStorage()) : ChatDriver {
     private val scheduler = TestScheduler()
-    private val node = App(TestRuntime(scheduler, http = fakeSites)) { AppInfra(it) { storage } }
+    private val runtime = TestRuntime(scheduler, http = fakeSites)
+    private val infra = AppInfra(runtime) { storage }
+    private val node = App(runtime) { infra }
+    private val tenant = TestTenant(infra)
     private val general = ChannelName.of("general")
 
     init {
-        Teams(storage).create(TenantId.of("acme"), TestRuntime(scheduler).clock, general, ChannelName.of("random"))
         node.start()
+        foundTeam(infra, runtime, tenant.id, general, ChannelName.of("random"))
     }
 
     override fun teammate(name: String): Teammate = UiTeammate(viewerNamed(name))
 
-    private fun idOf(text: MessageText) = storage.messageNamed(text).id
+    private fun idOf(text: MessageText) = tenant.messageNamed(text).id
 
     override fun tick(by: Duration) {
         scheduler.tick(by)
@@ -204,7 +206,7 @@ class UiChatDriver(private val storage: DocumentStorage = InMemoryDocumentStorag
             }
 
             override fun downloads(file: String): Downloaded? {
-                val found = storage.attachmentNamed(file) ?: return null
+                val found = tenant.attachmentNamed(file) ?: return null
                 val response = node.handler.toHttpHandler()(Request(GET, "/teams/acme/c/${channel.value}/files/${found.id}").cookie(viewerCookie(id)))
                 if (response.status != OK) return null
                 return Downloaded(Base64Blob.encode(response.body.payload.array()), response.header("content-type")!!, response.header("content-disposition")!!.startsWith("inline"))
@@ -353,7 +355,7 @@ class UiChatDriver(private val storage: DocumentStorage = InMemoryDocumentStorag
 
             override fun removes(title: String): Verdict {
                 visit(pathOf(channel))
-                val bookmark = storage.bookmarkNamed(title)
+                val bookmark = tenant.bookmarkNamed(title)
                 val button = browser.findElements(By.cssSelector("#b-${bookmark.id} .remove-bookmark")).firstOrNull()
                     ?: return Verdict.Unavailable
                 button.click()
@@ -421,7 +423,7 @@ class UiChatDriver(private val storage: DocumentStorage = InMemoryDocumentStorag
             }
 
             override fun reacts(emoji: Emoji): Verdict {
-                val message = storage.messageNamed(said)
+                val message = tenant.messageNamed(said)
                 visit(pathTo(channel, message))
                 val button = browser.findElements(By.cssSelector("#m-${message.id} .add-reaction[data-emoji='$emoji'], #r-${message.id} .add-reaction[data-emoji='$emoji']")).firstOrNull()
                     ?: return Verdict.Unavailable
@@ -430,7 +432,7 @@ class UiChatDriver(private val storage: DocumentStorage = InMemoryDocumentStorag
             }
 
             override fun edits(to: String): Verdict {
-                val found = storage.messageNamed(said)
+                val found = tenant.messageNamed(said)
                 if (found.author != id) return Verdict.Unavailable
                 visit(pathTo(channel, found))
                 browser.findElement(By.cssSelector("#m-${found.id} .edit-message, #r-${found.id} .edit-message")).click()
@@ -443,7 +445,7 @@ class UiChatDriver(private val storage: DocumentStorage = InMemoryDocumentStorag
             }
 
             override fun deletes(): Verdict {
-                val found = storage.messageNamed(said)
+                val found = tenant.messageNamed(said)
                 if (found.author != id) return Verdict.Unavailable
                 visit(pathTo(channel, found))
                 browser.findElement(By.cssSelector("#m-${found.id} .delete-message, #r-${found.id} .delete-message")).click()

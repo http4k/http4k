@@ -12,7 +12,9 @@ import org.http4k.fanbelt.page.PageShell
 import org.http4k.fanbelt.page.Region
 import org.http4k.fanbelt.page.Viewing
 import org.http4k.fanbelt.page.bind
-import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
+import org.http4k.fanbelt.store.Identified
+import org.http4k.fanbelt.tenancy.Tenancy
+import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.Workspace
 import org.http4k.lens.Cookies
 import org.http4k.routing.bind
@@ -21,9 +23,9 @@ import org.http4k.routing.routes
 import org.http4k.template.TemplateRenderer
 import org.http4k.template.ViewModel
 
-fun GreetingApp(runtime: AppRuntime = AppRuntime()): Node {
-    val infra = AppInfra(runtime) { InMemoryDocumentStorage() }
-    val workspace = Workspace(infra, "/{board}") { true }
+fun GreetingApp(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppInfra = ::AppInfra): Node {
+    val infra = infrastructure(runtime)
+    val workspace = Workspace(Boards(infra), "/{board}")
 
     val greeting = Region("greeting", renderer, GreetingFeature.greeting) { greeting, who: PersonName -> GreetingView(greeting, who) }
     val page = Page(workspace, Layout(listOf(greeting), renderer, signals = GreetingSignals()) { shell -> GreetingPageView(shell) }, Viewing(person))
@@ -35,6 +37,10 @@ fun GreetingApp(runtime: AppRuntime = AppRuntime()): Node {
 
     return Node(workspace.routes(poly(listOf(actions), "/" bind page)), runtime, infra)
 }
+
+data class Board(override val id: TenantId) : Identified<TenantId>
+
+fun Boards(infra: AppInfra) = Tenancy<Board>(infra, setOf(GREETINGS))
 
 fun personCookie(name: PersonName) = Cookie("person", name.value, path = "/")
 

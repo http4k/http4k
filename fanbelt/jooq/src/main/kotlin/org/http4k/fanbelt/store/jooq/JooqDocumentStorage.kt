@@ -2,34 +2,23 @@ package org.http4k.fanbelt.store.jooq
 
 import dev.forkhandles.tx.RetryPolicy
 import dev.forkhandles.tx.Transactor
-import dev.forkhandles.values.Value
 import org.http4k.events.Events
 import org.http4k.fanbelt.store.Among
 import org.http4k.fanbelt.store.AnyOf
 import org.http4k.fanbelt.store.Clause
 import org.http4k.fanbelt.store.Containing
-import org.http4k.fanbelt.store.Cursor
 import org.http4k.fanbelt.store.DocumentStorage
-import org.http4k.fanbelt.store.Identified
-import org.http4k.fanbelt.store.LockKey
 import org.http4k.fanbelt.store.Locks
 import org.http4k.fanbelt.store.Order
 import org.http4k.fanbelt.store.Range
-import org.http4k.fanbelt.store.Rows
 import org.http4k.fanbelt.store.SqlAccess
 import org.http4k.fanbelt.store.SqlDatabase
-import org.http4k.fanbelt.store.SqlTables
-import org.http4k.fanbelt.store.Table
+import org.http4k.fanbelt.store.SqlDocuments
+import org.http4k.fanbelt.store.SqlTenants
 import org.http4k.fanbelt.store.TableName
-import org.http4k.fanbelt.store.Tables
-import org.http4k.fanbelt.store.TenantClaim
-import org.http4k.fanbelt.store.TenantConnection
 import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.store.Where
-import org.http4k.fanbelt.store.checkPage
-import org.http4k.fanbelt.store.pageOf
 import org.http4k.fanbelt.store.release
-import org.http4k.fanbelt.store.sameId
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.format.AutoMarshalling
 import org.http4k.format.AutoMarshallingJson
@@ -41,7 +30,6 @@ import org.jooq.impl.SQLDataType
 import java.sql.Connection
 import java.sql.SQLException
 import javax.sql.DataSource
-import kotlin.reflect.KClass
 
 /**
  * Document storage in a SQL database through jOOQ.
@@ -83,7 +71,10 @@ private class JooqTransactor(
 
     override fun destroyResource(resource: Connection) = database.release(resource, events, resource::close)
 
-    override fun createApi(resource: Connection) = JooqTenants(dataSource, resource, resource.dsl(), json, database, dialect, access.claim(database) { resource })
+    override fun createApi(resource: Connection): JooqTenants {
+        val dsl = resource.dsl()
+        return JooqTenants(dataSource, resource, SqlTenants(json, database, access.claim(database) { resource }, { resource }) { JooqDocuments(dsl, json, dialect, Documents(it)) })
+    }
     override fun startTransaction(resource: Connection) = access.begin(resource, database)
     override fun commitTransaction(resource: Connection) = resource.commit()
     override fun rollbackTransaction(resource: Connection) = resource.rollback()
@@ -105,112 +96,57 @@ private class Documents(name: TableName) {
     val doc = docColumn
 }
 
-private class JooqTenants(
-    private val dataSource: DataSource,
-    private val connection: Connection,
-    private val dsl: DSLContext,
-    private val json: AutoMarshalling,
-    private val database: SqlDatabase,
-    private val dialect: DocumentDialect,
-    private val claim: TenantClaim,
-) : Tenants {
+private class JooqTenants(private val dataSource: DataSource, private val connection: Connection, tenants: Tenants) : Tenants by tenants {
     fun <R> held(work: () -> R): R = HeldConnections.holding(dataSource, connection, work)
-
-    override fun tables(tenant: TenantId, key: LockKey?): Tables {
-        claim.claim(tenant, key)
-        return JooqTables(connection, dsl, json, tenant, database, dialect)
-    }
-
-    override fun <T> having(name: TableName, where: Where<T>): Set<TenantId> {
-        val docs = Documents(name)
-        return dsl.selectDistinct(docs.tenant).from(docs.table)
-            .where(where.toCondition(DSL.noCondition(), json, dialect))
-            .fetch(docs.tenant)
-            .map(TenantId::of)
-            .toSet()
-    }
-
-    override fun <ID : Value<*>, T : Identified<ID>> page(name: TableName, type: KClass<T>, after: Cursor?, limit: Int): Rows<T> {
-        Order.Oldest.checkPage(after, limit)
-        val docs = Documents(name)
-        val rows = dsl.select(docs.seq, docs.doc).from(docs.table)
-            .where(if (after == null) DSL.noCondition() else docs.seq.gt(after.value))
-            .orderBy(docs.seq.asc()).limit(limit + 1).fetch()
-        return pageOf(rows, limit, { it.value1() }) { json.asA(it.value2(), type) }
-    }
 }
 
-private class JooqTables(
-    private val connection: Connection,
-    private val dsl: DSLContext,
-    private val json: AutoMarshalling,
-    private val tenant: TenantId,
-    private val database: SqlDatabase,
-    private val dialect: DocumentDialect,
-) : SqlTables {
-    override fun <ID : Value<*>, T : Identified<ID>> invoke(name: TableName, type: KClass<T>): Table<ID, T> =
-        TenantDocumentTable(dsl, json, dialect, Documents(name), tenant.value, type)
+private class JooqDocuments(private val dsl: DSLContext, private val json: AutoMarshalling, private val dialect: DocumentDialect, private val docs: Documents) : SqlDocuments {
+    override fun get(tenant: TenantId, id: String) = dsl.select(docs.doc).from(docs.table).where(row(tenant, id)).fetchOne(docs.doc)
 
-    override fun <R> sql(block: (TenantConnection) -> R): R {
-        database.bind(connection, tenant)
-        return block(TenantConnection(tenant, connection))
-    }
-}
-
-private class TenantDocumentTable<ID : Value<*>, T : Identified<ID>>(
-    private val dsl: DSLContext,
-    private val json: AutoMarshalling,
-    private val dialect: DocumentDialect,
-    private val docs: Documents,
-    private val owner: String,
-    private val rowType: KClass<T>,
-) : Table<ID, T> {
-
-    private fun ownedRows() = docs.tenant.eq(owner)
-
-    private fun row(id: ID) = ownedRows().and(docs.id.eq(id.value.toString()))
-
-    private fun filtered(where: Where<T>) = where.toCondition(ownedRows(), json, dialect)
-
-    override fun page(where: Where<T>, order: Order<T>, after: Cursor?, limit: Int?): Rows<T> {
-        order.checkPage(after, limit)
-        val filtered = filtered(where)
-        if (order is Order.By) {
-            val field = dialect.sorted(listOf(order.field.name), order.type)
-            val query = dsl.select(docs.doc).from(docs.table).where(filtered)
-                .orderBy(if (order.descending) field.desc().nullsFirst() else field.asc().nullsLast(), docs.seq.asc())
-            return Rows((if (limit == null) query.fetch() else query.limit(limit).fetch()).map { json.asA(it.value1(), rowType) }, null)
-        }
-        val bounded = when {
-            after == null -> filtered
-            order == Order.Newest -> filtered.and(docs.seq.lt(after.value))
-            else -> filtered.and(docs.seq.gt(after.value))
-        }
-        val query = dsl.select(docs.seq, docs.doc).from(docs.table).where(bounded)
-            .orderBy(if (order == Order.Newest) docs.seq.desc() else docs.seq.asc())
-        val rows = if (limit == null) query.fetch() else query.limit(limit + 1).fetch()
-        return pageOf(rows, limit, { it.value1() }) { json.asA(it.value2(), rowType) }
-    }
-
-    override fun count(where: Where<T>) = dsl.fetchCount(docs.table, filtered(where))
-
-    override fun get(id: ID) = dsl.select(docs.doc).from(docs.table).where(row(id)).fetchOne(docs.doc)?.let { json.asA(it, rowType) }
-
-    override fun insert(row: T) {
+    override fun insert(tenant: TenantId, id: String, document: String) {
         dsl.insertInto(docs.table, docs.tenant, docs.id, docs.doc)
-            .values(DSL.`val`(owner), DSL.`val`(row.id.value.toString()), dialect.document(json.asFormatString(row)))
+            .values(DSL.`val`(tenant.value), DSL.`val`(id), dialect.document(document))
             .execute()
     }
 
-    override fun update(id: ID, change: (T) -> T) {
-        val current = get(id) ?: return
-        val changed = change(current).sameId(id)
-        dsl.update(docs.table).set(docs.doc, dialect.document(json.asFormatString(changed))).where(row(id)).execute()
+    override fun update(tenant: TenantId, id: String, document: String) {
+        dsl.update(docs.table).set(docs.doc, dialect.document(document)).where(row(tenant, id)).execute()
     }
 
-    override fun delete(id: ID) {
-        dsl.deleteFrom(docs.table).where(row(id)).execute()
+    override fun delete(tenant: TenantId, id: String) {
+        dsl.deleteFrom(docs.table).where(row(tenant, id)).execute()
     }
+
+    override fun <T> count(tenant: TenantId?, where: Where<T>) = dsl.fetchCount(docs.table, filtered(tenant, where))
+
+    override fun <T> inOrder(tenant: TenantId?, where: Where<T>, after: Long?, newest: Boolean, limit: Int?): List<Pair<Long, String>> {
+        val filtered = filtered(tenant, where)
+        val bounded = when {
+            after == null -> filtered
+            newest -> filtered.and(docs.seq.lt(after))
+            else -> filtered.and(docs.seq.gt(after))
+        }
+        val query = dsl.select(docs.seq, docs.doc).from(docs.table).where(bounded).orderBy(if (newest) docs.seq.desc() else docs.seq.asc())
+        return (if (limit == null) query.fetch() else query.limit(limit).fetch()).map { it.value1() to it.value2() }
+    }
+
+    override fun <T> sorted(tenant: TenantId?, where: Where<T>, order: Order.By<T>, limit: Int?): List<String> {
+        val field = dialect.sorted(listOf(order.field.name), order.type)
+        val query = dsl.select(docs.doc).from(docs.table).where(filtered(tenant, where))
+            .orderBy(if (order.descending) field.desc().nullsFirst() else field.asc().nullsLast(), docs.seq.asc())
+        return (if (limit == null) query.fetch() else query.limit(limit).fetch()).map { it.value1() }
+    }
+
+    override fun <T> owners(tenant: TenantId?, where: Where<T>) =
+        dsl.selectDistinct(docs.tenant).from(docs.table).where(filtered(tenant, where)).fetch(docs.tenant).map(TenantId::of)
+
+    override fun <T> delete(tenant: TenantId?, where: Where<T>) {
+        dsl.deleteFrom(docs.table).where(filtered(tenant, where)).execute()
+    }
+
+    private fun row(tenant: TenantId, id: String) = docs.tenant.eq(tenant.value).and(docs.id.eq(id))
+
+    private fun <T> filtered(tenant: TenantId?, where: Where<T>) = where.toCondition(tenant?.let { docs.tenant.eq(it.value) } ?: DSL.noCondition(), json, dialect)
 }
 
 private fun <T> Where<T>.toCondition(start: Condition, json: AutoMarshalling, dialect: DocumentDialect): Condition =

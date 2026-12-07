@@ -5,7 +5,7 @@ import com.microsoft.playwright.Playwright
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import features.App
-import features.SpaceDetails
+import features.Space
 import features.Spaces
 import features.Viewer
 import features.cursorsIn
@@ -16,6 +16,7 @@ import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.tenancy.create
 import org.http4k.fanbelt.testing.eventually
 import org.http4k.fanbelt.testing.playwright.newPage
 import org.http4k.fanbelt.testing.playwright.posting
@@ -29,13 +30,15 @@ import org.junit.jupiter.api.Test
 import java.time.Instant.ofEpochMilli
 
 class PlaywrightGridDriver(private val storage: DocumentStorage = InMemoryDocumentStorage()) : GridDriver, AutoCloseable {
-    private val app = App(AppRuntime(), { AppInfra(it) { storage } })
+    private val runtime = AppRuntime()
+    private val infra = AppInfra(runtime) { storage }
+    private val app = App(runtime, { infra })
     private val server = app.asServer(Jetty(0)).start()
     private val playwright = Playwright.create()
     private val browser = Http4kBrowser(playwright.chromium().launch(), server.uri())
 
     init {
-        Spaces(storage).create(TenantId.of("acme"), SpaceDetails(ofEpochMilli(0)))
+        Spaces(infra).create(Space(TenantId.of("acme"), ofEpochMilli(0)))
     }
 
     override fun close() {

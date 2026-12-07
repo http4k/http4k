@@ -2,7 +2,7 @@ package boxoffice
 
 import boxoffice.feature.BoxOfficeFeature
 import boxoffice.feature.OrdersFeature
-import boxoffice.store.Theatres
+import boxoffice.feature.Theatres
 import boxoffice.web.BoxOfficeRoutes
 import boxoffice.web.EnsureViewer
 import boxoffice.web.ShowPage
@@ -30,10 +30,9 @@ import org.http4k.template.HandlebarsTemplates
 
 fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppInfra = ::AppInfra): Node {
     val infra = infrastructure(runtime)
-    val theatres = Theatres(infra.storage)
-    val boxOffice = BoxOfficeFeature(runtime.clock)
+    val boxOffice = BoxOfficeFeature(runtime.clock, runtime.random)
     val orders = OrdersFeature(boxOffice, runtime)
-    val workspace = Workspace(infra, "/theatres/{theatre}", theatres::exists)
+    val workspace = Workspace(Theatres(infra, boxOffice), "/theatres/{theatre}")
     val renderer = HandlebarsTemplates().CachingClasspath()
 
     val oneTheatre = poly(

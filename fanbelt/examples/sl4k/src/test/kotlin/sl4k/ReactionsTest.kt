@@ -12,7 +12,6 @@ import sl4k.domain.React
 import sl4k.domain.Viewer
 import sl4k.domain.Window
 import sl4k.feature.ChatFeature
-import sl4k.store.Teams
 
 class ReactionsTest {
     @Test
@@ -20,7 +19,7 @@ class ReactionsTest {
         val tenant = TestTenant()
         val chat = ChatFeature(tenant.runtime)
         val ann = Viewer(viewerNamed("ann"))
-        Teams(tenant.storage).create(tenant.id, tenant.clock, ChannelName.of("general"))
+        tenant.foundsTeam(ChannelName.of("general"))
         tenant {
             execute(chat.post, ann, Draft(ChannelName.of("general"), "Shipped it"))
             val message = read(chat.history, Window(ChannelName.of("general"), PAGE))!!.messages.single().id

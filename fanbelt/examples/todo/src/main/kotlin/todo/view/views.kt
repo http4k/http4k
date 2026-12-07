@@ -15,4 +15,4 @@ data class TodoPageView(val shell: PageShell) : ViewModel
 
 data class ListLink(val name: String, val href: Uri)
 
-data class ListsPageView(val lists: List<ListLink>, val typed: String, val error: String?) : ViewModel
+data class ListsPageView(val lists: List<ListLink>, val more: Uri?, val typed: String, val error: String?) : ViewModel

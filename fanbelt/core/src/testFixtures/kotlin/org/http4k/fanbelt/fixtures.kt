@@ -4,8 +4,11 @@ import org.http4k.core.Request
 import org.http4k.core.Uri
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.page.Page
+import org.http4k.fanbelt.store.Identified
+import org.http4k.fanbelt.tenancy.Tenancy
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.Workspace
+import org.http4k.fanbelt.tenancy.create
 import org.http4k.sse.Sse
 import org.http4k.sse.SseMessage
 import java.io.IOException
@@ -14,7 +17,17 @@ import java.util.concurrent.TimeUnit.SECONDS
 
 val acme: TenantId = TenantId.of("acme")
 
-fun acmeWorkspace(infra: AppInfra) = Workspace(infra, "/", { true }, { acme }, { Uri.of("/") })
+/**
+ * A tenant record that holds nothing but the tenant.
+ */
+data class Company(override val id: TenantId) : Identified<TenantId>
+
+/**
+ * A tenancy in which every named tenant is created.
+ */
+fun companies(infra: AppInfra, vararg tenants: TenantId) = Tenancy<Company>(infra, emptySet()).apply { tenants.forEach { create(Company(it)) } }
+
+fun acmeWorkspace(infra: AppInfra) = Workspace(companies(infra, acme), "/", { acme }, { Uri.of("/") })
 
 class RecordingSse(
     override val connectRequest: Request,

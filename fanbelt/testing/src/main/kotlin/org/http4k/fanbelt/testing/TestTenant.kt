@@ -19,18 +19,24 @@ import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.Acts
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import java.time.Duration
 import java.time.Instant
 
 /**
  * Drives features for one tenant in a test, without HTTP.
  */
-class TestTenant(val runtime: TestRuntime = TestRuntime(), storage: (AppRuntime) -> DocumentStorage = { InMemoryDocumentStorage() }) {
-    private val infra = AppInfra(runtime, env = EMPTY, storage = storage).apply { start() }
+class TestTenant(private val infra: AppInfra, tenant: TenantId = TenantId.of("acme")) {
+    constructor(runtime: TestRuntime = TestRuntime(), storage: (AppRuntime) -> DocumentStorage = { InMemoryDocumentStorage() }) :
+        this(AppInfra(runtime, env = EMPTY, storage = storage).apply { start() })
+
+    private val scope = infra.scope(tenant)
+
+    val runtime = infra.runtime
+    private val scheduler = runtime.scheduler as? TestScheduler ?: error("A TestTenant runs its app's scheduler, so the app needs a TestScheduler")
     val storage = infra.storage
     val clock = runtime.clock
     val random = runtime.random
-    private val scope = infra.scope(TenantId.of("acme"))
     val id = scope.tenant
 
     private val seen = mutableMapOf<Pair<State<*, *>, Any>, Any?>()
@@ -100,15 +106,15 @@ class TestTenant(val runtime: TestRuntime = TestRuntime(), storage: (AppRuntime)
             }
         }
 
-        fun <R> tables(block: (Tables) -> R): R = storage.read { block(it.tables(id)) }
+        fun <R> tables(block: (Tables) -> R): R = storage.read { block(it.tenantTables(id)) }
 
         fun settle() {
-            runtime.scheduler.runUntilIdle()
+            scheduler.runUntilIdle()
             rereads.keys.toList().forEach(::observe)
         }
 
         fun tick(by: Duration) {
-            runtime.scheduler.tick(by)
+            scheduler.tick(by)
             settle()
         }
     }

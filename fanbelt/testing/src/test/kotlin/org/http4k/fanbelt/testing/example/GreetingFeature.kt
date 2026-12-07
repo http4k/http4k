@@ -25,7 +25,7 @@ class GreetingId private constructor(value: String) : StringValue(value) {
 
 data class Greeting(val text: String, val by: PersonName, override val id: GreetingId = GreetingId.THE) : Identified<GreetingId>
 
-object GreetingFeature : Feature<Table<GreetingId, Greeting>, PersonName>({ it(TableName.of("greeting"), Greeting::class) }) {
+object GreetingFeature : Feature<Table<GreetingId, Greeting>, PersonName>({ it(GREETINGS, Greeting::class) }) {
     val greeting by state { it.get(GreetingId.THE) }
 
     val setter by rule { ctx, person -> if (ctx.read(greeting)?.by == person) Allowed(Unit) else Denied }
@@ -42,3 +42,5 @@ object GreetingFeature : Feature<Table<GreetingId, Greeting>, PersonName>({ it(T
         Changes.of(greeting.topic())
     }
 }
+
+val GREETINGS = TableName.of("greeting")

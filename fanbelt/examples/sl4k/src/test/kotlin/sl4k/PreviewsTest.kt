@@ -18,7 +18,6 @@ import sl4k.domain.Unfurler
 import sl4k.domain.Viewer
 import sl4k.domain.Window
 import sl4k.feature.ChatFeature
-import sl4k.store.Teams
 import java.io.IOException
 import java.time.Duration
 
@@ -37,7 +36,7 @@ class PreviewsTest {
 
         init {
             tenant.runs(previews.unfurl)
-            Teams(tenant.storage).create(tenant.id, tenant.clock, ChannelName.of("general"))
+            tenant.foundsTeam(ChannelName.of("general"))
         }
 
         fun row() = tenant { read(previews.previews, message().id) }

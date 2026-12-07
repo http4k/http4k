@@ -23,6 +23,6 @@ val postgresUrl: String by lazy {
 private fun provision(url: String) = DriverManager.getConnection(url).use { connection ->
     val tables = listOf(notes, listed, tagged, stamped, whispers)
     connection.createStatement().use { statement ->
-        (tables.flatMap(PostgresSchema::documents) + PostgresSchema.jobs() + PostgresSchema.presence()).forEach(statement::execute)
+        (tables.flatMap(PostgresSchema::documents) + PostgresSchema.tenants() + PostgresSchema.jobs() + PostgresSchema.presence()).forEach(statement::execute)
     }
 }
