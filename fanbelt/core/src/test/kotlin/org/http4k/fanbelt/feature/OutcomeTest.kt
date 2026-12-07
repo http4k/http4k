@@ -2,6 +2,8 @@ package org.http4k.fanbelt.feature
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
+import org.http4k.fanbelt.acme
+import org.http4k.fanbelt.companies
 import org.http4k.fanbelt.feature.Denied
 import org.http4k.fanbelt.feature.Hidden
 import org.http4k.fanbelt.feature.Rejected
@@ -34,7 +36,8 @@ class OutcomeTest {
         val amounts by state { bids -> bids.page().map { it.amount } }
     }
 
-    private val scope = AppInfra(AppRuntime(scheduler = TestScheduler())).apply { start() }.scope(TenantId.of("acme"))
+    private val infra = AppInfra(AppRuntime(scheduler = TestScheduler())).apply { start() }.also { companies(it, acme) }
+    private val scope = infra.scope(acme)
 
     private fun bids() = scope.read(Auction.amounts)
 
@@ -55,5 +58,10 @@ class OutcomeTest {
         assertThat(scope.execute(Auction.bid, "seller", 500), equalTo(Denied))
         assertThat(scope.execute(Auction.bid, "stranger", 500), equalTo(Hidden))
         assertThat(bids(), equalTo(emptyList<Int>()))
+    }
+
+    @Test
+    fun `a write to a tenant that doesn't exist is hidden, as the tenant is`() {
+        assertThat(infra.scope(TenantId.of("ghost")).execute(Auction.bid, "ann", 110), equalTo(Hidden))
     }
 }

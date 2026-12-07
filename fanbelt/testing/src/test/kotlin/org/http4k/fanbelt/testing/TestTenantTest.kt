@@ -2,6 +2,7 @@ package org.http4k.fanbelt.testing
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
+import com.natpryce.hamkrest.has
 import com.natpryce.hamkrest.throws
 import dev.forkhandles.values.StringValue
 import dev.forkhandles.values.StringValueFactory
@@ -16,7 +17,9 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.state.StateContext
+import org.http4k.fanbelt.tenancy.Tenancy
 import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.tenancy.create
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -125,6 +128,7 @@ class TestTenantTest {
         val app = AppInfra(runtime).apply { start() }
         val globex = TenantId.of("globex")
         val auction = Auction(AtomicReference("open"), publishes = true)
+        Tenancy(app).create(globex)
         val attached = TestTenant(app, globex)
         attached { read(auction.lot) }
 
@@ -132,6 +136,13 @@ class TestTenantTest {
 
         assertThat(attached.id, equalTo(globex))
         assertThat(attached { read(auction.lot) }, equalTo("closed"))
+    }
+
+    @Test
+    fun `a test tenant attaches only to a tenant the app has created`() {
+        val app = AppInfra(TestRuntime()).apply { start() }
+
+        assertThat({ TestTenant(app, TenantId.of("globex")) }, throws(has(IllegalStateException::message, equalTo("globex doesn't exist: create it through the app's tenancy first"))))
     }
 
     @Test

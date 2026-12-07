@@ -3,6 +3,7 @@ package org.http4k.fanbelt.store
 import com.natpryce.hamkrest.absent
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
+import com.natpryce.hamkrest.has
 import com.natpryce.hamkrest.throws
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.job.JobRow
@@ -197,6 +198,19 @@ abstract class DocumentStorageContract {
         }
         assertThat(rows(gone), equalTo(listOf(0, 0, 0)))
         assertThat(rows(kept), equalTo(listOf(1, 1, 1)))
+    }
+
+    @Test
+    fun `a row for a tenant that doesn't exist is refused, in its tables and its recorded jobs`() {
+        val ghost = unrecorded()
+        val missing = has(TenantNotFound::tenant, equalTo(ghost))
+
+        assertThat({ storage.write { it.notes(ghost).insert(note("n1")) } }, throws(missing))
+        assertThat({ storage.write { it.globalTables().jobs().insert(JobRow(Topic.of("@charge/$ghost/42"))) } }, throws(missing))
+
+        storage.recordTenant(ghost)
+        assertThat(storage.read { it.notes(ghost).count() }, equalTo(0))
+        assertThat(storage.read { it.globalTables().jobs().count(JobRow::id eq Topic.of("@charge/$ghost/42")) }, equalTo(0))
     }
 
     @Test

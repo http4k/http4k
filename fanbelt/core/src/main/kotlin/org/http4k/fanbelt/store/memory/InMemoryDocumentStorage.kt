@@ -20,6 +20,7 @@ import org.http4k.fanbelt.store.Table
 import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.Tables
 import org.http4k.fanbelt.store.TenantClaim
+import org.http4k.fanbelt.store.TenantNotFound
 import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.store.Where
 import org.http4k.fanbelt.store.checkPage
@@ -87,7 +88,7 @@ private class InMemoryTenants(
 
         override fun get(id: ID) = owned(owner(id)).firstOrNull { it.row().id == id }?.row()
 
-        override fun insert(row: T) = write(owner(row.id)) { rows ->
+        override fun insert(row: T) = write(owner(row.id).also(::exists)) { rows ->
             check(rows.none { it.row().id == row.id }) { "$name already has a row ${row.id} for ${owner(row.id)}" }
             rows + Stored(seqs.incrementAndGet(), row)
         }
@@ -110,6 +111,11 @@ private class InMemoryTenants(
         private fun owned(tenant: TenantId) = tx.state[tenant].orEmpty()[name].orEmpty()
 
         private fun Stored.row() = type.java.cast(row)
+
+        // A row belongs to its tenant's row, as the SQL tables' foreign keys require.
+        private fun exists(tenant: TenantId) {
+            if (name != Tenants.TABLE && tx.state[tenant].orEmpty()[Tenants.TABLE].isNullOrEmpty()) throw TenantNotFound(tenant)
+        }
 
         private fun write(tenant: TenantId, change: (List<Stored>) -> List<Stored>) {
             claimed(tenant)

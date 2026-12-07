@@ -11,7 +11,9 @@ import org.http4k.fanbelt.store.Table
 import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.invoke
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
+import org.http4k.fanbelt.tenancy.Tenancy
 import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.tenancy.create
 import org.http4k.fanbelt.testing.infrastructure.InMemoryCluster
 import org.junit.jupiter.api.Test
 
@@ -55,7 +57,10 @@ class GivenStorageTest {
     fun `a cluster's nodes keep their rows in the storage it's given`() {
         val cluster = InMemoryCluster { storage }
 
-        cluster.node()(cluster.runtime).apply { start() }.scope(TenantId.of("acme")).execute(Board.pin, "p1")
+        val infra = cluster.node()(cluster.runtime).apply { start() }
+        Tenancy(infra).create(TenantId.of("acme"))
+
+        infra.scope(TenantId.of("acme")).execute(Board.pin, "p1")
 
         assertThat(pins(), equalTo(listOf(Pin(PinId.of("p1")))))
     }

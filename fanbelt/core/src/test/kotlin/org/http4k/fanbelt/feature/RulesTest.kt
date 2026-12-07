@@ -121,7 +121,7 @@ class RulesTest {
 
     private fun refusals() = events.filterIsInstance<MetadataEvent>().map { eventTenant(it) to it.event }.filter { it.second is OperationRefused }
     private val runtime = AppRuntime(clock = clock, scheduler = TestScheduler(now), events = { events += it })
-    private val infra = AppInfra(runtime).apply { start() }
+    private val infra = AppInfra(runtime).apply { start() }.also { companies(it, TenantId.of("acme"), TenantId.of("globex")) }
     private val scope = infra.scope(TenantId.of("acme"))
 
     private fun rooms(vararg rooms: Room) = rooms.forEach { scope.execute(Rooms.create, "ann", it) }

@@ -17,7 +17,9 @@ import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.Tables
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.Acts
+import org.http4k.fanbelt.tenancy.Tenancy
 import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.tenancy.create
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import java.time.Duration
@@ -28,12 +30,16 @@ import java.time.Instant
  */
 class TestTenant(private val infra: AppInfra, tenant: TenantId = TenantId.of("acme")) {
     constructor(runtime: TestRuntime = TestRuntime(), storage: (AppRuntime) -> DocumentStorage = { InMemoryDocumentStorage() }) :
-        this(AppInfra(runtime, env = EMPTY, storage = storage).apply { start() })
+        this(AppInfra(runtime, env = EMPTY, storage = storage).apply { start() }.also { Tenancy(it).create(TenantId.of("acme")) })
 
     private val scope = infra.scope(tenant)
 
     val runtime = infra.runtime
     private val scheduler = runtime.scheduler as? TestScheduler ?: error("A TestTenant runs its app's scheduler, so the app needs a TestScheduler")
+
+    init {
+        check(infra.storage.read { it.globalTables().tenants().get(tenant) } != null) { "$tenant doesn't exist: create it through the app's tenancy first" }
+    }
     val storage = infra.storage
     val clock = runtime.clock
     val random = runtime.random

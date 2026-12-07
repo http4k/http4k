@@ -15,6 +15,7 @@ import org.http4k.fanbelt.feature.OperationName
 import org.http4k.fanbelt.feature.OperationRefused
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.state.StateName
+import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.TestTenant
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.junit.jupiter.api.Test
@@ -30,10 +31,15 @@ class ChannelMembersTest {
     private val node = App(runtime) { infra }.apply { start() }
     private val http = node.handler.http!!
     private val bob = viewerCookie(viewerNamed("bob"))
-    private val tenant = TestTenant(infra)
+    private val acme = TenantId.of("acme")
 
     init {
-        foundTeam(infra, runtime, tenant.id, ChannelName.of("general"))
+        foundTeam(infra, runtime, acme, ChannelName.of("general"))
+    }
+
+    private val tenant = TestTenant(infra, acme)
+
+    init {
         tenant { given(ChatFeature(runtime).create, Viewer(viewerNamed("ann")), NewChannel("secret", private = true)) }
     }
 

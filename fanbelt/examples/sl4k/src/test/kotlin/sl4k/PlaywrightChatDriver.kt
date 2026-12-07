@@ -13,6 +13,7 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
+import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.TestTenant
 import org.http4k.fanbelt.testing.Verdict
 import org.http4k.fanbelt.testing.eventually
@@ -51,14 +52,15 @@ class PlaywrightChatDriver(private val storage: DocumentStorage = InMemoryDocume
     private val runtime = AppRuntime(clock = clock, scheduler = scheduler, http = fakeSites)
     private val infra = AppInfra(runtime) { storage }
     private val server = App(runtime) { infra }.asServer(Jetty(0))
-    private val tenant = TestTenant(infra)
+    private val tenant: TestTenant
     private val playwright = Playwright.create()
     private val browser: Http4kBrowser
     private val general = ChannelName.of("general")
 
     init {
         server.start()
-        foundTeam(infra, runtime, tenant.id, general, ChannelName.of("random"))
+        foundTeam(infra, runtime, TenantId.of("acme"), general, ChannelName.of("random"))
+        tenant = TestTenant(infra, TenantId.of("acme"))
         browser = Http4kBrowser(playwright.chromium().launch(), server.uri())
     }
 

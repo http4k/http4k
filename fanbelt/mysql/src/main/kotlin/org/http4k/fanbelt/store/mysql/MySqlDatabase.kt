@@ -7,6 +7,7 @@ import org.http4k.fanbelt.store.LockKey
 import org.http4k.fanbelt.store.SqlDatabase
 import org.http4k.fanbelt.tenancy.TenantId
 import java.sql.Connection
+import java.sql.SQLException
 
 /**
  * MySQL, with each tenant's writes run one at a time. Create its tables with [MySqlSchema], including [MySqlSchema.locks].
@@ -29,6 +30,8 @@ class MySqlDatabase : SqlDatabase {
         }
 
     override fun retryable(sqlState: String?) = sqlState == "40001"
+
+    override fun missingTenant(failure: SQLException) = failure.errorCode == 1452
 
     override fun locks(connect: () -> Connection, events: Events) = MySqlLocks(connect, events)
 }

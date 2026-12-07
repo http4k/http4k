@@ -10,7 +10,9 @@ import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.infrastructure.Node
 import org.http4k.fanbelt.job.Jobs
+import org.http4k.fanbelt.tenancy.Tenancy
 import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.tenancy.create
 import org.http4k.server.PolyHandler
 import org.http4k.util.PortBasedTest
 import org.junit.jupiter.api.Test
@@ -37,6 +39,7 @@ class InMemoryClusterTest : PortBasedTest {
         val infra = cluster.node()(cluster.runtime)
         val orders = Orders()
         val node = Node(PolyHandler({ Response(OK) }), infra, Jobs(infra, orders.charge)).apply { start() }
+        Tenancy(infra).create(TenantId.of("acme"))
         infra.scope(TenantId.of("acme")).execute(orders.checkout, "42")
         cluster.tick(Duration.ZERO)
 

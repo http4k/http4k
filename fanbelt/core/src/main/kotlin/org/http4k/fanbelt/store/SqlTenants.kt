@@ -4,6 +4,7 @@ import dev.forkhandles.values.Value
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.format.AutoMarshalling
 import java.sql.Connection
+import java.sql.SQLException
 import kotlin.reflect.KClass
 
 /**
@@ -22,7 +23,7 @@ class SqlTenants(
             override val tenant = tenant
 
             override fun <ID : Value<*>, T : Identified<ID>> invoke(name: TableName, type: KClass<T>): Table<ID, T> =
-                DocumentTable(json, documents(name), type, tenant, { tenant }) {}
+                DocumentTable(json, documents(name), type, tenant, { tenant }, database::missingTenant) {}
 
             override fun <R> sql(block: (TenantConnection) -> R): R {
                 val held = connection()
@@ -40,7 +41,7 @@ class SqlTenants(
             type: KClass<T>,
             owner: (ID) -> TenantId
         ): Table<ID, T> =
-            DocumentTable(json, documents(name), type, null, owner) { claim.claim(it, null) }
+            DocumentTable(json, documents(name), type, null, owner, database::missingTenant) { claim.claim(it, null) }
     }
 }
 
@@ -53,6 +54,7 @@ private class DocumentTable<ID : Value<*>, T : Identified<ID>>(
     private val rowType: KClass<T>,
     private val scope: TenantId?,
     private val owner: (ID) -> TenantId,
+    private val missingTenant: (SQLException) -> Boolean,
     private val claimed: (TenantId) -> Unit,
 ) : Table<ID, T> {
     override fun page(where: Where<T>, order: Order<T>, after: Cursor?, limit: Int?): Rows<T> {
@@ -68,7 +70,11 @@ private class DocumentTable<ID : Value<*>, T : Identified<ID>>(
 
     override fun insert(row: T) {
         val tenant = owner(row.id).also(claimed)
-        documents.insert(tenant, row.id.key(), json.asFormatString(row))
+        try {
+            documents.insert(tenant, row.id.key(), json.asFormatString(row))
+        } catch (e: Exception) {
+            throw if (e.sqlFailure()?.let(missingTenant) == true) TenantNotFound(tenant) else e
+        }
     }
 
     override fun update(id: ID, change: (T) -> T) {
@@ -88,6 +94,8 @@ private class DocumentTable<ID : Value<*>, T : Identified<ID>>(
     }
 
     private fun decode(document: String) = json.asA(document, rowType)
+
+    private fun Throwable.sqlFailure() = generateSequence(this, Throwable::cause).filterIsInstance<SQLException>().firstOrNull()
 
     private fun ID.key() = value.toString()
 }

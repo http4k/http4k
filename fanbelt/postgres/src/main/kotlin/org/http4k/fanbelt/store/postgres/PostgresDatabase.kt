@@ -6,6 +6,7 @@ import org.http4k.fanbelt.store.LockKey
 import org.http4k.fanbelt.store.SqlDatabase
 import org.http4k.fanbelt.tenancy.TenantId
 import java.sql.Connection
+import java.sql.SQLException
 
 /**
  * Postgres, with writes locked by [locking]. Create its tables with [PostgresSchema].
@@ -20,6 +21,8 @@ class PostgresDatabase(private val locking: WriteLocking = TenantLocking) : SqlD
     override fun lock(connection: Connection, tenant: TenantId, key: LockKey?) = locking.lock(connection, tenant, key)
 
     override fun retryable(sqlState: String?) = sqlState in setOf("40001", "40P01")
+
+    override fun missingTenant(failure: SQLException) = failure.sqlState == "23503"
 
     override fun locks(connect: () -> Connection, events: Events) = PostgresLocks(connect, events)
 }

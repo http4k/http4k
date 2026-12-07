@@ -31,6 +31,7 @@ import org.http4k.fanbelt.state.reading
 import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.LockKey
 import org.http4k.fanbelt.store.Tables
+import org.http4k.fanbelt.store.TenantNotFound
 import java.time.Duration
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit.NANOSECONDS
@@ -115,6 +116,8 @@ class Scope internal constructor(
             val rule = refused.rule
             if (rule != null && refused.outcome is Refusal) events(OperationRefused(operation.name, actor, refused.key, rule, refused.outcome))
             refused.outcome
+        } catch (_: TenantNotFound) {
+            Hidden
         }
         events(Executed(operation.name, actor, operation.key(input), outcome))
         if (outcome is Changes) bus.publish(outcome.topics)

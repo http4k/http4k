@@ -12,6 +12,7 @@ import org.http4k.fanbelt.bus.SubscriberFailed
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.bus.Transport
 import org.http4k.fanbelt.bus.memory.InMemoryBroker
+import org.http4k.fanbelt.companies
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.infrastructure.AppInfra
@@ -24,6 +25,7 @@ import org.http4k.fanbelt.store.Table
 import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.store.Where
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
+import org.http4k.fanbelt.store.recordTenant
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.junit.jupiter.api.Test
@@ -54,7 +56,7 @@ class JobTest {
     }
 
     private val scheduler = TestScheduler()
-    private val storage = InMemoryDocumentStorage()
+    private val storage = InMemoryDocumentStorage().apply { listOf("acme", "globex").map(TenantId::of).forEach(::recordTenant) }
     private val infra = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler)) { storage }.apply { start() }
     private val acme = infra.scope(TenantId.of("acme"))
 
@@ -240,7 +242,7 @@ class JobTest {
     @Test
     fun `a failing key named twice still retries once a second, not once per naming`() {
         val events = CopyOnWriteArrayList<Event>()
-        val infra = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler, events = { events += if (it is MetadataEvent) it.event else it })).apply { start() }
+        val infra = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler, events = { events += if (it is MetadataEvent) it.event else it })).apply { start() }.also { companies(it, TenantId.of("acme")) }
         val orders = Orders()
         Jobs(infra, orders.charge).start()
         orders.failing.set(true)
@@ -272,7 +274,7 @@ class JobTest {
     @Test
     fun `a key is run once however many nodes run jobs, because a node that finds its work done skips it`() {
         val broker = InMemoryBroker()
-        val storage = InMemoryDocumentStorage()
+        val storage = InMemoryDocumentStorage().apply { recordTenant(TenantId.of("acme")) }
         val nodes = List(3) { AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler), broker.transport()) { storage }.apply { start() } }
         val orders = Orders()
         nodes.forEach { Jobs(it, orders.charge).start() }
@@ -287,7 +289,7 @@ class JobTest {
     @Test
     fun `jobs run on a worker node of their own, named by an operation on a node that runs none`() {
         val broker = InMemoryBroker()
-        val storage = InMemoryDocumentStorage()
+        val storage = InMemoryDocumentStorage().apply { recordTenant(TenantId.of("acme")) }
         val web = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler), broker.transport()) { storage }.apply { start() }
         val worker = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler), broker.transport()) { storage }.apply { start() }
         val orders = Orders()
@@ -302,7 +304,7 @@ class JobTest {
     @Test
     fun `a run that throws is reported as the job failing, and for which key`() {
         val events = CopyOnWriteArrayList<Event>()
-        val infra = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler, events = { events += if (it is MetadataEvent) it.event else it })).apply { start() }
+        val infra = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler, events = { events += if (it is MetadataEvent) it.event else it })).apply { start() }.also { companies(it, TenantId.of("acme")) }
         val orders = Orders()
         Jobs(infra, orders.charge).start()
         orders.failing.set(true)
@@ -380,7 +382,7 @@ class JobTest {
 
     @Test
     fun `a runner looks again at recorded work every heal, so a wake it never heard is run without a restart or reconnect`() {
-        val storage = InMemoryDocumentStorage()
+        val storage = InMemoryDocumentStorage().apply { recordTenant(TenantId.of("acme")) }
         val worker = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler, events = {})) { storage }.apply { start() }
         val web = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler, events = {})) { storage }.apply { start() }
         val orders = Orders()
@@ -396,7 +398,7 @@ class JobTest {
 
     @Test
     fun `a runner looks again at recorded work when its transport reconnects, so a wake lost in the drop runs without waiting for the heal`() {
-        val storage = InMemoryDocumentStorage()
+        val storage = InMemoryDocumentStorage().apply { recordTenant(TenantId.of("acme")) }
         val reconnect = CopyOnWriteArrayList<() -> Unit>()
         val dropping = object : Transport {
             override fun send(topics: Set<Topic>) {}

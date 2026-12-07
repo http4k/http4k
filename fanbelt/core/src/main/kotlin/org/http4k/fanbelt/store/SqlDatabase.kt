@@ -7,6 +7,7 @@ import dev.forkhandles.tx.withAdditiveJitter
 import org.http4k.events.Events
 import org.http4k.fanbelt.tenancy.TenantId
 import java.sql.Connection
+import java.sql.SQLException
 import java.time.Duration
 
 /**
@@ -47,6 +48,11 @@ interface SqlDatabase {
      * Whether a transaction that failed with this SQL state can run again.
      */
     fun retryable(sqlState: String?): Boolean
+
+    /**
+     * Whether an insert failed because its row's tenant doesn't exist.
+     */
+    fun missingTenant(failure: SQLException): Boolean
 
     /**
      * Locks shared by every node on this database, reporting what they recover from to [events].

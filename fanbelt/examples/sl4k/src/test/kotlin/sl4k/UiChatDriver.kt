@@ -10,6 +10,7 @@ import org.http4k.core.then
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
+import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.TestTenant
 import org.http4k.fanbelt.testing.Verdict
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
@@ -38,12 +39,13 @@ class UiChatDriver(private val storage: DocumentStorage = InMemoryDocumentStorag
     private val runtime = TestRuntime(scheduler, http = fakeSites)
     private val infra = AppInfra(runtime) { storage }
     private val node = App(runtime) { infra }
-    private val tenant = TestTenant(infra)
+    private val tenant: TestTenant
     private val general = ChannelName.of("general")
 
     init {
         node.start()
-        foundTeam(infra, runtime, tenant.id, general, ChannelName.of("random"))
+        foundTeam(infra, runtime, TenantId.of("acme"), general, ChannelName.of("random"))
+        tenant = TestTenant(infra, TenantId.of("acme"))
     }
 
     override fun teammate(name: String): Teammate = UiTeammate(viewerNamed(name))

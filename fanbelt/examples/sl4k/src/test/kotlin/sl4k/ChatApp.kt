@@ -35,11 +35,12 @@ class ChatApp(sites: HttpHandler = fakeSites) {
     private val infra = AppInfra(runtime)
     val node = App(runtime) { infra }.apply { start() }
     val http = node.handler.toHttpHandler()
-    val tenant = TestTenant(infra, acme)
 
     init {
         foundTeam(infra, runtime, acme, ChannelName.of("general"))
     }
+
+    val tenant = TestTenant(infra, acme)
 
     fun post(path: String, cookie: Cookie, body: String) = http(datastarPost(path, cookie, body))
 
