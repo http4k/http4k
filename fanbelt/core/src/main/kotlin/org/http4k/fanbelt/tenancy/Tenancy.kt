@@ -29,18 +29,6 @@ class Tenancy<Actor, Input>(
     private val create: Operation<Actor, Input, *>,
     private val delete: Operation<Actor, Unit, Unit> = deleteAlways(),
 ) {
-    private val createUnlessExists = Operation<Actor, Input, Tenant>(create.name, create.key) { tracker, actor, input ->
-        val tenants = tracker.tables.tenants()
-        if (tenants.get(tracker.tenant) != null) return@Operation Rejected(FieldName.of("tenant"), "${tracker.tenant} already exists")
-        val created = Tenant(tracker.tenant, infra.runtime.clock.instant()).also(tenants::insert)
-        when (val decided = create.decide(tracker, actor, input)) {
-            is Changes -> Changes.of(decided.topics, created)
-            is Rejected -> decided
-            Denied -> Denied
-            Hidden -> Hidden
-        }
-    }
-
     /**
      * Creates the tenant, then runs the create operation in it, as the actor, to write its first facts.
      */
@@ -70,6 +58,18 @@ class Tenancy<Actor, Input>(
         infra.storage.read { tenants -> tenants.globalTables().let { global -> block(Directory(global(name, type) { it }, global)) } }
 
     internal fun exists(tenant: TenantId) = infra.storage.read { it.globalTables().tenants().get(tenant) } != null
+
+    private val createUnlessExists = Operation<Actor, Input, Tenant>(create.name, create.key) { tracker, actor, input ->
+        val tenants = tracker.tables.tenants()
+        if (tenants.get(tracker.tenant) != null) return@Operation Rejected(FieldName.of("tenant"), "${tracker.tenant} already exists")
+        val created = Tenant(tracker.tenant, infra.runtime.clock.instant()).also(tenants::insert)
+        when (val decided = create.decide(tracker, actor, input)) {
+            is Changes -> Changes.of(decided.topics, created)
+            is Rejected -> decided
+            Denied -> Denied
+            Hidden -> Hidden
+        }
+    }
 }
 
 /**
