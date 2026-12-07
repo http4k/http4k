@@ -1,5 +1,6 @@
 package sl4k
 
+import io.opentelemetry.api.OpenTelemetry
 import org.http4k.core.HttpHandler
 import org.http4k.core.Method.GET
 import org.http4k.core.Method.POST
@@ -31,11 +32,13 @@ fun TestTenant.attachmentNamed(name: String) = chat { tables -> tables.attachmen
 
 fun TestTenant.bookmarkNamed(title: String) = chat { tables -> tables.bookmarks.page().items.first { it.title.value == title } }
 
-class ChatApp(sites: HttpHandler = fakeSites) {
+class ChatApp(sites: HttpHandler = fakeSites, openTelemetry: OpenTelemetry = OpenTelemetry.noop()) {
     val scheduler = TestScheduler()
-    private val runtime = TestRuntime(scheduler, http = sites)
+    private val recording = TestRuntime(scheduler, http = sites)
+    private val runtime = recording.traced(openTelemetry)
     private val infra = AppInfra(runtime)
-    val node = App(runtime) { infra }.apply { start() }
+    val node = App(runtime, openTelemetry) { infra }.apply { start() }
+    val events get() = recording.events.toList()
     val http = node.handler.toHttpHandler()
 
     val tenant = TestTenant(infra, acme).apply { given(Teams(runtime).create, Founding(listOf(ChannelName.of("general")))) }

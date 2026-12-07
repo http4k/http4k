@@ -1,5 +1,7 @@
 package sl4k
 
+import io.opentelemetry.api.GlobalOpenTelemetry
+import io.opentelemetry.api.OpenTelemetry
 import org.http4k.core.Brotli
 import org.http4k.core.ContentEncoding
 import org.http4k.core.HttpHandler
@@ -16,6 +18,7 @@ import org.http4k.fanbelt.infrastructure.Node
 import org.http4k.fanbelt.job.Jobs
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.Workspace
+import org.http4k.filter.OpenTelemetryTracing
 import org.http4k.filter.PolyFilters
 import org.http4k.lens.location
 import org.http4k.routing.ResourceLoader
@@ -30,7 +33,11 @@ import sl4k.web.EnsureViewer
 import sl4k.web.principal
 import sl4k.web.viewerId
 
-fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppInfra = ::AppInfra): Node {
+fun App(
+    runtime: AppRuntime = AppRuntime(),
+    openTelemetry: OpenTelemetry = GlobalOpenTelemetry.get(),
+    infrastructure: (AppRuntime) -> AppInfra = ::AppInfra,
+): Node {
     val infra = infrastructure(runtime)
     val chat = ChatFeature(runtime)
     val workspace = Workspace(infra, "/teams/{team}")
@@ -43,7 +50,8 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
         EnsureViewer(runtime.random).then("/" bind GET to { Response(SEE_OTHER).location(workspace.uri(TenantId.of("demo"))) }),
     )
 
-    val app = PolyFilters.Compression(ContentEncoding.Brotli())
+    val app = PolyFilters.OpenTelemetryTracing(openTelemetry)
+        .then(PolyFilters.Compression(ContentEncoding.Brotli()))
         .then(PolyFilters.ReportTransaction(runtime.events))
         .then(ReportFailures(runtime.events))
         .then(poly(home, workspace.routes(Authenticated(principal, refused) { it.viewerId()?.let(::Viewer) }.then(oneTeam))))

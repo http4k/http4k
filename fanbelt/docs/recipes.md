@@ -238,6 +238,31 @@ Add `AddActingUser` in `runtime.withEvents(…)`, and put `RememberActingUser` o
 
 - **Gotcha:** it only reaches events raised on the request's thread. Redraws, background work and the bus don't carry it.
 
+## Tracing with OpenTelemetry
+
+Mark each event with the current trace, and trace each outbound call, where the runtime is built. Then trace each request at the edge. This is from the [sl4k example](../examples/sl4k):
+
+```kotlin
+fun AppRuntime.traced(openTelemetry: OpenTelemetry): AppRuntime =
+    withEvents(EventFilters.AddOpenTelemetryTraces().then(events))
+        .withHttp(ClientFilters.OpenTelemetryTracing(openTelemetry).then(http))
+
+// main
+val openTelemetry = GlobalOpenTelemetry.get()
+val runtime = AppRuntime().traced(openTelemetry)
+val infra = AppInfra(runtime)
+
+// App
+val app = PolyFilters.OpenTelemetryTracing(openTelemetry)
+    .then(PolyFilters.ReportTransaction(runtime.events))
+    .then(…)
+```
+
+- **Build the infra from the traced runtime,** so the events of operations, redraws and storage are marked too.
+- **Put the tracing filter outermost,** so the request's own event, and every event it raises, is in its trace.
+- **A page stream is one span,** from when the browser connects until the stream closes.
+- **Gotcha:** only events raised on the request's thread carry its trace. Redraws and jobs run on the scheduler, so their events carry none, and a job's outbound call starts a trace of its own.
+
 ## Browser-only UI state
 
 Signals whose names start with `_` stay in the browser:

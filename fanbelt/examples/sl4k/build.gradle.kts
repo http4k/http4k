@@ -11,8 +11,10 @@ dependencies {
     api(project(":http4k-server-jetty"))
     api(libs.jsoup)
     api(project(":http4k-compression"))
+    api(project(":http4k-ops-opentelemetry"))
     testFixturesApi(project(":http4k-fanbelt-testing"))
     testImplementation(testFixtures(project(":http4k-core")))
+    testImplementation(libs.opentelemetry.sdk.testing)
 }
 
 application {

@@ -26,9 +26,9 @@ interface AppRuntime : Lifecycle {
 
     override fun close() = scheduler.close()
 
-    fun withEvents(events: Events) = object : AppRuntime by this {
-        override val events = events
-    }
+    fun withEvents(events: Events): AppRuntime = Decorated(this, events, http)
+
+    fun withHttp(http: HttpHandler): AppRuntime = Decorated(this, events, http)
 
     companion object {
         operator fun invoke(
@@ -45,6 +45,17 @@ interface AppRuntime : Lifecycle {
             override val http = http
         }
     }
+}
+
+/**
+ * A runtime with its events or outbound HTTP replaced. It holds the runtime it was made from, not a delegate of it, so a later decoration builds on this one.
+ */
+private class Decorated(private val base: AppRuntime, override val events: Events, override val http: HttpHandler) : AppRuntime {
+    override val clock: Clock get() = base.clock
+    override val random: Random get() = base.random
+    override val scheduler: FanbeltScheduler get() = base.scheduler
+
+    override fun close() = base.close()
 }
 
 internal fun AppRuntime.at(at: Instant, task: () -> Unit): Subscription {
