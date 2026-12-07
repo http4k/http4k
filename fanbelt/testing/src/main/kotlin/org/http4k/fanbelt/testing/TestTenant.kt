@@ -31,7 +31,7 @@ import java.time.Instant
 /**
  * Drives features for one tenant in a test, without HTTP.
  */
-class TestTenant(private val infra: AppInfra, tenant: TenantId = ACME) : Acts() {
+class TestTenant internal constructor(private val infra: AppInfra, tenant: TenantId = ACME) : Acts() {
     /**
      * A test tenant, `acme`, with nothing in it
      */
