@@ -29,15 +29,9 @@ import java.time.Duration
 import java.time.Instant
 
 /**
- * Drives features for one tenant in a test, without HTTP.
+ * Drives features for one tenant in a test, without HTTP, attached to the infra an app runs on.
  */
 class TestTenant(private val infra: AppInfra, tenant: TenantId = ACME) : Acts() {
-    /**
-     * A test tenant, `acme`, with nothing in it
-     */
-    constructor(runtime: TestRuntime = TestRuntime(), storage: (AppRuntime) -> DocumentStorage = { InMemoryDocumentStorage() }) :
-        this(started(runtime, storage) { it.create(PlainTenancy.create, ACME) })
-
     private val scope = infra.scope(tenant)
 
     val runtime = infra.runtime
@@ -130,6 +124,12 @@ class TestTenant(private val infra: AppInfra, tenant: TenantId = ACME) : Acts() 
         return now
     }
 }
+
+/**
+ * A test tenant, `acme`, with nothing in it, on an app of its own.
+ */
+fun TestTenant(runtime: TestRuntime = TestRuntime(), storage: (AppRuntime) -> DocumentStorage = { InMemoryDocumentStorage() }) =
+    TestTenant(runtime, PlainTenancy.create, Unit, storage = storage)
 
 /**
  * A test tenant, `acme`, on an app of its own, created by the app's creation, as the actor.
