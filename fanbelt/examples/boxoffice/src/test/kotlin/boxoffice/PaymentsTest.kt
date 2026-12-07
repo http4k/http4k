@@ -31,21 +31,21 @@ class PaymentsTest {
             charged += request.form("order").orEmpty()
             Response(answer)
         }), creating = opening(SHOW to Layout(rows = 8, seatsPerRow = 12)))
-        val boxOffice = BoxOfficeFeature(tenant.clock, tenant.random)
+        val boxOffice = BoxOfficeFeature(tenant.runtime.clock, tenant.runtime.random)
         val orders = OrdersFeature(boxOffice, tenant.runtime)
 
         init {
             tenant.runs(orders.charge)
         }
 
-        fun checkedOut(): OrderId = tenant {
+        fun checkedOut(): OrderId = with(tenant) {
             val show = read(boxOffice.shows).first().id
             given(boxOffice.reserve, ann, ShowSeat(show, SeatRef.of("F12")))
             given(orders.checkout, ann, show)
             read(orders.tickets, ann.id).single().id
         }
 
-        fun statuses() = tenant { read(orders.tickets, ann.id).map { it.status } }
+        fun statuses() = tenant.read(orders.tickets, ann.id).map { it.status }
     }
 
     @Test
@@ -64,9 +64,9 @@ class PaymentsTest {
         app.checkedOut()
         app.answer = OK
 
-        app.tenant { tick(Duration.ofMillis(999)) }
+        app.tenant.tick(Duration.ofMillis(999))
         val backingOff = app.statuses()
-        app.tenant { tick(Duration.ofMillis(1)) }
+        app.tenant.tick(Duration.ofMillis(1))
 
         assertThat(backingOff to app.statuses(), equalTo(listOf(Pending) to listOf(Confirmed)))
     }

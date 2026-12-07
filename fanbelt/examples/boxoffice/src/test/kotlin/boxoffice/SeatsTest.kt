@@ -13,11 +13,11 @@ import org.junit.jupiter.api.Test
 
 class SeatsTest {
     private val tenant = TestTenant(creating = opening(SHOW to Layout(rows = 2, seatsPerRow = 3)))
-    private val boxOffice = BoxOfficeFeature(tenant.clock, tenant.random)
+    private val boxOffice = BoxOfficeFeature(tenant.runtime.clock, tenant.runtime.random)
 
     @Test
     fun `a well-formed seat the show doesn't have can't be reserved`() {
-        tenant {
+        with(tenant) {
             val show = read(boxOffice.shows).first().id
             val ann = Actor.Fan(viewerNamed("ann"))
 

@@ -23,7 +23,7 @@ class PinsTest {
         val ann = Viewer(viewerNamed("ann"))
         val general = ChannelName.of("general")
 
-        tenant {
+        with(tenant) {
             execute(chat.post, ann, Draft(general, "Shipped it"))
             val parent = read(chat.history, Window(general, PAGE))!!.messages.single().id
             execute(chat.reply, ann, Reply(general, parent, "Nice"))

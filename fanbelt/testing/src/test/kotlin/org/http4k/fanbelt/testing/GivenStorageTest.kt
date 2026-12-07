@@ -51,7 +51,7 @@ class GivenStorageTest {
     fun `a test tenant keeps its rows in the storage it's given`() {
         val tenant = TestTenant { storage }
 
-        tenant { execute(Board.pin, "p1") }
+        tenant.execute(Board.pin, "p1")
 
         assertThat(pins(), equalTo(listOf(Pin(PinId.of("p1")))))
     }
@@ -60,16 +60,16 @@ class GivenStorageTest {
     fun `a test tenant's rows can be read straight from its tables`() {
         val tenant = TestTenant()
 
-        tenant { execute(Board.pin, "p1") }
+        tenant.execute(Board.pin, "p1")
 
-        assertThat(tenant { tables { it<PinId, Pin>(PINS).page().items } }, equalTo(listOf(Pin(PinId.of("p1")))))
+        assertThat(tenant.tables { it<PinId, Pin>(PINS).page().items }, equalTo(listOf(Pin(PinId.of("p1")))))
     }
 
     @Test
     fun `a test tenant is created by the app's creation, when it names one`() {
         val tenant = TestTenant(creating = { infra, id -> Boards(infra).start(id, "p1") })
 
-        assertThat(tenant { tables { it<PinId, Pin>(PINS).page().items } }, equalTo(listOf(Pin(PinId.of("p1")))))
+        assertThat(tenant.tables { it<PinId, Pin>(PINS).page().items }, equalTo(listOf(Pin(PinId.of("p1")))))
     }
 
     @Test

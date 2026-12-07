@@ -40,7 +40,7 @@ class ChannelMembersTest {
     private val tenant = TestTenant(infra, acme)
 
     init {
-        tenant { given(ChatFeature(runtime).create, Viewer(viewerNamed("ann")), NewChannel("secret", private = true)) }
+        tenant.given(ChatFeature(runtime).create, Viewer(viewerNamed("ann")), NewChannel("secret", private = true))
     }
 
     @Test
@@ -92,13 +92,13 @@ class ChannelMembersTest {
     fun `typing in a channel you can't see is ignored, and answers as typing in one that doesn't exist does`() {
         val chat = ChatFeature(runtime)
         val ann = viewerNamed("ann")
-        tenant { join(chat.here, ann, ChannelName.of("secret")) }
+        tenant.join(chat.here, ann, ChannelName.of("secret"))
 
         val answers = listOf("secret", "nowhere").map { http(Request(POST, "/teams/acme/c/$it/typing").cookie(bob)).status }
         assertThat(answers[1], equalTo(answers[0]))
-        assertThat(tenant { read(chat.typing, ChannelName.of("secret")) }, equalTo(emptySet()))
+        assertThat(tenant.read(chat.typing, ChannelName.of("secret")), equalTo(emptySet()))
 
         http(Request(POST, "/teams/acme/c/secret/typing").cookie(viewerCookie(ann)))
-        assertThat(tenant { read(chat.typing, ChannelName.of("secret")) }, equalTo(setOf(ann)))
+        assertThat(tenant.read(chat.typing, ChannelName.of("secret")), equalTo(setOf(ann)))
     }
 }

@@ -31,7 +31,7 @@ import java.time.Instant
 /**
  * Drives features for one tenant in a test, without HTTP.
  */
-class TestTenant(private val infra: AppInfra, tenant: TenantId = ACME) {
+class TestTenant(private val infra: AppInfra, tenant: TenantId = ACME) : Acts() {
     /**
      * A test tenant, `acme`, on an app of its own, created by [creating]: by default with nothing in it.
      */
@@ -41,7 +41,7 @@ class TestTenant(private val infra: AppInfra, tenant: TenantId = ACME) {
         storage: (AppRuntime) -> DocumentStorage = { InMemoryDocumentStorage() },
     ) : this(AppInfra(runtime, env = EMPTY, storage = storage).apply { start() }.also { infra -> created(creating(infra, ACME)) })
 
-    private val scope = infra.scope(tenant)
+    internal val scope = infra.scope(tenant)
 
     val runtime = infra.runtime
     private val scheduler = runtime.scheduler as? TestScheduler ?: error("A TestTenant runs its app's scheduler, so the app needs a TestScheduler")
@@ -49,10 +49,6 @@ class TestTenant(private val infra: AppInfra, tenant: TenantId = ACME) {
     init {
         check(infra.storage.read { it.globalTables().tenants().get(tenant) } != null) { "$tenant doesn't exist: create it through the app's tenancy first" }
     }
-    val storage = infra.storage
-    val clock = runtime.clock
-    val random = runtime.random
-    val id = scope.tenant
 
     private val seen = mutableMapOf<Pair<State<*, *>, Any>, Any?>()
     private val announced = mutableSetOf<Pair<State<*, *>, Any>>()
@@ -62,87 +58,75 @@ class TestTenant(private val infra: AppInfra, tenant: TenantId = ACME) {
 
     fun runs(vararg jobs: Job<*>) = Jobs(infra, *jobs).start()
 
-    @PublishedApi
-    internal val steps = Steps()
-
-    inline operator fun <R> invoke(block: Steps.() -> R): R = steps.block()
+    /**
+     * Runs an operation as the actor.
+     */
+    fun <Actor, Input, Result : Any> execute(operation: Operation<Actor, Input, Result>, actor: Actor, input: Input): Verdict =
+        run(operation, actor, input).asVerdict()
 
     /**
-     * What a test can do inside the tenant.
+     * Runs an operation with no actor.
      */
-    inner class Steps internal constructor() : Acts() {
-        internal val scope get() = this@TestTenant.scope
+    fun <Input, Result : Any> execute(operation: Operation<Unit, Input, Result>, input: Input) = execute(operation, Unit, input)
 
-        /**
-         * Runs an operation as the actor.
-         */
-        fun <Actor, Input, Result : Any> execute(operation: Operation<Actor, Input, Result>, actor: Actor, input: Input): Verdict =
-            run(operation, actor, input).asVerdict()
+    /**
+     * Runs an operation as the actor, as setup.
+     */
+    fun <Actor, Input, Result : Any> given(operation: Operation<Actor, Input, Result>, actor: Actor, input: Input): Result =
+        run(operation, actor, input).accepted()
 
-        /**
-         * Runs an operation with no actor.
-         */
-        fun <Input, Result : Any> execute(operation: Operation<Unit, Input, Result>, input: Input) = execute(operation, Unit, input)
+    /**
+     * Runs an operation with no actor, as setup.
+     */
+    fun <Input, Result : Any> given(operation: Operation<Unit, Input, Result>, input: Input) = given(operation, Unit, input)
 
-        /**
-         * Runs an operation as the actor, as setup.
-         */
-        fun <Actor, Input, Result : Any> given(operation: Operation<Actor, Input, Result>, actor: Actor, input: Input): Result =
-            run(operation, actor, input).accepted()
+    @Suppress("UNCHECKED_CAST")
+    override fun <Key : Any, Model> read(state: State<Key, Model>, key: Key): Model {
+        settle()
+        val read = state to key
+        rereads[read] = { ctx -> ctx.read(state, key) }
+        return observe(read) as Model
+    }
 
-        /**
-         * Runs an operation with no actor, as setup.
-         */
-        fun <Input, Result : Any> given(operation: Operation<Unit, Input, Result>, input: Input) = given(operation, Unit, input)
+    override fun <Key : Any, Member : Value<Primitive>, Primitive : Any> join(presence: PresenceState<Key, Member, Primitive, *>, actor: Member, key: Key): Subscription =
+        settling(scope.join(presence, actor, key))
 
-        @Suppress("UNCHECKED_CAST")
-        override fun <Key : Any, Model> read(state: State<Key, Model>, key: Key): Model {
-            settle()
-            val read = state to key
-            rereads[read] = { ctx -> ctx.read(state, key) }
-            return observe(read) as Model
-        }
+    override fun <Actor, Input> open(visit: Visit<Actor, Input>, actor: Actor, input: Input): Subscription = settling(scope.open(visit, actor, input))
 
-        override fun <Key : Any, Member : Value<Primitive>, Primitive : Any> join(presence: PresenceState<Key, Member, Primitive, *>, actor: Member, key: Key): Subscription =
-            settling(scope.join(presence, actor, key))
+    override fun <Key : Any, Member : Value<Primitive>, Primitive : Any, Carried : Value<*>> carry(presence: PresenceState<Key, Member, Primitive, Carried>, actor: Member, key: Key, value: Carried) {
+        scope.carry(presence, actor, key, value)
+        settle()
+    }
 
-        override fun <Actor, Input> open(visit: Visit<Actor, Input>, actor: Actor, input: Input): Subscription = settling(scope.open(visit, actor, input))
-
-        override fun <Key : Any, Member : Value<Primitive>, Primitive : Any, Carried : Value<*>> carry(presence: PresenceState<Key, Member, Primitive, Carried>, actor: Member, key: Key, value: Carried) {
-            scope.carry(presence, actor, key, value)
-            settle()
-        }
-
-        private fun settling(opened: Subscription): Subscription {
-            settle()
-            return Subscription {
-                opened.close()
-                settle()
-            }
-        }
-
-        fun <R> tables(block: (Tables) -> R): R = storage.read { block(it.tenantTables(id)) }
-
-        fun settle() {
-            scheduler.runUntilIdle()
-            rereads.keys.toList().forEach(::observe)
-        }
-
-        fun tick(by: Duration) {
-            scheduler.tick(by)
+    private fun settling(opened: Subscription): Subscription {
+        settle()
+        return Subscription {
+            opened.close()
             settle()
         }
     }
 
+    fun <R> tables(block: (Tables) -> R): R = infra.storage.read { block(it.tenantTables(scope.tenant)) }
+
+    fun settle() {
+        scheduler.runUntilIdle()
+        rereads.keys.toList().forEach(::observe)
+    }
+
+    fun tick(by: Duration) {
+        scheduler.tick(by)
+        settle()
+    }
+
     private fun <Actor, Input, Result : Any> run(operation: Operation<Actor, Input, Result>, actor: Actor, input: Input) =
-        scope.execute(operation, actor, input).also { steps.settle() }
+        scope.execute(operation, actor, input).also { settle() }
 
     private fun observe(read: Pair<State<*, *>, Any>): Any? {
         val snapshot = scope.reading(rereads.getValue(read))
         val now = snapshot.value
         val first = read !in seen
         val before = seen.put(read, now)
-        val wentStale = stale.put(read, snapshot.staleAt)?.let { clock.instant() >= it } ?: false
+        val wentStale = stale.put(read, snapshot.staleAt)?.let { runtime.clock.instant() >= it } ?: false
         val published = announced.remove(read)
         listening.put(read, scope.bus.subscribe(snapshot.topics) { announced += read })?.close()
         if (!first) check(before == now || published || wentStale) { "${read.first.name}(${read.second}) changed without being published:\n  before $before\n  after  $now" }

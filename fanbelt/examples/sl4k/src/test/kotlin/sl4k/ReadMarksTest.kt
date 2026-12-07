@@ -25,7 +25,7 @@ class ReadMarksTest {
         val chat = ChatFeature(tenant.runtime)
         val ann = viewerNamed("ann")
 
-        tenant {
+        with(tenant) {
             open(chat.enter, Viewer(ann), ChannelName.of("nowhere")).close()
 
             assertThat(read(chat.marks, ann), equalTo(emptyMap()))
@@ -61,7 +61,7 @@ class ReadMarksTest {
         val ann = Viewer(viewerNamed("ann"))
         val bob = Viewer(viewerNamed("bob"))
         val general = ChannelName.of("general")
-        tenant {
+        with(tenant) {
             val visit = open(chat.enter, ann, general)
 
             execute(chat.post, bob, Draft(general, "Hello"))
@@ -81,7 +81,7 @@ class ReadMarksTest {
         val ann = Viewer(viewerNamed("ann"))
         val bob = Viewer(viewerNamed("bob"))
         val general = ChannelName.of("general")
-        tenant {
+        with(tenant) {
             val visit = open(chat.enter, ann, general)
             execute(chat.post, bob, Draft(general, "Hello"))
             execute(chat.read, ann, Seen(general, 1))
@@ -100,7 +100,7 @@ class ReadMarksTest {
         val ann = Viewer(viewerNamed("ann"))
         val bob = Viewer(viewerNamed("bob"))
         val general = ChannelName.of("general")
-        tenant {
+        with(tenant) {
             execute(chat.post, bob, Draft(general, "Hello"))
             execute(chat.post, bob, Draft(general, "Still there?"))
             execute(chat.read, ann, Seen(general, 2))

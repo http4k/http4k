@@ -55,7 +55,7 @@ class BoxOfficeMarblesTest {
 
     private fun nameTheShowAndFans(theatre: String, vararg fans: String) {
         val tenant = TestTenant(driver.infra, TenantId.of(theatre))
-        val show = tenant { tables { BoxOfficeTables(it).shows.page().items.single().id } }
+        val show = tenant.tables { BoxOfficeTables(it).shows.page().items.single().id }
         marbles.alias(show, SHOW.value)
         fans.forEach {
             marbles.alias(Shopper(show, viewerNamed(it)), it)

@@ -388,9 +388,9 @@ Input that arrives as text is checked the same way: `FieldName.check` turns it i
 
 ```kotlin
 val tenant = TestTenant()
-val boxOffice = BoxOfficeFeature(tenant.clock, tenant.random)
+val boxOffice = BoxOfficeFeature(tenant.runtime.clock, tenant.runtime.random)
 
-tenant {
+with(tenant) {
     given(boxOffice.reserve, Actor.Fan(bob), ShowSeat(show, a1))      // setup: must be accepted, returns its result
     join(boxOffice.watching, bob, show)                               // Bob opens the page
     execute(boxOffice.reserve, Actor.Fan(ann), ShowSeat(show, f12))   // Accepted, Rejected(reasons), Denied or Hidden
@@ -401,7 +401,7 @@ tenant {
 
 - **Real:** the storage, bus and presence a node runs, in memory, for one tenant, and as many features as you give it.
 - **Controlled:** the clock, randomness and outbound HTTP (`TestTenant(TestRuntime(http = …))`). Jobs you give it run when an operation names them, and again as the clock moves.
-- **Watching:** a `read` inside the tenant remembers each state's value and the topics it read. If the value changes and none of those topics was published, the next read fails.
+- **Watching:** the tenant's `read` remembers each state's value and the topics it read. If the value changes and none of those topics was published, the next read fails.
 
 The likeliest bug in this design is a change that doesn't say what changed, and this catches it in milliseconds. Step 20 runs the same scenarios through a browser.
 
@@ -585,7 +585,7 @@ val showPage = Page(
 - **A page mixes regions from any features** over its one stream: the header and seat map from the box office, and the basket from orders.
 - **`subject = seats`** makes the page a 404 if the seat map is absent at first paint. It still renders, so one set of templates covers both.
 
-Tests open the visit without a page: `tenant { open(boxOffice.watch, Actor.Fan(id), show) }`.
+Tests open the visit without a page: `tenant.open(boxOffice.watch, Actor.Fan(id), show)`.
 
 ## Step 16. Per-viewer detail
 

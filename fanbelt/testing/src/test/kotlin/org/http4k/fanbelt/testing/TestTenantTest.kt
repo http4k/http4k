@@ -28,14 +28,14 @@ import java.util.concurrent.atomic.AtomicReference
 
 class TestTenantTest {
     private val tenant = TestTenant()
-    private val closesAt = tenant.clock.instant() + Duration.ofMinutes(10)
+    private val closesAt = tenant.runtime.clock.instant() + Duration.ofMinutes(10)
 
     @Test
     fun `a read that changes once its stale time has passed isn't a missed publish`() {
         val lot = Lot { ctx ->
-            if (tenant.clock.instant() < closesAt) "open".also { ctx.stale(at = closesAt) } else "closed"
+            if (tenant.runtime.clock.instant() < closesAt) "open".also { ctx.stale(at = closesAt) } else "closed"
         }.lot
-        tenant {
+        with(tenant) {
             read(lot)
 
             tick(Duration.ofMinutes(11))
@@ -48,7 +48,7 @@ class TestTenantTest {
     fun `a read that changes before its stale time without a publish is still caught`() {
         val value = AtomicReference("open")
         val lot = Lot { ctx -> value.get().also { ctx.stale(at = closesAt) } }.lot
-        tenant {
+        with(tenant) {
             read(lot)
 
             value.set("closed")
@@ -62,7 +62,7 @@ class TestTenantTest {
         val value = AtomicReference("open")
         val reads = AtomicReference(Topic.of("a"))
         val lot = Lot { ctx -> ctx.watch(reads.get()); value.get() }.lot
-        tenant {
+        with(tenant) {
             read(lot)
             reads.set(Topic.of("b"))
             read(lot)
@@ -78,7 +78,7 @@ class TestTenantTest {
     fun `an operation that changes a read state without publishing fails, though the test never reads it again`() {
         val value = AtomicReference("open")
         val auction = Auction(value, publishes = false)
-        tenant {
+        with(tenant) {
             read(auction.lot)
 
             assertThat({ execute(auction.close, Unit) }, throws<IllegalStateException>())
@@ -89,7 +89,7 @@ class TestTenantTest {
     fun `an operation that publishes what it changed passes, though the test never reads it again`() {
         val value = AtomicReference("open")
         val auction = Auction(value, publishes = true)
-        tenant {
+        with(tenant) {
             read(auction.lot)
 
             assertThat(execute(auction.close, Unit), equalTo(Verdict.Accepted))
@@ -98,14 +98,14 @@ class TestTenantTest {
 
     @Test
     fun `a given operation hands back its result`() {
-        tenant {
+        with(tenant) {
             assertThat(given(Cloakroom.hang, "scarf"), equalTo("ticket for scarf"))
         }
     }
 
     @Test
     fun `a given operation that is refused fails the step`() {
-        tenant {
+        with(tenant) {
             assertThat({ given(Cloakroom.hang, " ") }, throws<IllegalStateException>())
         }
     }
@@ -113,7 +113,7 @@ class TestTenantTest {
     @Test
     fun `a read straight after a published change made outside the kit sees it`() {
         val auction = Auction(AtomicReference("open"), publishes = true)
-        tenant {
+        with(tenant) {
             read(auction.lot)
 
             scope.execute(auction.close, Unit)
@@ -130,12 +130,12 @@ class TestTenantTest {
         val auction = Auction(AtomicReference("open"), publishes = true)
         PlainTenancy(app).create(globex)
         val attached = TestTenant(app, globex)
-        attached { read(auction.lot) }
+        attached.read(auction.lot)
 
         app.scope(globex).execute(auction.close, Unit)
 
-        assertThat(attached.id, equalTo(globex))
-        assertThat(attached { read(auction.lot) }, equalTo("closed"))
+        assertThat(attached.tables { it.tenant }, equalTo(globex))
+        assertThat(attached.read(auction.lot), equalTo("closed"))
     }
 
     @Test
@@ -154,7 +154,7 @@ class TestTenantTest {
     fun `inside the tenant, a feature's operations and states are called directly`() {
         val auction = Auction(AtomicReference("open"), publishes = true)
 
-        tenant {
+        with(tenant) {
             assertThat(read(auction.lot), equalTo("open"))
             assertThat(execute(auction.close, Unit), equalTo(Verdict.Accepted))
             assertThat(read(auction.lot), equalTo("closed"))
@@ -163,7 +163,7 @@ class TestTenantTest {
 
     @Test
     fun `inside the tenant, a rule is read for an actor and a key, or an actor alone`() {
-        tenant {
+        with(tenant) {
             assertThat(read(Door.opens, "bob", "vault"), equalTo(Hidden))
             assertThat(read(Door.opens, "bob", "hall"), equalTo(Allowed("hall")))
             assertThat(read(Door.staff, "ann"), equalTo(Allowed("ann")))
@@ -174,7 +174,7 @@ class TestTenantTest {
     fun `a visit opened inside the tenant has arrived when it returns, and has left when it closes`() {
         val ann = OrderId.of("ann")
 
-        tenant {
+        with(tenant) {
             val visit = open(Lobby.arrive, ann)
             assertThat(read(Lobby.here).keys, equalTo(setOf(ann)))
 
@@ -230,7 +230,7 @@ class TestTenantTest {
         val payments = Payments()
         tenant.runs(payments.charge)
 
-        tenant {
+        with(tenant) {
             execute(payments.checkout, Unit)
 
             assertThat(payments.charged, equalTo(listOf("order 42")))

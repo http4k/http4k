@@ -454,9 +454,9 @@ val charge by job(OrderId) { scope, id -&gt;
   <p class="eyebrow">Test it, with no HTTP</p>
   <h2>A test tenant: the app, minus HTTP</h2>
 <pre><code class="language-kotlin">val tenant = TestTenant(TestRuntime(http = FakePaymentProvider()))
-val boxOffice = BoxOfficeFeature(tenant.clock, tenant.random)
+val boxOffice = BoxOfficeFeature(tenant.runtime.clock, tenant.runtime.random)
 
-tenant {
+with(tenant) {
     join(boxOffice.watching, bob, show)                               // Bob opens the page
     execute(boxOffice.reserve, Actor.Fan(ann), ShowSeat(show, f12))   // Accepted
     read(boxOffice.seatMap, show)                                     // read as a page watching it would

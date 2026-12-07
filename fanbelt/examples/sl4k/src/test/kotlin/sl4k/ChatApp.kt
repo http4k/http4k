@@ -21,7 +21,7 @@ private val acme = TenantId.of("acme")
 fun datastarPost(path: String, cookie: Cookie, body: String) =
     Request(POST, "/teams/acme/$path").header("datastar-request", "true").header("content-type", "application/json").cookie(cookie).body(body)
 
-fun <R> TestTenant.chat(block: (ChatTables) -> R) = this { tables { block(ChatTables(it)) } }
+fun <R> TestTenant.chat(block: (ChatTables) -> R) = tables { block(ChatTables(it)) }
 
 fun TestTenant.messageNamed(text: MessageText) = chat { tables -> tables.messages.page().items.first { it.text == text } }
 

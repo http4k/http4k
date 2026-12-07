@@ -19,7 +19,7 @@ class ReactionsTest {
         val tenant = TestTenant(creating = founding(ChannelName.of("general")))
         val chat = ChatFeature(tenant.runtime)
         val ann = Viewer(viewerNamed("ann"))
-        tenant {
+        with(tenant) {
             execute(chat.post, ann, Draft(ChannelName.of("general"), "Shipped it"))
             val message = read(chat.history, Window(ChannelName.of("general"), PAGE))!!.messages.single().id
 

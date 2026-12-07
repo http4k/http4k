@@ -30,7 +30,7 @@ class AttachmentsTest {
         val tenant = TestTenant(creating = founding(ChannelName.of("general")))
         val chat = ChatFeature(tenant.runtime)
 
-        tenant {
+        with(tenant) {
             assertThat(execute(chat.post, ann, Draft(general, "Hi", listOf(Upload("a.txt", "text/plain", "%%%")))), equalTo(Verdict.Rejected("That file can't be read")))
             assertThat(execute(chat.post, ann, Draft(general, "Hi", listOf(Upload("a.txt", "text/plain", "")))), equalTo(Verdict.Rejected("That file can't be read")))
             assertThat(execute(chat.post, ann, Draft(general, "Hi", listOf(Upload("  ", "text/plain", hello)))), equalTo(Verdict.Rejected("Give the file a name")))
@@ -41,7 +41,7 @@ class AttachmentsTest {
     fun `deleting a message leaves no file behind`() {
         val tenant = TestTenant(creating = founding(ChannelName.of("general")))
         val chat = ChatFeature(tenant.runtime)
-        tenant {
+        with(tenant) {
             execute(chat.post, ann, Draft(general, "Hi", listOf(Upload("a.txt", "text/plain", hello))))
             val message = read(chat.history, Window(general, PAGE))!!.messages.single().id
 
@@ -69,7 +69,7 @@ class AttachmentsTest {
     fun `a message deleted while you were changing it says so`() {
         val tenant = TestTenant(creating = founding(ChannelName.of("general")))
         val chat = ChatFeature(tenant.runtime)
-        tenant {
+        with(tenant) {
             execute(chat.post, ann, Draft(general, "Hi", emptyList()))
             val message = read(chat.history, Window(general, PAGE))!!.messages.single().id
             execute(chat.delete, ann, MessageRef(general, message))
