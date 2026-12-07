@@ -27,10 +27,12 @@ import org.openqa.selenium.Keys
 import org.openqa.selenium.WebElement
 import sl4k.domain.ChannelName
 import sl4k.domain.Emoji
+import sl4k.domain.Founding
 import sl4k.domain.Message
 import sl4k.domain.MessageText
 import sl4k.domain.Viewer
 import sl4k.domain.ViewerId
+import sl4k.feature.Teams
 import sl4k.web.viewerCookie
 import java.time.Duration
 
@@ -44,8 +46,7 @@ class UiChatDriver(private val storage: DocumentStorage = InMemoryDocumentStorag
 
     init {
         node.start()
-        createTeam(infra, TenantId.of("acme"), general, ChannelName.of("random"))
-        tenant = TestTenant(infra, TenantId.of("acme"))
+        tenant = TestTenant(infra, TenantId.of("acme")).apply { given(Teams(runtime).create, Founding(listOf(general, ChannelName.of("random")))) }
     }
 
     override fun teammate(name: String): Teammate = UiTeammate(viewerNamed(name))

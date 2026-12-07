@@ -33,10 +33,12 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import sl4k.domain.ChannelName
 import sl4k.domain.Emoji
+import sl4k.domain.Founding
 import sl4k.domain.Message
 import sl4k.domain.MessageText
 import sl4k.domain.Viewer
 import sl4k.domain.ViewerId
+import sl4k.feature.Teams
 import sl4k.web.viewerCookie
 import java.time.Duration
 import java.time.Instant
@@ -59,8 +61,7 @@ class PlaywrightChatDriver(private val storage: DocumentStorage = InMemoryDocume
 
     init {
         server.start()
-        createTeam(infra, TenantId.of("acme"), general, ChannelName.of("random"))
-        tenant = TestTenant(infra, TenantId.of("acme"))
+        tenant = TestTenant(infra, TenantId.of("acme")).apply { given(Teams(runtime).create, Founding(listOf(general, ChannelName.of("random")))) }
         browser = Http4kBrowser(playwright.chromium().launch(), server.uri())
     }
 

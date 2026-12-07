@@ -13,7 +13,9 @@ import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.testing.toHttpHandler
 import sl4k.domain.ChannelName
+import sl4k.domain.Founding
 import sl4k.domain.MessageText
+import sl4k.feature.Teams
 import sl4k.store.ChatTables
 
 private val acme = TenantId.of("acme")
@@ -36,11 +38,7 @@ class ChatApp(sites: HttpHandler = fakeSites) {
     val node = App(runtime) { infra }.apply { start() }
     val http = node.handler.toHttpHandler()
 
-    init {
-        createTeam(infra, acme, ChannelName.of("general"))
-    }
-
-    val tenant = TestTenant(infra, acme)
+    val tenant = TestTenant(infra, acme).apply { given(Teams(runtime).create, Founding(listOf(ChannelName.of("general")))) }
 
     fun post(path: String, cookie: Cookie, body: String) = http(datastarPost(path, cookie, body))
 

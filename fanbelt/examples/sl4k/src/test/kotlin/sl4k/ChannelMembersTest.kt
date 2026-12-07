@@ -20,9 +20,11 @@ import org.http4k.fanbelt.testing.TestTenant
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.junit.jupiter.api.Test
 import sl4k.domain.ChannelName
+import sl4k.domain.Founding
 import sl4k.domain.NewChannel
 import sl4k.domain.Viewer
 import sl4k.feature.ChatFeature
+import sl4k.feature.Teams
 import sl4k.web.viewerCookie
 
 class ChannelMembersTest {
@@ -33,11 +35,7 @@ class ChannelMembersTest {
     private val bob = viewerCookie(viewerNamed("bob"))
     private val acme = TenantId.of("acme")
 
-    init {
-        createTeam(infra, acme, ChannelName.of("general"))
-    }
-
-    private val tenant = TestTenant(infra, acme)
+    private val tenant = TestTenant(infra, acme).apply { given(Teams(runtime).create, Founding(listOf(ChannelName.of("general")))) }
 
     init {
         tenant.given(ChatFeature(runtime).create, Viewer(viewerNamed("ann")), NewChannel("secret", private = true))
