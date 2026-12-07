@@ -846,7 +846,7 @@ It's a convention, not a rule: Fanbelt doesn't look at your folders.
 - **[The recipes](recipes.md)** have common patterns: authentication, create-then-go-there, revoking access, per-viewer state, validation as you type, and more.
 - **The examples** are each self-contained:
   - [boxoffice](../examples/boxoffice): this guide;
-  - [todo](../examples/todo): the smallest app, in memory. It also runs on Postgres with its todos in its own SQL table, in raw JDBC (`runSql`, with `DATABASE_URL` set);
+  - [todo](../examples/todo): the smallest app, in memory, with lists created by a tenancy, `TodoLists`, with starter todos. It also runs on Postgres with its todos in its own SQL table, in raw JDBC (`runSql`, with `DATABASE_URL` set);
   - [features](../examples/features): a software team's project space, with one small tool per pattern the [reference](reference.md) and [recipes](recipes.md) quote: a planning sheet with live cursors and a CSV download, rooms to talk in with private access, visits and a job, a noticeboard that grows, CI builds posted by webhook, and a status read from another service. It also starts two nodes in one process (`runCluster`), and runs over Postgres with Redis (`runDistributed`);
   - [sl4k](../examples/sl4k): a team chat with everything at once.
 

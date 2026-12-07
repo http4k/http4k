@@ -28,7 +28,11 @@ class SqlTenants(
             override fun <R> sql(block: (TenantConnection) -> R): R {
                 val held = connection()
                 database.bind(held, tenant)
-                return block(TenantConnection(tenant, held))
+                return try {
+                    block(TenantConnection(tenant, held))
+                } catch (e: Exception) {
+                    throw e.orNotFound(tenant, database::missingTenant)
+                }
             }
         }
     }
@@ -73,7 +77,7 @@ private class DocumentTable<ID : Value<*>, T : Identified<ID>>(
         try {
             documents.insert(tenant, row.id.key(), json.asFormatString(row))
         } catch (e: Exception) {
-            throw if (e.sqlFailure()?.let(missingTenant) == true) TenantNotFound(tenant) else e
+            throw e.orNotFound(tenant, missingTenant)
         }
     }
 
@@ -95,7 +99,13 @@ private class DocumentTable<ID : Value<*>, T : Identified<ID>>(
 
     private fun decode(document: String) = json.asA(document, rowType)
 
-    private fun Throwable.sqlFailure() = generateSequence(this, Throwable::cause).filterIsInstance<SQLException>().firstOrNull()
-
     private fun ID.key() = value.toString()
 }
+
+/**
+ * A write the database refused because its tenant has no row is a write to a tenant that doesn't exist.
+ */
+private fun Exception.orNotFound(tenant: TenantId, missingTenant: (SQLException) -> Boolean) =
+    if (sqlFailure()?.let(missingTenant) == true) TenantNotFound(tenant) else this
+
+private fun Throwable.sqlFailure() = generateSequence(this, Throwable::cause).filterIsInstance<SQLException>().firstOrNull()

@@ -16,6 +16,7 @@ import org.http4k.filter.PolyFilters
 import org.http4k.routing.poly
 import org.http4k.template.HandlebarsTemplates
 import todo.feature.TodoFeature
+import todo.feature.TodoLists
 import todo.feature.Todos
 import todo.store.DocumentTodos
 import todo.web.HomeRoutes
@@ -38,7 +39,7 @@ fun App(runtime: AppRuntime = AppRuntime(), todos: (Tables, Random) -> Todos = :
         "/" bind TodoPage(workspace, todo, renderer),
     )
 
-    val home = poly(HomeRoutes(infra, workspace, renderer))
+    val home = poly(HomeRoutes(infra, TodoLists(todo), workspace, renderer))
 
     val app = PolyFilters.Compression(ContentEncoding.Brotli())
         .then(PolyFilters.ReportTransaction(runtime.events))

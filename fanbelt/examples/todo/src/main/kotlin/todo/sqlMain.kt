@@ -4,12 +4,13 @@ import org.http4k.config.Environment
 import org.http4k.config.EnvironmentKey
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
-import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.server.Jetty
 import org.http4k.server.asServer
 import org.postgresql.ds.PGSimpleDataSource
+import todo.feature.TodoFeature
+import todo.feature.TodoLists
 import todo.store.SqlTodos
 import todo.store.TodoSchema
 import todo.store.TodoStorage
@@ -22,7 +23,7 @@ fun main() {
     val runtime = AppRuntime()
     val infra = AppInfra(runtime) { TodoStorage(dataSource, it) }
     val server = App(runtime, ::SqlTodos) { infra }.asServer(Jetty(0)).start()
-    PlainTenancy.create(infra, TenantId.of("demo"))
+    TodoLists(TodoFeature(runtime.random, ::SqlTodos)).create(infra, TenantId.of("demo"), listOf("Try Fanbelt"))
     Runtime.getRuntime().addShutdownHook(Thread(server::stop))
     println("Fanbelt todos, on Postgres, on http://localhost:${server.port()}")
 }

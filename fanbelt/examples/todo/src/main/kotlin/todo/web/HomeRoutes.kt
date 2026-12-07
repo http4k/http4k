@@ -17,7 +17,6 @@ import org.http4k.core.with
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.store.Cursor
-import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.Workspace
 import org.http4k.fanbelt.tenancy.invoke
@@ -27,10 +26,11 @@ import org.http4k.routing.bind
 import org.http4k.routing.routes
 import org.http4k.template.TemplateRenderer
 import org.http4k.template.viewModel
+import todo.feature.TodoLists
 import todo.view.ListLink
 import todo.view.ListsPageView
 
-fun HomeRoutes(infra: AppInfra, workspace: Workspace, renderer: TemplateRenderer): RoutingHttpHandler {
+fun HomeRoutes(infra: AppInfra, lists: TodoLists, workspace: Workspace, renderer: TemplateRenderer): RoutingHttpHandler {
     val html = Body.viewModel(renderer, TEXT_HTML).toLens()
     fun home(status: Status, typed: String = "", error: String? = null, after: Cursor? = null): Response {
         val page = infra.read { it.page(after = after, limit = PAGE) }
@@ -44,7 +44,7 @@ fun HomeRoutes(infra: AppInfra, workspace: Workspace, renderer: TemplateRenderer
             val typed = request.form("list").orEmpty()
             when (val created = TenantId.parseOrNull(typed.trim())) {
                 null -> home(BAD_REQUEST, typed, "A list name is letters, digits, - and _ (up to 100)")
-                else -> when (PlainTenancy.create(infra, created)) {
+                else -> when (lists.create(infra, created, emptyList())) {
                     is Changes -> Response(SEE_OTHER).location(workspace.uri(created))
                     else -> home(CONFLICT, typed, "That name is taken")
                 }

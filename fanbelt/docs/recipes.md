@@ -267,6 +267,7 @@ tables.jooq { it.selectFrom(ROOM_STATS).fetch() }                               
 
 - **Exposed** covers `TenantTable`s in reads, joins (outer ones included), subqueries, inserts, updates and deletes, but not raw SQL. It can't filter an aliased `TenantTable`, so `query { }` refuses one in its FROM or joins (self-joins included); an alias inside a subquery isn't caught. **jOOQ** covers aliases and self-joins too, and refuses an insert from a select.
 - **Make tenant columns `NOT NULL`.** To keep an outer join's unmatched rows, jOOQ lets a NULL tenant through.
+- **Make tenant columns refer to `fanbelt_tenants`:** `tenant VARCHAR(100) NOT NULL REFERENCES fanbelt_tenants (tenant) ON DELETE CASCADE`. Then a write in a tenant that doesn't exist is `Hidden`, and a deleted tenant's rows go with it.
 - **Row-level security** on Postgres covers everything, raw SQL included:
 
   ```sql
