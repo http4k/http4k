@@ -30,6 +30,7 @@ import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 class TestTenantTest {
@@ -218,6 +219,8 @@ class TestTenantTest {
 
     private object Lobby : Feature<Unit, OrderId>({}) {
         val here by presence(OrderId)
+
+        val standing by presence(OrderId, carrying = OrderId)
         val arrive by visit { scope, who -> scope.join(here, who) }
     }
 
@@ -264,6 +267,39 @@ class TestTenantTest {
         val charged = CopyOnWriteArrayList<String>()
         val charge by job(OrderId) { _, id -> charged += "order $id" }
         val checkout by operation { _, _, _: Unit -> Changes.of(charge.topic(OrderId.of("42"))) }
+    }
+
+    @Test
+    fun `joining and carrying inside the tenant are seen straight after, and leaving is too`() {
+        val ann = OrderId.of("ann")
+        with(tenant) {
+            val joined = join(Lobby.standing, ann)
+            carry(Lobby.standing, ann, OrderId.of("by the bar"))
+            assertThat(read(Lobby.standing), equalTo(mapOf(ann to OrderId.of("by the bar"))))
+
+            joined.close()
+            assertThat(read(Lobby.standing), equalTo(emptyMap()))
+        }
+    }
+
+    private class FlakyPayments : Feature<Unit, Unit>({}) {
+        val attempts = AtomicInteger()
+
+        val charge by job(OrderId) { _, _ -> if (attempts.incrementAndGet() == 1) error("the provider is down") }
+
+        val checkout by operation { _, _, _: Unit -> Changes.of(charge.topic(OrderId.of("42"))) }
+    }
+
+    @Test
+    fun `a job that fails runs again once the tenant's clock passes its retry`() {
+        val payments = FlakyPayments()
+        tenant.runs(payments.charge)
+
+        tenant.execute(payments.checkout, Unit)
+        assertThat(payments.attempts.get(), equalTo(1))
+
+        tenant.tick(Duration.ofSeconds(1))
+        assertThat(payments.attempts.get(), equalTo(2))
     }
 
     @Test

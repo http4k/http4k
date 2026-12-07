@@ -3,7 +3,9 @@ package org.http4k.fanbelt.testing
 import dev.forkhandles.values.Value
 import org.http4k.config.Environment.Companion.EMPTY
 import org.http4k.fanbelt.bus.Subscription
+import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Operation
+import org.http4k.fanbelt.feature.Outcome
 import org.http4k.fanbelt.feature.Visit
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
@@ -172,3 +174,8 @@ fun TestTenant(runtime: TestRuntime = TestRuntime(), storage: (AppRuntime) -> Do
     TestTenant(AppInfra(runtime, env = EMPTY, storage = storage).apply { start() })
 
 private val ACME = TenantId.of("acme")
+
+private fun <Result> Outcome<Result>.accepted(): Result = when (this) {
+    is Changes -> result
+    else -> error("expected the operation to be accepted, but it was $this")
+}

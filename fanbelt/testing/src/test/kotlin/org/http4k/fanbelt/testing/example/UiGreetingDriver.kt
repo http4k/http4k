@@ -1,6 +1,7 @@
 package org.http4k.fanbelt.testing.example
 
 import org.http4k.core.then
+import org.http4k.events.Events
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.TenantId
@@ -11,12 +12,13 @@ import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.fanbelt.testing.webdriver.toFanBeltBrowser
 import org.http4k.fanbelt.testing.webdriver.verdictAt
 import org.http4k.filter.ClientFilters
+import org.http4k.testing.RecordingEvents
 import org.http4k.testing.toHttpHandler
 import org.openqa.selenium.By
 
-class UiGreetingDriver : GreetingDriver {
+class UiGreetingDriver(events: Events = RecordingEvents()) : GreetingDriver {
     private val scheduler = TestScheduler()
-    private val runtime = TestRuntime(scheduler)
+    private val runtime = TestRuntime(scheduler).withEvents(events)
     private val infra = AppInfra(runtime)
     private val node = GreetingApp(runtime) { infra }.apply { start() }
 
@@ -47,6 +49,17 @@ class UiGreetingDriver : GreetingDriver {
                 ?: return Verdict.Unavailable
             button.click()
             return browser.verdictAt(By.cssSelector(".error"))
+        }
+
+        override fun leaves() {
+            browser.close()
+            scheduler.runUntilIdle()
+            visited = false
+        }
+
+        override fun watchers(): Set<String> {
+            visit()
+            return browser.findElements(By.cssSelector("#watching span")).map { it.text }.toSet()
         }
 
         override fun sees(): String? {

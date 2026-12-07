@@ -8,6 +8,7 @@ import org.http4k.fanbelt.testing.Verdict.Accepted
 import org.http4k.fanbelt.testing.Verdict.Denied
 import org.http4k.fanbelt.testing.eventually
 import org.http4k.fanbelt.testing.refusedAs
+import org.http4k.fanbelt.testing.untilAClosedTabIsNoticed
 import org.junit.jupiter.api.Test
 
 interface GreetingDriver {
@@ -19,6 +20,8 @@ interface Visitor {
     fun says(text: String): Verdict
     fun clears(): Verdict
     fun sees(): String?
+    fun leaves()
+    fun watchers(): Set<String>
 }
 
 interface GreetingContract {
@@ -56,5 +59,18 @@ interface GreetingContract {
         assertThat(ann.clears(), equalTo(Accepted))
 
         eventually { assertThat(bob.sees(), absent()) }
+    }
+
+    @Test
+    fun `everyone watching is shown, and someone who leaves drops out`() {
+        val ann = driver.visitor("ann")
+        val bob = driver.visitor("bob")
+        ann.watches()
+        bob.watches()
+        eventually { assertThat(bob.watchers(), equalTo(setOf("ann", "bob"))) }
+
+        ann.leaves()
+
+        eventually(untilAClosedTabIsNoticed) { assertThat(bob.watchers(), equalTo(setOf("bob"))) }
     }
 }
