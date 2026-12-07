@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test
 class WorkspaceTest {
     private data class TodoList(override val id: TenantId) : Identified<TenantId>
 
-    private val lists = Tenancy<TodoList>(AppInfra(AppRuntime(scheduler = TestScheduler())).apply { start() }, emptySet())
+    private val lists = Tenancy<TodoList>(AppInfra(AppRuntime(scheduler = TestScheduler())).apply { start() })
         .apply { create(TodoList(TenantId.of("acme"))) }
 
     private val workspace = Workspace(lists, "/lists/{list}")

@@ -12,8 +12,10 @@ import org.http4k.fanbelt.store.SqlDatabase
 import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.store.invoke
 import org.http4k.fanbelt.store.notes
+import org.http4k.fanbelt.store.recordTenant
 import org.http4k.fanbelt.store.sql
 import org.http4k.fanbelt.tenancy.TenantId
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.postgresql.ds.PGSimpleDataSource
 import java.sql.Connection
@@ -38,6 +40,11 @@ abstract class PostgresStorageContract {
     private val eng = LockKey.of("eng")
     private val acme = TenantId.of("acme-${System.nanoTime()}")
     private val globex = TenantId.of("globex-${System.nanoTime()}")
+
+    @BeforeEach
+    fun tenantsExist() {
+        listOf(acme, globex).forEach(storage::recordTenant)
+    }
 
     @Test
     fun `with key locks, concurrent writes to one key wait and retry, and none is lost or fails`() {
@@ -72,7 +79,7 @@ abstract class PostgresStorageContract {
 
     @Test
     fun `with key locks, a keyed write that also writes its tenant's global rows still doesn't wait for another key`() {
-        assertThat(keyed.waits(holding = random, wanting = eng) { it.globalTables().tenants(Opened::class).insert(Opened(acme, "Lyric")) }, equalTo(false))
+        assertThat(keyed.waits(holding = random, wanting = eng) { it.globalTables().tenants(Opened::class).update(acme) { opened -> opened.copy(name = "Lyric") } }, equalTo(false))
     }
 
     @Test

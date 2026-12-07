@@ -18,4 +18,4 @@ class TeamsFeature(runtime: AppRuntime) : Feature<Chat, Unit>({ tables -> Chat(C
 /**
  * The teams that exist, each founded by the app.
  */
-fun Teams(infra: AppInfra, runtime: AppRuntime) = Tenancy(infra, ChatTables.all, TeamsFeature(runtime).found)
+fun Teams(infra: AppInfra, runtime: AppRuntime) = Tenancy(infra, TeamsFeature(runtime).found)

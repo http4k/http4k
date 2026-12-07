@@ -48,4 +48,4 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
     return Node(app, runtime, infra)
 }
 
-fun TodoLists(infra: AppInfra) = Tenancy<TodoList>(infra, TodoTables.all)
+fun TodoLists(infra: AppInfra) = Tenancy<TodoList>(infra)

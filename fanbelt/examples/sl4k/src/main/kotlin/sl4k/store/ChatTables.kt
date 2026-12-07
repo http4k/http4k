@@ -3,6 +3,7 @@ package sl4k.store
 import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.Tables
 import org.http4k.fanbelt.store.invoke
+import org.http4k.fanbelt.store.record
 import sl4k.domain.Attachment
 import sl4k.domain.AttachmentContent
 import sl4k.domain.AttachmentId
@@ -18,8 +19,10 @@ import sl4k.domain.Reaction
 import sl4k.domain.ReactionId
 import sl4k.domain.ReadMark
 import sl4k.domain.Reader
+import sl4k.domain.Team
 
 class ChatTables(tables: Tables) {
+    val team = tables.record(Team::class)
     val channels = tables<ChannelName, Channel>(CHANNELS)
     val messages = tables<MessageId, Message>(MESSAGES)
     val marks = tables<Reader, ReadMark>(MARKS)
@@ -40,6 +43,5 @@ class ChatTables(tables: Tables) {
         val ATTACHMENTS = TableName.of("attachments")
         val ATTACHMENT_CONTENTS = TableName.of("attachment_contents")
         val PREVIEWS = TableName.of("previews")
-        val all = setOf(CHANNELS, MESSAGES, MARKS, REACTIONS, BOOKMARKS, CANVASES, ATTACHMENTS, ATTACHMENT_CONTENTS, PREVIEWS)
     }
 }

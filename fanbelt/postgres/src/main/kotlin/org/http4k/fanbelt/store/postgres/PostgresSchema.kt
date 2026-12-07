@@ -10,17 +10,15 @@ import org.http4k.fanbelt.store.Tenants
  */
 object PostgresSchema {
     /**
-     * A document table: one for each `TableName`.
+     * A document table: one for each `TableName`. Its rows belong to a tenant's record, and go when the record does, so create [tenants] first.
      */
-    fun documents(name: TableName) = listOf(
-        "CREATE TABLE IF NOT EXISTS $name (tenant VARCHAR(100) NOT NULL, id TEXT NOT NULL, seq BIGSERIAL NOT NULL, doc JSONB NOT NULL, PRIMARY KEY (tenant, id))",
-        "CREATE INDEX IF NOT EXISTS ${name}_tenant_seq ON $name (tenant, seq)",
-    )
+    fun documents(name: TableName) =
+        table(name, "tenant VARCHAR(100) NOT NULL REFERENCES ${Tenants.TABLE} (tenant) ON DELETE CASCADE")
 
     /**
-     * The table where Fanbelt keeps each tenant's record.
+     * The table where Fanbelt keeps each tenant's record: one row for each tenant.
      */
-    fun tenants() = documents(Tenants.TABLE)
+    fun tenants() = table(Tenants.TABLE, "tenant VARCHAR(100) NOT NULL UNIQUE")
 
     /**
      * The table where jobs record the work they still owe, if the app runs jobs.
@@ -32,5 +30,10 @@ object PostgresSchema {
      */
     fun presence(name: TableName = PresenceBackend.TABLE) = listOf(
         "CREATE TABLE IF NOT EXISTS $name (key TEXT NOT NULL, connection VARCHAR(64) NOT NULL, who TEXT NOT NULL, expires_at BIGINT NOT NULL, value TEXT NULL, PRIMARY KEY (key, connection))",
+    )
+
+    private fun table(name: TableName, tenantColumn: String) = listOf(
+        "CREATE TABLE IF NOT EXISTS $name ($tenantColumn, id TEXT NOT NULL, seq BIGSERIAL NOT NULL, doc JSONB NOT NULL, PRIMARY KEY (tenant, id))",
+        "CREATE INDEX IF NOT EXISTS ${name}_tenant_seq ON $name (tenant, seq)",
     )
 }

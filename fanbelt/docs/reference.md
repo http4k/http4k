@@ -335,17 +335,23 @@ data class Theatre(override val id: TenantId, val openedAt: Instant) : Identifie
 
 val open by operation { boxOffice, _, opening: Opening -> Changes.of(emptySet(), boxOffice.open(opening)) }
 
-val theatres = Tenancy(infra, BoxOfficeTables.all, boxOffice.open)
+// in BoxOffice, whose tables have `val theatre = tables.record(Theatre::class)`
+fun open(opening: Opening): Theatre {
+    val theatre = Theatre(opening.theatre, clock.instant()).also(tables.theatre::insert)
+    opening.shows.forEach { (title, layout) -> tables.shows.insert(Show(ShowId.random(random), title, layout)) }
+    return theatre
+}
+
+val theatres = Tenancy(infra, boxOffice.open)
 theatres.create(demo, Actor.System, Opening(demo, mapOf(title to layout)))
 theatres.delete(demo, Actor.System)
 val workspace = Workspace(theatres, "/theatres/{theatre}")
 ```
 
-- **A tenant exists while its tenant record does.** The record is a row of the app's own, with the tenant as its id. Fanbelt keeps it in the `fanbelt_tenants` table.
-- **`create(tenant, actor, input)` runs the tenancy's operation in the new tenant, as the actor.** The operation writes the tenant's first rows and gives the record as its result, or it rejects. Fanbelt keeps the record in the same transaction. A tenant that exists already is `Rejected` on the field `tenant`. A record for another tenant throws `IllegalArgumentException`, and creates nothing.
-- **`tables` names every table the app keeps a tenant's rows in.** A delete clears them.
-- **`delete(tenant, actor)` runs the tenancy's delete operation in the tenant, as the actor:** pass one as `delete = …`. It takes no input and gives `Unit`, or it rejects. If it doesn't reject, Fanbelt deletes the tenant's rows in `tables`, its recorded jobs and its record, in the same transaction. A tenant that doesn't exist is `Rejected` on the field `tenant`. With no delete operation, every delete is allowed. Presence expires on its own.
-- **A tenancy with no operations keeps the record it's given:** `Tenancy<TodoList>(infra, TodoTables.all)`, then `lists.create(TodoList(id, now))` and `lists.delete(id)`.
+- **A tenant exists while its tenant record does.** The record is a row of the app's own, with the tenant as its id. Fanbelt keeps it in the `fanbelt_tenants` table. Every row of the tenant's belongs to its record: in SQL, each document table and `fanbelt_jobs` refer to it (see [Schema](#schema)).
+- **`create(tenant, actor, input)` runs the tenancy's operation in the new tenant, as the actor.** The operation inserts the tenant's record through `tables.record(Theatre::class)`, before any other row, then writes the tenant's first rows and gives the record as its result. Or it rejects. A tenant that exists already is `Rejected` on the field `tenant`, and its operation doesn't run. An operation that doesn't keep a record with the tenant as its id throws `IllegalArgumentException`, and creates nothing.
+- **`delete(tenant, actor)` runs the tenancy's delete operation in the tenant, as the actor:** pass one as `delete = …`. It takes no input and gives `Unit`, or it rejects. If it doesn't reject, Fanbelt deletes the tenant's record in the same transaction, and with it every row and recorded job the tenant has. A tenant that doesn't exist is `Rejected` on the field `tenant`. With no delete operation, every delete is allowed. Presence expires on its own.
+- **A tenancy with no operations keeps the record it's given:** `Tenancy<TodoList>(infra)`, then `lists.create(TodoList(id, now))` and `lists.delete(id)`.
 - **`read { table -> … }`** gives the records as a `Table` across every tenant, with the tenant as each record's id: `theatres.read { it.get(tenant) }` is one tenant's record, or `null` when it doesn't exist, and `theatres.read { it.page(after = after, limit = 20) }` gives them oldest first, a page at a time. Inside a tenant, `scope.read(theatres.record)` is its record.
 - **The tenant is the template's one path variable.** For subdomain or token tenancy, pass both functions: `Workspace(theatres, template, tenant = { request -> … }, root = { tenant -> Uri })`.
 - **`workspace.routes(…)` answers 404** for a tenant that doesn't exist, for pages, routes and streams alike. It reads the record on every request.
@@ -409,21 +415,21 @@ The rest (indexes, poolers, proxies, locking, presence leases) is in [Recipe: pr
 
 ### Schema
 
-Fanbelt never creates schema. Your migrations run this SQL, and each statement runs again safely. For migrations written in Kotlin, `PostgresSchema` and `MySqlSchema` give the same statements: `documents(name)`, `tenants()`, `jobs()`, `presence()`, and on MySQL `locks()`.
+Fanbelt never creates schema. Your migrations run this SQL, and each statement runs again safely. For migrations written in Kotlin, `PostgresSchema` and `MySqlSchema` give the same statements: `tenants()`, `documents(name)`, `jobs()`, `presence()`, and on MySQL `locks()`. Create `fanbelt_tenants` first: every document table and `fanbelt_jobs` refers to it, so a tenant's rows are deleted with its record.
 
 **Postgres:**
 
 ```sql
--- A document table, one for each TableName: here `orders`
-CREATE TABLE IF NOT EXISTS orders (tenant VARCHAR(100) NOT NULL, id TEXT NOT NULL, seq BIGSERIAL NOT NULL, doc JSONB NOT NULL, PRIMARY KEY (tenant, id));
-CREATE INDEX IF NOT EXISTS orders_tenant_seq ON orders (tenant, seq);
-
 -- fanbelt_tenants, the tenant records
-CREATE TABLE IF NOT EXISTS fanbelt_tenants (tenant VARCHAR(100) NOT NULL, id TEXT NOT NULL, seq BIGSERIAL NOT NULL, doc JSONB NOT NULL, PRIMARY KEY (tenant, id));
+CREATE TABLE IF NOT EXISTS fanbelt_tenants (tenant VARCHAR(100) NOT NULL UNIQUE, id TEXT NOT NULL, seq BIGSERIAL NOT NULL, doc JSONB NOT NULL, PRIMARY KEY (tenant, id));
 CREATE INDEX IF NOT EXISTS fanbelt_tenants_tenant_seq ON fanbelt_tenants (tenant, seq);
 
+-- A document table, one for each TableName: here `orders`
+CREATE TABLE IF NOT EXISTS orders (tenant VARCHAR(100) NOT NULL REFERENCES fanbelt_tenants (tenant) ON DELETE CASCADE, id TEXT NOT NULL, seq BIGSERIAL NOT NULL, doc JSONB NOT NULL, PRIMARY KEY (tenant, id));
+CREATE INDEX IF NOT EXISTS orders_tenant_seq ON orders (tenant, seq);
+
 -- fanbelt_jobs, if the app runs jobs
-CREATE TABLE IF NOT EXISTS fanbelt_jobs (tenant VARCHAR(100) NOT NULL, id TEXT NOT NULL, seq BIGSERIAL NOT NULL, doc JSONB NOT NULL, PRIMARY KEY (tenant, id));
+CREATE TABLE IF NOT EXISTS fanbelt_jobs (tenant VARCHAR(100) NOT NULL REFERENCES fanbelt_tenants (tenant) ON DELETE CASCADE, id TEXT NOT NULL, seq BIGSERIAL NOT NULL, doc JSONB NOT NULL, PRIMARY KEY (tenant, id));
 CREATE INDEX IF NOT EXISTS fanbelt_jobs_tenant_seq ON fanbelt_jobs (tenant, seq);
 
 -- fanbelt_presence, if presence is kept in Postgres
@@ -433,14 +439,14 @@ CREATE TABLE IF NOT EXISTS fanbelt_presence (key TEXT NOT NULL, connection VARCH
 **MySQL:**
 
 ```sql
--- A document table, one for each TableName: here `orders`
-CREATE TABLE IF NOT EXISTS orders (tenant VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id_hash BINARY(32) AS (UNHEX(SHA2(id, 256))) STORED NOT NULL, seq BIGINT NOT NULL AUTO_INCREMENT, doc JSON NOT NULL, PRIMARY KEY (tenant, id_hash), UNIQUE KEY orders_seq (seq), KEY orders_tenant_seq (tenant, seq), KEY orders_tenant_id (tenant, id(255)));
-
 -- fanbelt_tenants, the tenant records
-CREATE TABLE IF NOT EXISTS fanbelt_tenants (tenant VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id_hash BINARY(32) AS (UNHEX(SHA2(id, 256))) STORED NOT NULL, seq BIGINT NOT NULL AUTO_INCREMENT, doc JSON NOT NULL, PRIMARY KEY (tenant, id_hash), UNIQUE KEY fanbelt_tenants_seq (seq), KEY fanbelt_tenants_tenant_seq (tenant, seq), KEY fanbelt_tenants_tenant_id (tenant, id(255)));
+CREATE TABLE IF NOT EXISTS fanbelt_tenants (tenant VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id_hash BINARY(32) AS (UNHEX(SHA2(id, 256))) STORED NOT NULL, seq BIGINT NOT NULL AUTO_INCREMENT, doc JSON NOT NULL, PRIMARY KEY (tenant, id_hash), UNIQUE KEY fanbelt_tenants_seq (seq), KEY fanbelt_tenants_tenant_seq (tenant, seq), KEY fanbelt_tenants_tenant_id (tenant, id(255)), UNIQUE KEY fanbelt_tenants_tenant (tenant));
+
+-- A document table, one for each TableName: here `orders`
+CREATE TABLE IF NOT EXISTS orders (tenant VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id_hash BINARY(32) AS (UNHEX(SHA2(id, 256))) STORED NOT NULL, seq BIGINT NOT NULL AUTO_INCREMENT, doc JSON NOT NULL, PRIMARY KEY (tenant, id_hash), UNIQUE KEY orders_seq (seq), KEY orders_tenant_seq (tenant, seq), KEY orders_tenant_id (tenant, id(255)), CONSTRAINT orders_tenant FOREIGN KEY (tenant) REFERENCES fanbelt_tenants (tenant) ON DELETE CASCADE);
 
 -- fanbelt_jobs, if the app runs jobs
-CREATE TABLE IF NOT EXISTS fanbelt_jobs (tenant VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id_hash BINARY(32) AS (UNHEX(SHA2(id, 256))) STORED NOT NULL, seq BIGINT NOT NULL AUTO_INCREMENT, doc JSON NOT NULL, PRIMARY KEY (tenant, id_hash), UNIQUE KEY fanbelt_jobs_seq (seq), KEY fanbelt_jobs_tenant_seq (tenant, seq), KEY fanbelt_jobs_tenant_id (tenant, id(255)));
+CREATE TABLE IF NOT EXISTS fanbelt_jobs (tenant VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, id_hash BINARY(32) AS (UNHEX(SHA2(id, 256))) STORED NOT NULL, seq BIGINT NOT NULL AUTO_INCREMENT, doc JSON NOT NULL, PRIMARY KEY (tenant, id_hash), UNIQUE KEY fanbelt_jobs_seq (seq), KEY fanbelt_jobs_tenant_seq (tenant, seq), KEY fanbelt_jobs_tenant_id (tenant, id(255)), CONSTRAINT fanbelt_jobs_tenant FOREIGN KEY (tenant) REFERENCES fanbelt_tenants (tenant) ON DELETE CASCADE);
 
 -- fanbelt_presence, if presence is kept in MySQL
 CREATE TABLE IF NOT EXISTS fanbelt_presence (`key` TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, key_hash BINARY(32) AS (UNHEX(SHA2(`key`, 256))) STORED NOT NULL, connection VARCHAR(64) NOT NULL, who TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, expires_at BIGINT NOT NULL, value TEXT NULL, PRIMARY KEY (key_hash, connection), KEY fanbelt_presence_key (`key`(255)));

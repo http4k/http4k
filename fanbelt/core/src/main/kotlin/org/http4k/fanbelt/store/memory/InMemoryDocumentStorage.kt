@@ -101,7 +101,6 @@ private class InMemoryTenants(
             owning.forEach { tenant -> write(tenant) { rows -> rows.filterNot { it.matches(where) } } }
         }
 
-        // A delete of everything matches without reading a row, so it works whatever the row type.
         private fun Stored.matches(where: Where<T>) = where.clauses.isEmpty() || where.matches(row())
 
         private fun inScope() = scope().flatMap(::owned).sortedBy(Stored::seq)
@@ -113,7 +112,12 @@ private class InMemoryTenants(
         private fun write(tenant: TenantId, change: (List<Stored>) -> List<Stored>) {
             claimed(tenant)
             check(writable) { "A read is read-only: it can't write $name for $tenant" }
-            tx.state += tenant to (tx.state[tenant].orEmpty() + (name to change(owned(tenant))))
+            val before = owned(tenant)
+            val after = change(before)
+            tx.state = when {
+                name == Tenants.TABLE && before.isNotEmpty() && after.isEmpty() -> tx.state - tenant
+                else -> tx.state + (tenant to (tx.state[tenant].orEmpty() + (name to after)))
+            }
         }
     }
 }

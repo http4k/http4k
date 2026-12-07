@@ -9,15 +9,12 @@ import org.http4k.fanbelt.feature.Refused
 import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.input.FieldName
-import org.http4k.fanbelt.job.Jobs
 import org.http4k.fanbelt.state.State
 import org.http4k.fanbelt.state.topic
 import org.http4k.fanbelt.store.Identified
 import org.http4k.fanbelt.store.Table
-import org.http4k.fanbelt.store.TableName
-import org.http4k.fanbelt.store.Tenants
-import org.http4k.fanbelt.store.everything
 import org.http4k.fanbelt.store.first
+import org.http4k.fanbelt.store.record
 import kotlin.reflect.KClass
 
 /**
@@ -26,7 +23,6 @@ import kotlin.reflect.KClass
 class Tenancy<Actor, Input, Record : Identified<TenantId>> @PublishedApi internal constructor(
     internal val infra: AppInfra,
     private val type: KClass<Record>,
-    private val tables: Set<TableName>,
     private val create: Operation<Actor, Input, Record>,
     private val delete: Operation<Actor, Unit, Unit>,
 ) {
@@ -37,23 +33,30 @@ class Tenancy<Actor, Input, Record : Identified<TenantId>> @PublishedApi interna
      */
     val record: State<Unit, Record?> = records.record
 
+    private val createUnlessExists = Operation<Actor, Input, Record>(create.name, create.key) { tracker, actor, input ->
+        when (tracker.tables.record(type).get(tracker.tenant)) {
+            null -> create.decide(tracker, actor, input)
+            else -> Rejected(FieldName.of("tenant"), "${tracker.tenant} already exists")
+        }
+    }
+
     /**
-     * Creates the tenant by running the operation in it
+     * Creates the tenant by running the operation in it. The operation keeps the tenant's record, before its other rows.
      */
     fun create(tenant: TenantId, actor: Actor, input: Input): Outcome<Record> =
-        infra.scope(tenant).execute(create, actor, input) { tables, created ->
-            require(created.result.id == tenant) { "The record is for ${created.result.id}, so it can't create $tenant" }
-            tables(Tenants.TABLE, type).keep(created.result)
+        infra.scope(tenant).execute(createUnlessExists, actor, input) { tables, created ->
+            require(created.result.id == tenant && tables.record(type).get(tenant) != null) { "A create operation keeps the tenant's record, with $tenant as its id" }
         }
 
     /**
-     * Deletes the tenant by running the delete operation in it
+     * Deletes the tenant by running the delete operation in it. Deleting its record deletes all its rows.
      */
     fun delete(tenant: TenantId, actor: Actor): Outcome<Unit> {
         val scope = infra.scope(tenant)
         return scope.execute(delete, actor, Unit) { owned, _ ->
-            if (owned(Tenants.TABLE, type).get(tenant) == null) throw Refused(Rejected(FieldName.of("tenant"), "$tenant doesn't exist"))
-            (tables + Jobs.TABLE + Tenants.TABLE).forEach { owned(it, Unread::class).delete(everything()) }
+            val kept = owned.record(type)
+            if (kept.get(tenant) == null) throw Refused(Rejected(FieldName.of("tenant"), "$tenant doesn't exist"))
+            kept.delete(tenant)
         }.also { if (it is Changes) scope.bus.publish(records.record.topic()) }
     }
 
@@ -64,39 +67,34 @@ class Tenancy<Actor, Input, Record : Identified<TenantId>> @PublishedApi interna
 }
 
 /**
- * A tenancy whose records are created as they are given, and deleted whenever asked. A delete removes the tenant's rows in [tables].
+ * A tenancy whose records are created as they are given, and deleted whenever asked.
  */
-inline fun <reified Record : Identified<TenantId>> Tenancy(infra: AppInfra, tables: Set<TableName>): Tenancy<Unit, Record, Record> =
-    Tenancy(infra, Record::class, tables, recordItself(), deleteAlways())
+inline fun <reified Record : Identified<TenantId>> Tenancy(infra: AppInfra): Tenancy<Unit, Record, Record> =
+    Tenancy(infra, Record::class, recordItself(Record::class), deleteAlways())
 
 /**
- * A tenancy whose tenants are created by the app's operation, and deleted when its delete operation allows. A delete removes the tenant's rows in [tables].
+ * A tenancy whose tenants are created by the app's operation, and deleted when its delete operation allows.
  */
 inline fun <Actor, Input, reified Record : Identified<TenantId>> Tenancy(
     infra: AppInfra,
-    tables: Set<TableName>,
     create: Operation<Actor, Input, Record>,
     delete: Operation<Actor, Unit, Unit> = deleteAlways(),
-): Tenancy<Actor, Input, Record> = Tenancy(infra, Record::class, tables, create, delete)
+): Tenancy<Actor, Input, Record> = Tenancy(infra, Record::class, create, delete)
 
 fun <Record : Identified<TenantId>> Tenancy<Unit, Record, Record>.create(record: Record) = create(record.id, Unit, record)
 
 fun <Record : Identified<TenantId>> Tenancy<Unit, Record, Record>.delete(tenant: TenantId) = delete(tenant, Unit)
 
 @PublishedApi
-internal fun <Record : Any> recordItself() = Operation<Unit, Record, Record>(OperationName.of("create"), { null }, { _, _, record -> Changes.of(emptySet(), record) })
+internal fun <Record : Identified<TenantId>> recordItself(type: KClass<Record>) = Operation<Unit, Record, Record>(OperationName.of("create"), { null }) { tracker, _, record ->
+    tracker.tables.record(type).insert(record)
+    Changes.of(emptySet(), record)
+}
 
 @PublishedApi
 internal fun <Actor> deleteAlways() = Operation<Actor, Unit, Unit>(OperationName.of("delete"), { null }, { _, _, _ -> Changes.of(emptySet(), Unit) })
 
 private class TenantRecords<Record : Identified<TenantId>>(type: KClass<Record>) :
-    Feature<Table<TenantId, Record>, Unit>({ tables -> tables(Tenants.TABLE, type) }) {
+    Feature<Table<TenantId, Record>, Unit>({ tables -> tables.record(type) }) {
     val record by state { records -> records.first() }
 }
-
-private fun <Record : Identified<TenantId>> Table<TenantId, Record>.keep(record: Record) {
-    if (get(record.id) != null) throw Refused(Rejected(FieldName.of("tenant"), "${record.id} already exists"))
-    insert(record)
-}
-
-private data class Unread(override val id: TenantId) : Identified<TenantId>

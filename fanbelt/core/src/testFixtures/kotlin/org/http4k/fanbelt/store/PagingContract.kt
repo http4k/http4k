@@ -14,12 +14,10 @@ import java.time.LocalDateTime
 abstract class PagingContract {
     abstract val storage: DocumentStorage
 
-    private fun newTenant() = TenantId.of("t-${System.nanoTime()}")
-
     private fun <R> on(tenant: TenantId, block: (Table<RowId, Note>) -> R) = storage.write { block(it.tenantTables(tenant)(notes)) }
 
     open fun seeded(): TenantId {
-        val tenant = newTenant()
+        val tenant = storage.newTenant()
         on(tenant) { table ->
             (1..7).forEach { table.insert(Note(RowId.of("n$it"), if (it % 2 == 0) "even" else "odd", if (it == 7) null else "a${it % 3}", it)) }
         }
@@ -31,7 +29,7 @@ abstract class PagingContract {
         val tenant = seeded()
         assertThat({ on(tenant) { it.insert(Note(RowId.of("n1"), "odd", null, 99)) } }, throws<Exception>())
         assertThat(on(tenant) { it.page().items.size }, equalTo(7))
-        on(newTenant()) { it.insert(Note(RowId.of("n1"), "odd", null, 1)) }
+        on(storage.newTenant()) { it.insert(Note(RowId.of("n1"), "odd", null, 1)) }
     }
 
     @Test
@@ -48,7 +46,7 @@ abstract class PagingContract {
 
     @Test
     fun `an id can be as long as its value type allows`() {
-        val tenant = newTenant()
+        val tenant = storage.newTenant()
         val long = RowId.of("n".repeat(1000))
 
         on(tenant) { it.insert(Note(long, "odd", null, 1)) }
@@ -58,7 +56,7 @@ abstract class PagingContract {
 
     @Test
     fun `ids that print alike are still different rows`() {
-        val tenant = newTenant()
+        val tenant = storage.newTenant()
         storage.write { tenants ->
             val table = tenants.tenantTables(tenant)<Hushed, Whisper>(whispers)
             table.insert(Whisper(Hushed.of("a"), "first"))
@@ -114,7 +112,7 @@ abstract class PagingContract {
         val tenant = seeded()
         assertThat(on(tenant) { it.count() }, equalTo(7))
         assertThat(on(tenant) { it.count(Note::topic eq "odd") }, equalTo(4))
-        assertThat(on(newTenant()) { it.count() }, equalTo(0))
+        assertThat(on(storage.newTenant()) { it.count() }, equalTo(0))
     }
 
     @Test
@@ -129,7 +127,7 @@ abstract class PagingContract {
 
     @Test
     fun `pages ordered by a time field are in time order, whatever its fraction`() {
-        val tenant = newTenant()
+        val tenant = storage.newTenant()
         val second = Instant.parse("2026-11-21T10:00:00Z")
         on(tenant) { table ->
             table.insert(Note(RowId.of("later"), "x", null, 1, at = second.plusSeconds(1)))
@@ -145,7 +143,7 @@ abstract class PagingContract {
 
     @Test
     fun `pages ordered by a value type wrapping a time are in time order`() {
-        val tenant = newTenant()
+        val tenant = storage.newTenant()
         val second = Instant.parse("2026-11-21T10:00:00Z")
         storage.write { tenants ->
             val table = tenants.tenantTables(tenant)<RowId, Stamped>(stamped)
@@ -159,7 +157,7 @@ abstract class PagingContract {
 
     @Test
     fun `text sorts and compares by code point, so upper case comes before lower`() {
-        val tenant = newTenant()
+        val tenant = storage.newTenant()
         on(tenant) { table -> listOf("apple", "Zebra", "banana").forEachIndexed { i, author -> table.insert(Note(RowId.of("n$i"), "t", author, i)) } }
 
         assertThat(on(tenant) { it.page(order = ascending(Note::author)).map { note -> note.author } }, equalTo(listOf<String?>("Zebra", "apple", "banana")))
@@ -176,7 +174,7 @@ abstract class PagingContract {
 
     @Test
     fun `filters can match a range of times, whatever their fraction, and never match a missing one`() {
-        val tenant = newTenant()
+        val tenant = storage.newTenant()
         val second = Instant.parse("2026-11-21T10:00:00Z")
         on(tenant) { table ->
             table.insert(Note(RowId.of("whole"), "x", null, 1, at = second))
@@ -193,7 +191,7 @@ abstract class PagingContract {
 
     @Test
     fun `filters can match a range of value types wrapping a time`() {
-        val tenant = newTenant()
+        val tenant = storage.newTenant()
         val second = Instant.parse("2026-11-21T10:00:00Z")
         storage.write { tenants ->
             val table = tenants.tenantTables(tenant)<RowId, Stamped>(stamped)
@@ -207,7 +205,7 @@ abstract class PagingContract {
 
     @Test
     fun `filters can match a range of dates`() {
-        val tenant = newTenant()
+        val tenant = storage.newTenant()
         val day = LocalDate.parse("2026-11-21")
         on(tenant) { table -> (0L..3L).forEach { table.insert(Note(RowId.of("d$it"), "x", null, it.toInt(), day = day.plusDays(it))) } }
 
@@ -224,7 +222,7 @@ abstract class PagingContract {
 
     @Test
     fun `dates and local times are in time order`() {
-        val tenant = newTenant()
+        val tenant = storage.newTenant()
         val minute = LocalDateTime.parse("2026-11-21T10:00")
         on(tenant) { table ->
             table.insert(Note(RowId.of("half"), "x", null, 1, day = minute.toLocalDate().plusDays(1), local = minute.plusNanos(500_000_000)))
@@ -238,7 +236,7 @@ abstract class PagingContract {
 
     @Test
     fun `a read that tries to write fails, and writes nothing`() {
-        val tenant = newTenant()
+        val tenant = storage.newTenant()
 
         assertThat({ storage.read { it.tenantTables(tenant)<RowId, Note>(notes).insert(Note(RowId.of("n1"), "x", null, 1)) } }, throws<Exception>())
         assertThat(on(tenant) { it.count() }, equalTo(0))
@@ -277,13 +275,13 @@ abstract class PagingContract {
         val everything = on(tenant) { it.page() }
         assertThat(everything.map(Note::id), equalTo((1..7).map { RowId.of("n$it") }))
         assertThat(everything.next, absent())
-        assertThat(on(newTenant()) { it.page().items }, equalTo(emptyList<Note>()))
+        assertThat(on(storage.newTenant()) { it.page().items }, equalTo(emptyList<Note>()))
     }
 
     @Test
     fun `a write belongs to one tenant, though a read can see several`() {
-        val one = newTenant()
-        val two = newTenant()
+        val one = storage.newTenant()
+        val two = storage.newTenant()
 
         assertThat({
             storage.write { tenants ->
@@ -359,7 +357,7 @@ abstract class PagingContract {
 
     @Test
     fun `a field named in any script filters and orders like any other`() {
-        val tenant = newTenant()
+        val tenant = storage.newTenant()
         val named = { block: (Table<RowId, Named>) -> Any? -> storage.write { block(it.tenantTables(tenant)<RowId, Named>(notes)) } }
         named { table -> listOf("b" to 2, "a" to 1, "c" to 3).forEach { (text, n) -> table.insert(Named(RowId.of("q$n"), text, Tag(text, n))) } }
 

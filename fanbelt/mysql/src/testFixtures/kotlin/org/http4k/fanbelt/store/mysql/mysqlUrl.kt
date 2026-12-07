@@ -22,6 +22,6 @@ val mysqlUrl: String by lazy {
 private fun provision(url: String) = DriverManager.getConnection(url).use { connection ->
     val tables = listOf(notes, listed, tagged, stamped, whispers)
     connection.createStatement().use { statement ->
-        (tables.flatMap(MySqlSchema::documents) + MySqlSchema.tenants() + MySqlSchema.jobs() + MySqlSchema.presence() + MySqlSchema.locks()).forEach(statement::execute)
+        (MySqlSchema.tenants() + tables.flatMap(MySqlSchema::documents) + MySqlSchema.jobs() + MySqlSchema.presence() + MySqlSchema.locks()).forEach(statement::execute)
     }
 }

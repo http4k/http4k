@@ -36,5 +36,5 @@ fun main() {
 }
 
 private fun dataSource() = HikariDataSource(HikariConfig().apply { jdbcUrl = POSTGRES_URL }).apply {
-    connection.use { connection -> connection.createStatement().use { statement -> (SPACE_TABLES.flatMap(PostgresSchema::documents) + PostgresSchema.tenants() + PostgresSchema.jobs()).forEach(statement::execute) } }
+    connection.use { connection -> connection.createStatement().use { statement -> (PostgresSchema.tenants() + SPACE_TABLES.flatMap(PostgresSchema::documents) + PostgresSchema.jobs()).forEach(statement::execute) } }
 }

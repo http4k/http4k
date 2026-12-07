@@ -40,7 +40,7 @@ fun GreetingApp(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime)
 
 data class Board(override val id: TenantId) : Identified<TenantId>
 
-fun Boards(infra: AppInfra) = Tenancy<Board>(infra, setOf(GREETINGS))
+fun Boards(infra: AppInfra) = Tenancy<Board>(infra)
 
 fun personCookie(name: PersonName) = Cookie("person", name.value, path = "/")
 

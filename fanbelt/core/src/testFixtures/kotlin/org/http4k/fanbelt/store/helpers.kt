@@ -7,6 +7,7 @@ import dev.forkhandles.values.Maskers.hidden
 import dev.forkhandles.values.NonBlankStringValueFactory
 import dev.forkhandles.values.StringValue
 import dev.forkhandles.values.StringValueFactory
+import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.format.ConfigurableMoshi
 import org.http4k.format.standardConfig
@@ -60,4 +61,14 @@ val whispers = TableName.of("whispers")
 
 data class Opened(override val id: TenantId, val name: String) : Identified<TenantId>
 
-object PagingJson : ConfigurableMoshi(standardConfig().value(Stamp).value(Moment).value(Hushed).value(RowId).value(TenantId).done())
+/**
+ * Keeps a record for [tenant], so that it exists and its rows can be written.
+ */
+fun DocumentStorage.recordTenant(tenant: TenantId) = write { it.globalTables().tenants(Opened::class).insert(Opened(tenant, tenant.value)) }
+
+/**
+ * A new tenant that exists.
+ */
+fun DocumentStorage.newTenant(name: String = "t") = TenantId.of("$name-${System.nanoTime()}").also(::recordTenant)
+
+object PagingJson : ConfigurableMoshi(standardConfig().value(Stamp).value(Moment).value(Hushed).value(RowId).value(TenantId).value(Topic).done())

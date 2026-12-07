@@ -3,6 +3,7 @@ package org.http4k.fanbelt.store
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.http4k.fanbelt.tenancy.TenantId
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
@@ -19,6 +20,11 @@ abstract class SqlWritesContract(private val sql: SqlTestDatabase) {
     private val storage by lazy { storage(sql.dataSource(), sql.database) }
     private val acme = TenantId.of("acme-${System.nanoTime()}")
     private val globex = TenantId.of("globex-${System.nanoTime()}")
+
+    @BeforeEach
+    fun tenantsExist() {
+        listOf(acme, globex).forEach(storage::recordTenant)
+    }
 
     @Test
     fun `concurrent writes to one tenant queue rather than retry, and none is lost`() {

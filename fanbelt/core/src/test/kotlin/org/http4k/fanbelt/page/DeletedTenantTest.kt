@@ -23,6 +23,7 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.state.DerivedState
+import org.http4k.fanbelt.store.record
 import org.http4k.fanbelt.tenancy.Tenancy
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.Workspace
@@ -87,8 +88,7 @@ class DeletedTenantTest {
     fun `a delete the app rejects leaves the tenant's pages open`() {
         val refusing = Tenancy<Unit, Unit, Company>(
             infra,
-            emptySet(),
-            Operation(OperationName.of("create"), { null }) { _, _, _ -> Changes.of(emptySet(), Company(TenantId.of("initech"))) },
+            Operation(OperationName.of("create"), { null }) { tracker, _, _ -> Changes.of(emptySet(), Company(TenantId.of("initech")).also(tracker.tables.record(Company::class)::insert)) },
             Operation(OperationName.of("close"), { null }) { _, _, _ -> Rejected(FieldName.of("company"), "Not today") },
         )
         val initech = TenantId.of("initech")

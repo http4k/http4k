@@ -18,6 +18,6 @@ data class Space(override val id: TenantId, val createdAt: Instant) : Identified
 /**
  * Every space, with the tables a space's rows are in.
  */
-fun Spaces(infra: AppInfra) = Tenancy<Space>(infra, SPACE_TABLES)
+fun Spaces(infra: AppInfra) = Tenancy<Space>(infra)
 
 val SPACE_TABLES = setOf(GridTables.CELLS, BuildLog.BUILDS, Noticeboard.NOTES, Rooms.ROOMS, Rooms.LINES, Rooms.SEEN)

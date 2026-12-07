@@ -16,12 +16,14 @@ import org.http4k.fanbelt.infrastructure.VirtualThreadScheduler
 import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.SqlDatabase
 import org.http4k.fanbelt.store.SqlTestDatabase
+import org.http4k.fanbelt.store.recordTenant
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.withFanbeltMappings
 import org.http4k.format.AutoMarshallingJson
 import org.http4k.format.ConfigurableMoshi
 import org.http4k.format.standardConfig
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.sql.DataSource
@@ -51,6 +53,11 @@ abstract class SqlJobsContract(private val sql: SqlTestDatabase) {
     private val acme = TenantId.of("acme-${System.nanoTime()}")
     private val globex = TenantId.of("globex-${System.nanoTime()}")
     private val orders = Orders(JobName.of("charge-${System.nanoTime()}"))
+
+    @BeforeEach
+    fun tenantsExist() {
+        storage(dataSource, sql.database, {}, JobsJson).let { storage -> listOf(acme, globex).forEach(storage::recordTenant) }
+    }
 
     @AfterEach
     fun stop() {

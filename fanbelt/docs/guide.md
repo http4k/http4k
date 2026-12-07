@@ -667,7 +667,7 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
 
 - **`AppRuntime`** is everything with side effects: the clock, randomness, the scheduler, the events sink and outbound HTTP. Tests pass a `TestRuntime`.
 - **`AppInfra`** is storage, the bus and presence, shared by every feature; each defaults to in memory.
-- **`workspace.routes(…)`** mounts a theatre's pages and routes under `/theatres/{theatre}`. `Theatres(infra, boxOffice)` is `Tenancy(infra, BoxOfficeTables.all, boxOffice.open)`: a theatre exists once `open` has run in it and given the theatre's record, and a delete clears its rows in those tables. `App` creates none.
+- **`workspace.routes(…)`** mounts a theatre's pages and routes under `/theatres/{theatre}`. `Theatres(infra, boxOffice)` is `Tenancy(infra, boxOffice.open)`: a theatre exists once `open` has run in it and kept the theatre's record, which `BoxOffice.open` inserts before the theatre's shows, and a delete removes the record and every row of the theatre's. `App` creates none.
 - **`Node`** is the handler, plus everything with background work (the bus, presence, `Jobs`), in start order. `node.asServer(…).start()` starts them, then serves; `stop()` reverses it.
 - **The wrapping is yours.** Compression, an event per request, the viewer cookie, auth and health checks are ordinary http4k filters around it.
 

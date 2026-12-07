@@ -8,6 +8,7 @@ import com.zaxxer.hikari.HikariDataSource
 import org.http4k.events.Event
 import org.http4k.events.Events
 import org.http4k.fanbelt.tenancy.TenantId
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Proxy
@@ -23,6 +24,11 @@ abstract class SqlTenantContract(private val sql: SqlTestDatabase) {
     abstract fun storage(dataSource: DataSource, database: SqlDatabase, events: Events): DocumentStorage
 
     private val acme = TenantId.of("acme-${System.nanoTime()}")
+
+    @BeforeEach
+    fun acmeExists() {
+        storage(sql.dataSource(), sql.database) {}.recordTenant(acme)
+    }
 
     @Test
     fun `the tenant is cleared when the transaction commits`() {

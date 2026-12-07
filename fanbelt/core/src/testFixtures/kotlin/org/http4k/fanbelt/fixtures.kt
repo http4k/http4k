@@ -25,7 +25,7 @@ data class Company(override val id: TenantId) : Identified<TenantId>
 /**
  * A tenancy in which every named tenant is created.
  */
-fun companies(infra: AppInfra, vararg tenants: TenantId) = Tenancy<Company>(infra, emptySet()).apply { tenants.forEach { create(Company(it)) } }
+fun companies(infra: AppInfra, vararg tenants: TenantId) = Tenancy<Company>(infra).apply { tenants.forEach { create(Company(it)) } }
 
 fun acmeWorkspace(infra: AppInfra) = Workspace(companies(infra, acme), "/", { acme }, { Uri.of("/") })
 

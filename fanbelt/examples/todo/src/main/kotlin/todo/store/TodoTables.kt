@@ -11,6 +11,5 @@ class TodoTables(tables: Tables) {
 
     companion object {
         val TODOS = TableName.of("todos")
-        val all = setOf(TODOS)
     }
 }

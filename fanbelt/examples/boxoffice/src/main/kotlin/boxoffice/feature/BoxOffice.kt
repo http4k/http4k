@@ -16,8 +16,9 @@ import java.util.Random
 
 class BoxOffice(private val tables: BoxOfficeTables, private val clock: Clock, private val random: Random) {
     fun open(opening: Opening): Theatre {
+        val theatre = Theatre(opening.theatre, clock.instant()).also(tables.theatre::insert)
         opening.shows.forEach { (title, layout) -> tables.shows.insert(Show(ShowId.random(random), title, layout)) }
-        return Theatre(opening.theatre, clock.instant())
+        return theatre
     }
 
     fun shows() = tables.shows.page().items

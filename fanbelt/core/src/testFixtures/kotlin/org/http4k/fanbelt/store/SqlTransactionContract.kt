@@ -5,6 +5,7 @@ import com.natpryce.hamkrest.equalTo
 import com.natpryce.hamkrest.throws
 import org.http4k.events.Events
 import org.http4k.fanbelt.tenancy.TenantId
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.sql.SQLException
 import javax.sql.DataSource
@@ -18,6 +19,11 @@ abstract class SqlTransactionContract(private val sql: SqlTestDatabase) {
 
     private val acme = TenantId.of("acme-${System.nanoTime()}")
     private val storage by lazy { storage(sql.dataSource(), sql.database) {} }
+
+    @BeforeEach
+    fun tenantsExist() {
+        storage.recordTenant(acme)
+    }
 
     @Test
     fun `a read can't write, even through SQL`() {
