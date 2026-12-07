@@ -19,7 +19,7 @@ import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.Tables
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.Acts
-import org.http4k.fanbelt.tenancy.Creation
+import org.http4k.fanbelt.tenancy.Creating
 import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.Tenant
 import org.http4k.fanbelt.tenancy.TenantId
@@ -136,7 +136,7 @@ class TestTenant(private val infra: AppInfra, tenant: TenantId = ACME) : Acts() 
  */
 fun <Actor, Input> TestTenant(
     runtime: TestRuntime,
-    creation: Creation<Actor, Input>,
+    creation: Creating<Actor, Input>,
     actor: Actor,
     input: Input,
     storage: (AppRuntime) -> DocumentStorage = { InMemoryDocumentStorage() },
@@ -147,7 +147,7 @@ fun <Actor, Input> TestTenant(
  */
 fun <Input> TestTenant(
     runtime: TestRuntime,
-    creation: Creation<Unit, Input>,
+    creation: Creating<Unit, Input>,
     input: Input,
     storage: (AppRuntime) -> DocumentStorage = { InMemoryDocumentStorage() },
 ) = TestTenant(runtime, creation, Unit, input, storage)

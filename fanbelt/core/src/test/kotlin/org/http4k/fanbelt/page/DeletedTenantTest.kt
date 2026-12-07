@@ -15,8 +15,6 @@ import org.http4k.fanbelt.feature.Access
 import org.http4k.fanbelt.feature.ActorKey
 import org.http4k.fanbelt.feature.Allowed
 import org.http4k.fanbelt.feature.Changes
-import org.http4k.fanbelt.feature.Operation
-import org.http4k.fanbelt.feature.OperationName
 import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime

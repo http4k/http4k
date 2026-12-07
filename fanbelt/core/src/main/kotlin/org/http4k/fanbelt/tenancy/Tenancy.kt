@@ -89,7 +89,7 @@ abstract class Tenancy<Domain, Actor : Any>(private val domain: (Tables) -> Doma
         found: (Tracker, Actor, Input) -> Found,
         decide: (Domain, Actor, Input, Found) -> Outcome<*>,
     ) = declared { name ->
-        Creation(Operation<Actor, Input, Tenant>(OperationName.of(name), key) { tracker, actor, input ->
+        Creating(Operation<Actor, Input, Tenant>(OperationName.of(name), key) { tracker, actor, input ->
             val allowed = found(tracker, actor, input)
             val tenants = tracker.tables.tenants()
             if (tenants.get(tracker.tenant) != null) return@Operation Rejected(FieldName.of("tenant"), "${tracker.tenant} already exists")
@@ -104,7 +104,7 @@ abstract class Tenancy<Domain, Actor : Any>(private val domain: (Tables) -> Doma
     }
 
     private fun <Found> deleting(found: (Tracker, Actor) -> Found, decide: (Domain, Actor, Found) -> Access<Unit>) = declared { name ->
-        Deletion(Operation<Actor, Unit, Unit>(OperationName.of(name), { null }) { tracker, actor, _ ->
+        Deleting(Operation<Actor, Unit, Unit>(OperationName.of(name), { null }) { tracker, actor, _ ->
             val allowed = found(tracker, actor)
             val tenants = tracker.tables.tenants()
             if (tenants.get(tracker.tenant) == null) return@Operation Rejected(FieldName.of("tenant"), "${tracker.tenant} doesn't exist")
@@ -121,12 +121,12 @@ abstract class Tenancy<Domain, Actor : Any>(private val domain: (Tables) -> Doma
 /**
  * A way to create a tenant, declared on a tenancy: `infra.create(creation, tenant, actor, input)` runs it.
  */
-class Creation<Actor, Input> internal constructor(internal val operation: Operation<Actor, Input, Tenant>)
+class Creating<Actor, Input> internal constructor(internal val operation: Operation<Actor, Input, Tenant>)
 
 /**
  * A way to delete a tenant, declared on a tenancy: `infra.delete(deletion, tenant, actor)` runs it.
  */
-class Deletion<Actor> internal constructor(internal val operation: Operation<Actor, Unit, Unit>)
+class Deleting<Actor> internal constructor(internal val operation: Operation<Actor, Unit, Unit>)
 
 /**
  * A tenancy with nothing to do as a tenant comes or goes: `infra.create(PlainTenancy.create, tenant)` and `infra.delete(PlainTenancy.delete, tenant)`.

@@ -9,7 +9,6 @@ import dev.forkhandles.values.StringValue
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Denied
 import org.http4k.fanbelt.feature.Feature
-import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.store.Identified
 import org.http4k.fanbelt.store.Table
 import org.http4k.fanbelt.store.TableName
