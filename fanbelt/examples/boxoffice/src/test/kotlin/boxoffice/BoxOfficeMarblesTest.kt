@@ -7,7 +7,6 @@ import boxoffice.domain.Shopper
 import boxoffice.store.BoxOfficeTables
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.TestTenant
-import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.fanbelt.testing.visualisation.HtmlMarbles
 import org.http4k.fanbelt.testing.visualisation.MarbleEvents
@@ -17,7 +16,6 @@ import org.http4k.testing.assertApproved
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.extension.RegisterExtension
-import java.util.Random
 
 @ExtendWith(ApprovalTest::class)
 class BoxOfficeMarblesTest {
@@ -29,9 +27,7 @@ class BoxOfficeMarblesTest {
 
     @Test
     fun `two fans go for the same seat, while a fan of another theatre takes it at theirs`(approver: Approver) {
-        listOf("nyc" to 1L, "la" to 2L).forEach { (theatre, seed) ->
-            openTheatre(driver.infra, TestRuntime(scheduler), Random(seed), theatre, SHOW to Layout(rows = 8, seatsPerRow = 12))
-        }
+        listOf("nyc", "la").forEach { openTheatre(driver.infra, it, SHOW to Layout(rows = 8, seatsPerRow = 12)) }
         val ann = driver.fan("ann", "nyc")
         val bob = driver.fan("bob", "nyc")
         val charles = driver.fan("charles", "la")

@@ -34,7 +34,7 @@ class ChannelMembersTest {
     private val acme = TenantId.of("acme")
 
     init {
-        createTeam(infra, runtime, acme, ChannelName.of("general"))
+        createTeam(infra, acme, ChannelName.of("general"))
     }
 
     private val tenant = TestTenant(infra, acme)

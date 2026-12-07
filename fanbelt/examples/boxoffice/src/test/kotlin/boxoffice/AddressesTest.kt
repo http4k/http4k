@@ -18,7 +18,6 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.junit.jupiter.api.Test
-import java.util.Random
 import java.util.UUID
 
 class AddressesTest {
@@ -28,7 +27,7 @@ class AddressesTest {
     private val http = { request: Request -> stranger(request.cookie(viewerCookie(viewerNamed("ann")))) }
 
     init {
-        openTheatre(infra, runtime, Random(1), "acme", SHOW to Layout(rows = 8, seatsPerRow = 12))
+        openTheatre(infra, "acme", SHOW to Layout(rows = 8, seatsPerRow = 12))
     }
 
     @Test

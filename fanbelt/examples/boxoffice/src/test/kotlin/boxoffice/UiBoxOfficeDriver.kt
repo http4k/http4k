@@ -22,7 +22,6 @@ import org.http4k.testing.RecordingEvents
 import org.http4k.testing.toHttpHandler
 import org.openqa.selenium.By
 import java.time.Duration
-import java.util.Random
 
 class UiBoxOfficeDriver(
     private val scheduler: TestScheduler = TestScheduler(),
@@ -35,7 +34,7 @@ class UiBoxOfficeDriver(
 
     init {
         node.start()
-        openTheatre(infra, runtime, Random(1), "acme", SHOW to Layout(rows = 8, seatsPerRow = 12))
+        openTheatre(infra, "acme", SHOW to Layout(rows = 8, seatsPerRow = 12))
     }
 
     override fun fan(name: String): Fan = fan(name, "acme")

@@ -7,12 +7,12 @@ import boxoffice.domain.ShowTitle
 import boxoffice.feature.BoxOfficeFeature
 import boxoffice.feature.Theatres
 import org.http4k.fanbelt.infrastructure.AppInfra
-import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.tenancy.TenantId
-import java.util.Random
 
-fun openTheatre(infra: AppInfra, runtime: AppRuntime, random: Random, theatre: String, vararg shows: Pair<ShowTitle, Layout>) {
-    val id = TenantId.of(theatre)
-    Theatres(BoxOfficeFeature(runtime.clock, random)).open(infra, id, Actor.System, Opening(mapOf(*shows)))
+fun openTheatre(infra: AppInfra, theatre: String, vararg shows: Pair<ShowTitle, Layout>) {
+    Theatres(BoxOfficeFeature(infra.runtime.clock, infra.runtime.random)).open(
+        infra,
+        TenantId.of(theatre), Actor.System, Opening(mapOf(*shows))
+    )
 }
 

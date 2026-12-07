@@ -44,7 +44,7 @@ class UiChatDriver(private val storage: DocumentStorage = InMemoryDocumentStorag
 
     init {
         node.start()
-        createTeam(infra, runtime, TenantId.of("acme"), general, ChannelName.of("random"))
+        createTeam(infra, TenantId.of("acme"), general, ChannelName.of("random"))
         tenant = TestTenant(infra, TenantId.of("acme"))
     }
 

@@ -40,7 +40,7 @@ class ReadMarksTest {
         val ann = Viewer(viewerNamed("ann"))
         val bob = Viewer(viewerNamed("bob"))
         val general = ChannelName.of("general")
-        createTeam(infra, runtime, scope.tenant, general, ChannelName.of("random"))
+        createTeam(infra, scope.tenant, general, ChannelName.of("random"))
         scope.open(chat.enter, ann, general).close()
         scope.open(chat.enter, bob, general).close()
         runtime.scheduler.runUntilIdle()

@@ -59,7 +59,7 @@ class PlaywrightChatDriver(private val storage: DocumentStorage = InMemoryDocume
 
     init {
         server.start()
-        createTeam(infra, runtime, TenantId.of("acme"), general, ChannelName.of("random"))
+        createTeam(infra, TenantId.of("acme"), general, ChannelName.of("random"))
         tenant = TestTenant(infra, TenantId.of("acme"))
         browser = Http4kBrowser(playwright.chromium().launch(), server.uri())
     }

@@ -26,7 +26,6 @@ import org.http4k.util.PortBasedTest
 import org.junit.jupiter.api.AfterEach
 import java.time.Duration
 import java.time.Instant
-import java.util.Random
 
 class PlaywrightBoxOfficeDriver(private val storage: DocumentStorage = InMemoryDocumentStorage()) : BoxOfficeDriver, AutoCloseable {
     private val scheduler = TestScheduler(Instant.now())
@@ -41,7 +40,7 @@ class PlaywrightBoxOfficeDriver(private val storage: DocumentStorage = InMemoryD
 
     init {
         server.start()
-        openTheatre(infra, runtime, Random(1), "acme", SHOW to Layout(rows = 8, seatsPerRow = 12))
+        openTheatre(infra, "acme", SHOW to Layout(rows = 8, seatsPerRow = 12))
         browser = Http4kBrowser(playwright.chromium().launch(), server.uri())
     }
 

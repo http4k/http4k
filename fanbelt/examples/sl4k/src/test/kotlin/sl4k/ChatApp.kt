@@ -37,7 +37,7 @@ class ChatApp(sites: HttpHandler = fakeSites) {
     val http = node.handler.toHttpHandler()
 
     init {
-        createTeam(infra, runtime, acme, ChannelName.of("general"))
+        createTeam(infra, acme, ChannelName.of("general"))
     }
 
     val tenant = TestTenant(infra, acme)

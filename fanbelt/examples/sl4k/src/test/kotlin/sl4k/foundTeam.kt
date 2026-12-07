@@ -1,7 +1,6 @@
 package sl4k
 
 import org.http4k.fanbelt.infrastructure.AppInfra
-import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.fanbelt.testing.TestTenant
@@ -13,8 +12,8 @@ import sl4k.feature.Teams
 /**
  * Founds a team on the infra an app runs on.
  */
-fun createTeam(infra: AppInfra, runtime: AppRuntime, team: TenantId, vararg channels: ChannelName) {
-    Teams(runtime).create(infra, team, Founding(channels.toList()))
+fun createTeam(infra: AppInfra, team: TenantId, vararg channels: ChannelName) {
+    Teams(infra.runtime).create(infra, team, Founding(channels.toList()))
 }
 
 /**
