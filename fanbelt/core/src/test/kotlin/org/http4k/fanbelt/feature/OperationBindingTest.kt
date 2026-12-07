@@ -1,15 +1,18 @@
 package org.http4k.fanbelt.feature
 
 import com.natpryce.hamkrest.assertion.assertThat
+import com.natpryce.hamkrest.containsSubstring
 import com.natpryce.hamkrest.equalTo
 import org.http4k.core.Method.POST
 import org.http4k.core.Request
 import org.http4k.core.Status.Companion.ACCEPTED
 import org.http4k.core.Status.Companion.BAD_REQUEST
+import org.http4k.core.Uri
 import org.http4k.fanbelt.acmeWorkspace
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.input.FieldName
+import org.http4k.fanbelt.input.GoTo
 import org.http4k.fanbelt.input.Statuses
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.lens.Path
@@ -91,5 +94,22 @@ class OperationBindingTest {
 
         assertThat(app(Request(POST, "/add/3")).status, equalTo(ACCEPTED))
         assertThat(app(Request(POST, "/add/-1")).let { it.status to it.bodyString() }, equalTo(BAD_REQUEST to "Count up"))
+    }
+
+    @Test
+    fun `an accepted operation puts the signals it resets back to their defaults, and clears the errors shown`() {
+        val app = routes("/add" bind POST to workspace.execute(Counter.add, reset = setOf(Signals::note)) { signals: Signals -> signals.note.length })
+
+        val body = app(Request(POST, "/add").body("""{"note":"abc","errors":{"n":"Count up"}}""")).bodyString()
+
+        assertThat(body, containsSubstring("""{"note":"","errors":{"n":""}}"""))
+    }
+
+    @Test
+    fun `an operation bound with GoTo sends the browser where its result says, and shows a refusal where it is`() {
+        val app = routes("/add/{n}" bind POST to workspace.execute(Counter.add, { }, n, feedback = GoTo { Uri.of("/counted") }) { _: Signals, n -> n })
+
+        assertThat(app(Request(POST, "/add/3").body("{}")).bodyString(), containsSubstring("""window.location.assign("/counted")"""))
+        assertThat(app(Request(POST, "/add/-1").body("{}")).bodyString(), containsSubstring("""{"errors":{"n":"Count up"}}"""))
     }
 }

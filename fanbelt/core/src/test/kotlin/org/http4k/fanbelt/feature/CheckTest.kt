@@ -44,4 +44,29 @@ class CheckTest {
         assertThat(title.check(Title, "  hi  ", "Up to 5 characters"), equalTo(Valid(Title.of("hi"))))
         assertThat(title.check(Title, "   ", "Up to 5 characters"), equalTo(Rejected(mapOf(title to "Up to 5 characters"))))
     }
+
+    @Test
+    fun `two valid checks combine into one value`() {
+        val order = title.check(Title, "Milk", "Too long").zip(quantity.check(Quantity, 2, "1 to 10")) { title, quantity -> "${quantity.value} ${title.value}" }
+
+        assertThat(order, equalTo<Validated<String>>(Valid("2 Milk")))
+    }
+
+    @Test
+    fun `a combined check is refused with each field's error`() {
+        val tooLong = title.check(Title, "Bananas", "Too long")
+        val tooMany = quantity.check(Quantity, 11, "1 to 10")
+        val fine = quantity.check(Quantity, 2, "1 to 10")
+
+        assertThat(tooLong.zip(fine) { _, _ -> }, equalTo<Validated<Unit>>(Rejected(title, "Too long")))
+        assertThat(tooLong.zip(tooMany) { _, _ -> }, equalTo<Validated<Unit>>(Rejected(mapOf(title to "Too long", quantity to "1 to 10"))))
+    }
+
+    @Test
+    fun `orElse hands back the value, or the refusal to return`() {
+        fun named(raw: String): Outcome<String> = Changes.of(emptySet(), title.check(Title, raw, "Too long").orElse { return it }.value)
+
+        assertThat(named("Milk"), equalTo<Outcome<String>>(Changes.of(emptySet(), "Milk")))
+        assertThat(named("Bananas"), equalTo<Outcome<String>>(Rejected(title, "Too long")))
+    }
 }

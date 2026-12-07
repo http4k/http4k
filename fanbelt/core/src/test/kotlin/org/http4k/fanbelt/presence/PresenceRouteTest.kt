@@ -38,9 +38,19 @@ class PresenceRouteTest {
         companion object : NonBlankStringValueFactory<Cell>(::Cell)
     }
 
+    private class Tab private constructor(value: String) : StringValue(value) {
+        companion object : NonBlankStringValueFactory<Tab>(::Tab)
+    }
+
     private object Sheet : Feature<Unit, Unit>({}) {
         val cursor by presence(Who, carrying = Cell)
+
+        val editing by presence(Who, Tab, Cell)
     }
+
+    private val tab = Query.value(Tab).required("tab")
+    private val plan = Tab.of("plan")
+    private val budget = Tab.of("budget")
 
     private val cell = Query.value(Cell).required("cell")
     private val events = CopyOnWriteArrayList<Event>()
@@ -113,5 +123,36 @@ class PresenceRouteTest {
         route(Request(POST, "/cursor").query("cell", "B2"))
 
         assertThat(published, equalTo(emptyList()))
+    }
+
+    @Test
+    fun `a keyed presence carries a value for each key apart`() {
+        listOf(plan, budget).forEach { scope.join(Sheet.editing, alex, it) }
+        val route = workspace.carry(Sheet.editing, { alex }, { tab(it) }) { cell(it) }
+
+        route(Request(POST, "/editing").query("tab", "plan").query("cell", "B2"))
+        route(Request(POST, "/editing").query("tab", "budget").query("cell", "C3"))
+
+        assertThat(scope.read(Sheet.editing, plan)[alex], equalTo(Cell.of("B2")))
+        assertThat(scope.read(Sheet.editing, budget)[alex], equalTo(Cell.of("C3")))
+    }
+
+    @Test
+    fun `a key that doesn't parse is a bad request`() {
+        scope.join(Sheet.editing, alex, plan)
+        val route = workspace.carry(Sheet.editing, { alex }, { tab(it) }) { cell(it) }
+
+        assertThat(route(Request(POST, "/editing").query("cell", "B2")).status, equalTo(BAD_REQUEST))
+    }
+
+    @Test
+    fun `someone carrying a value in a key they aren't present in is refused, and the record names the key`() {
+        scope.join(Sheet.editing, alex, plan)
+        val route = workspace.carry(Sheet.editing, { alex }, { tab(it) }) { cell(it) }
+
+        assertThat(route(Request(POST, "/editing").query("tab", "budget").query("cell", "B2")).status, equalTo(NOT_FOUND))
+
+        assertThat(scope.read(Sheet.editing, budget), equalTo(emptyMap()))
+        assertThat(events.filterIsInstance<CarryRefused>(), equalTo(listOf(CarryRefused(StateName.of("editing"), alex, budget))))
     }
 }

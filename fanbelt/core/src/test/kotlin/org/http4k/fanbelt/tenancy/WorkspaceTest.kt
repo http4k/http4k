@@ -29,6 +29,7 @@ class WorkspaceTest {
         poly(
             routes(
                 "/" bind GET to { request -> Response(OK).body(workspace.scope(request).tenant.value) },
+                "/home" bind GET to { request -> Response(OK).body(workspace.uri(request).toString()) },
                 "/todos" bind POST to { Response(OK) },
             ),
             "/" bind sse { it.close() },
@@ -64,5 +65,10 @@ class WorkspaceTest {
     @Test
     fun `the tenant's root is built from the template`() {
         assertThat(workspace.uri(TenantId.of("acme")), equalTo(Uri.of("/lists/acme/")))
+    }
+
+    @Test
+    fun `a request's tenant root is built from the template too`() {
+        assertThat(http(Request(GET, "/lists/acme/home")).bodyString(), equalTo("/lists/acme/"))
     }
 }
