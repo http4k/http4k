@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test
 class SeatsTest {
     private val runtime = TestRuntime()
     private val boxOffice = BoxOfficeFeature(runtime.clock, runtime.random)
-    private val tenant = TestTenant(runtime, Theatres(boxOffice).open, Actor.System, Opening(mapOf(SHOW to Layout(rows = 2, seatsPerRow = 3))))
+    private val tenant = TestTenant(runtime).apply { given(Theatres(boxOffice).open, Actor.System, Opening(mapOf(SHOW to Layout(rows = 2, seatsPerRow = 3)))) }
 
     @Test
     fun `a well-formed seat the show doesn't have can't be reserved`() {

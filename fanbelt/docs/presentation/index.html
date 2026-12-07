@@ -457,6 +457,7 @@ val charge by job(OrderId) { scope, id -&gt;
 val boxOffice = BoxOfficeFeature(tenant.runtime.clock, tenant.runtime.random)
 
 with(tenant) {
+    given(PlainTenancy.create)                                        // the tenant exists from here
     join(boxOffice.watching, bob, show)                               // Bob opens the page
     execute(boxOffice.reserve, Actor.Fan(ann), ShowSeat(show, f12))   // Accepted
     read(boxOffice.seatMap, show)                                     // read as a page watching it would

@@ -11,13 +11,14 @@ import org.http4k.core.Method.POST
 import org.http4k.core.Request
 import org.http4k.core.body.form
 import org.http4k.core.cookie.cookie
+import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.testing.TestTenant
 import org.http4k.fanbelt.testing.Verdict
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.junit.jupiter.api.Test
 
 class NotesTest {
-    private val tenant = TestTenant()
+    private val tenant = TestTenant().apply { given(PlainTenancy.create) }
     private val notes = NotesFeature(tenant.runtime.random)
     private val ann = viewerNamed("ann")
 

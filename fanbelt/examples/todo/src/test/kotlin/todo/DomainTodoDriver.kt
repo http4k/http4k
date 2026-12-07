@@ -1,11 +1,12 @@
 package todo
 
+import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.testing.TestTenant
 import todo.domain.TodoTitle
 import todo.feature.TodoFeature
 
 class DomainTodoDriver : TodoDriver {
-    private val tenant = TestTenant()
+    private val tenant = TestTenant().apply { given(PlainTenancy.create) }
     private val todo = TodoFeature(tenant.runtime.random)
 
     override fun user(name: String): User = DomainUser()

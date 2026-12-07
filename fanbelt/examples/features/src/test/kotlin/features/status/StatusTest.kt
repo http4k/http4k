@@ -6,6 +6,7 @@ import org.http4k.core.Method.GET
 import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
 import org.http4k.core.Status.Companion.SERVICE_UNAVAILABLE
+import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.testing.TestTenant
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.http4k.routing.bind
@@ -20,7 +21,7 @@ class StatusTest {
         says[req.path("tenant")]?.let { Response(OK).body(it) } ?: Response(SERVICE_UNAVAILABLE)
     })
     private val runtime = TestRuntime(http = statusPage)
-    private val tenant = TestTenant(runtime)
+    private val tenant = TestTenant(runtime).apply { given(PlainTenancy.create) }
     private val status = StatusFeature(runtime.http, runtime.clock)
 
     @Test

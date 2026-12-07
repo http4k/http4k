@@ -34,7 +34,7 @@ class PaymentsTest {
             Response(answer)
         })
         val boxOffice = BoxOfficeFeature(runtime.clock, runtime.random)
-        val tenant = TestTenant(runtime, Theatres(boxOffice).open, Actor.System, Opening(mapOf(SHOW to Layout(rows = 8, seatsPerRow = 12))))
+        val tenant = TestTenant(runtime).apply { given(Theatres(boxOffice).open, Actor.System, Opening(mapOf(SHOW to Layout(rows = 8, seatsPerRow = 12)))) }
         val orders = OrdersFeature(boxOffice, tenant.runtime)
 
         init {

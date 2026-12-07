@@ -1,9 +1,10 @@
 package org.http4k.fanbelt.testing.example
 
+import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.testing.TestTenant
 
 class DomainGreetingDriver : GreetingDriver {
-    private val tenant = TestTenant()
+    private val tenant = TestTenant().apply { given(PlainTenancy.create) }
 
     override fun visitor(name: String): Visitor = object : Visitor {
         private val me = PersonName.of(name)

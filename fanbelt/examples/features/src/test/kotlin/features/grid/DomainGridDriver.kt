@@ -3,10 +3,11 @@ package features.grid
 import features.Viewer
 import features.viewerNamed
 import org.http4k.fanbelt.bus.Subscription
+import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.testing.TestTenant
 
 class DomainGridDriver : GridDriver {
-    private val tenant = TestTenant()
+    private val tenant = TestTenant().apply { given(PlainTenancy.create) }
     private val grid = GridFeature()
 
     override fun user(name: String): GridUser = object : GridUser {

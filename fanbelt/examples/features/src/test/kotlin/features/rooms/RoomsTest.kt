@@ -6,12 +6,13 @@ import features.notes.NotesFeature
 import features.notes.Shown
 import features.viewerNamed
 import org.http4k.fanbelt.feature.Hidden
+import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.testing.TestTenant
 import org.http4k.fanbelt.testing.Verdict
 import org.junit.jupiter.api.Test
 
 class RoomsTest {
-    private val tenant = TestTenant()
+    private val tenant = TestTenant().apply { given(PlainTenancy.create) }
     private val notes = NotesFeature(tenant.runtime.random)
     private val announcements = AnnouncementsFeature(notes, tenant.runtime.random)
     private val rooms = RoomsFeature(announcements, tenant.runtime.random)

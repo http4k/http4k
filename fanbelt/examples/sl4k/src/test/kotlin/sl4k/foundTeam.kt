@@ -19,4 +19,4 @@ fun createTeam(infra: AppInfra, team: TenantId, vararg channels: ChannelName) {
 /**
  * A test tenant whose team is created with the channels.
  */
-fun TestTeam(vararg channels: ChannelName, runtime: TestRuntime = TestRuntime()) = TestTenant(runtime, Teams(runtime).create, Founding(channels.toList()))
+fun TestTeam(vararg channels: ChannelName, runtime: TestRuntime = TestRuntime()) = TestTenant(runtime).apply { given(Teams(runtime).create, Founding(channels.toList())) }

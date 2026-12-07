@@ -2,12 +2,9 @@ package org.http4k.fanbelt.testing
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
-import com.natpryce.hamkrest.has
-import com.natpryce.hamkrest.throws
 import dev.forkhandles.values.NonBlankStringValueFactory
 import dev.forkhandles.values.StringValue
 import org.http4k.fanbelt.feature.Changes
-import org.http4k.fanbelt.feature.Denied
 import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.store.Identified
 import org.http4k.fanbelt.store.Table
@@ -19,7 +16,6 @@ import org.http4k.fanbelt.tenancy.Tenancy
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.fanbelt.testing.infrastructure.InMemoryCluster
-import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.junit.jupiter.api.Test
 
 class GivenStorageTest {
@@ -41,8 +37,6 @@ class GivenStorageTest {
             pins.insert(Pin(PinId.of(first)))
             Changes.none()
         }
-
-        val refused by creating { _, _, _: Unit -> Denied }
     }
 
     private val storage = InMemoryDocumentStorage()
@@ -51,7 +45,7 @@ class GivenStorageTest {
 
     @Test
     fun `a test tenant keeps its rows in the storage it's given`() {
-        val tenant = TestTenant { storage }
+        val tenant = TestTenant { storage }.apply { given(PlainTenancy.create) }
 
         tenant.execute(Board.pin, "p1")
 
@@ -60,7 +54,7 @@ class GivenStorageTest {
 
     @Test
     fun `a test tenant's rows can be read straight from its tables`() {
-        val tenant = TestTenant()
+        val tenant = TestTenant().apply { given(PlainTenancy.create) }
 
         tenant.execute(Board.pin, "p1")
 
@@ -69,14 +63,9 @@ class GivenStorageTest {
 
     @Test
     fun `a test tenant is created by the app's creation, when it names one`() {
-        val tenant = TestTenant(TestRuntime(), Boards.start, "p1")
+        val tenant = TestTenant().apply { given(Boards.start, "p1") }
 
         assertThat(tenant.tables { it<PinId, Pin>(PINS).page().items }, equalTo(listOf(Pin(PinId.of("p1")))))
-    }
-
-    @Test
-    fun `a test tenant whose creation refuses is a mistake in the test`() {
-        assertThat({ TestTenant(TestRuntime(), Boards.refused, Unit) }, throws(has(IllegalStateException::message, equalTo("acme wasn't created: Denied"))))
     }
 
     @Test

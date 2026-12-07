@@ -21,7 +21,7 @@ class DomainBoxOfficeDriver : BoxOfficeDriver {
     private val provider = FakePaymentProvider()
     private val runtime = TestRuntime(http = provider)
     private val boxOffice = BoxOfficeFeature(runtime.clock, runtime.random)
-    private val tenant = TestTenant(runtime, Theatres(boxOffice).open, Actor.System, Opening(mapOf(SHOW to Layout(rows = 8, seatsPerRow = 12))))
+    private val tenant = TestTenant(runtime).apply { given(Theatres(boxOffice).open, Actor.System, Opening(mapOf(SHOW to Layout(rows = 8, seatsPerRow = 12)))) }
     private val orders = OrdersFeature(boxOffice, tenant.runtime)
 
     init {

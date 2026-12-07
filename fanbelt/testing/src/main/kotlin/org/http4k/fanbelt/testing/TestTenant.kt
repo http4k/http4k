@@ -3,9 +3,7 @@ package org.http4k.fanbelt.testing
 import dev.forkhandles.values.Value
 import org.http4k.config.Environment.Companion.EMPTY
 import org.http4k.fanbelt.bus.Subscription
-import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Operation
-import org.http4k.fanbelt.feature.Outcome
 import org.http4k.fanbelt.feature.Visit
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
@@ -20,7 +18,7 @@ import org.http4k.fanbelt.store.Tables
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.Acts
 import org.http4k.fanbelt.tenancy.Creating
-import org.http4k.fanbelt.tenancy.PlainTenancy
+import org.http4k.fanbelt.tenancy.Deleting
 import org.http4k.fanbelt.tenancy.Tenant
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
@@ -36,10 +34,6 @@ class TestTenant(private val infra: AppInfra, tenant: TenantId = ACME) : Acts() 
 
     val runtime = infra.runtime
     private val scheduler = runtime.scheduler as? TestScheduler ?: error("A TestTenant runs its app's scheduler, so the app needs a TestScheduler")
-
-    init {
-        check(infra.storage.read { it.globalTables().tenants().get(tenant) } != null) { "$tenant doesn't exist: create it through the app's tenancy first" }
-    }
 
     private val seen = mutableMapOf<Pair<State<*, *>, Any>, Any?>()
     private val announced = mutableSetOf<Pair<State<*, *>, Any>>()
@@ -59,6 +53,49 @@ class TestTenant(private val infra: AppInfra, tenant: TenantId = ACME) : Acts() 
      * Runs an operation with no actor.
      */
     fun <Input, Result : Any> execute(operation: Operation<Unit, Input, Result>, input: Input) = execute(operation, Unit, input)
+
+    /**
+     * Creates the tenant with the app's creation, as the actor.
+     */
+    fun <Actor, Input> create(creation: Creating<Actor, Input>, actor: Actor, input: Input): Verdict =
+        creating(creation, actor, input).asVerdict()
+
+    /**
+     * Creates the tenant with a creation that has no actor.
+     */
+    fun <Input> create(creation: Creating<Unit, Input>, input: Input) = create(creation, Unit, input)
+
+    /**
+     * Creates the tenant with a creation that has no actor or input.
+     */
+    fun create(creation: Creating<Unit, Unit>) = create(creation, Unit, Unit)
+
+    /**
+     * Creates the tenant with the app's creation, as the actor, as setup.
+     */
+    fun <Actor, Input> given(creation: Creating<Actor, Input>, actor: Actor, input: Input): Tenant =
+        creating(creation, actor, input).accepted()
+
+    /**
+     * Creates the tenant with a creation that has no actor, as setup.
+     */
+    fun <Input> given(creation: Creating<Unit, Input>, input: Input) = given(creation, Unit, input)
+
+    /**
+     * Creates the tenant with a creation that has no actor or input, as setup.
+     */
+    fun given(creation: Creating<Unit, Unit>) = given(creation, Unit, Unit)
+
+    /**
+     * Deletes the tenant with the app's deletion, as the actor.
+     */
+    fun <Actor> delete(deletion: Deleting<Actor>, actor: Actor): Verdict =
+        deletion(infra, scope.tenant, actor).also { settle() }.asVerdict()
+
+    /**
+     * Deletes the tenant with a deletion that has no actor.
+     */
+    fun delete(deletion: Deleting<Unit>) = delete(deletion, Unit)
 
     /**
      * Runs an operation as the actor, as setup.
@@ -109,6 +146,9 @@ class TestTenant(private val infra: AppInfra, tenant: TenantId = ACME) : Acts() 
         settle()
     }
 
+    private fun <Actor, Input> creating(creation: Creating<Actor, Input>, actor: Actor, input: Input) =
+        creation(infra, scope.tenant, actor, input).also { settle() }
+
     private fun <Actor, Input, Result : Any> run(operation: Operation<Actor, Input, Result>, actor: Actor, input: Input) =
         scope.execute(operation, actor, input).also { settle() }
 
@@ -126,35 +166,9 @@ class TestTenant(private val infra: AppInfra, tenant: TenantId = ACME) : Acts() 
 }
 
 /**
- * A test tenant, `acme`, with nothing in it, on an app of its own.
+ * A test tenant, `acme`, on an app of its own. It doesn't exist until a step creates it, as `given(PlainTenancy.create)` or with the app's creation.
  */
 fun TestTenant(runtime: TestRuntime = TestRuntime(), storage: (AppRuntime) -> DocumentStorage = { InMemoryDocumentStorage() }) =
-    TestTenant(runtime, PlainTenancy.create, Unit, storage = storage)
-
-/**
- * A test tenant, `acme`, on an app of its own, created by the app's creation, as the actor.
- */
-fun <Actor, Input> TestTenant(
-    runtime: TestRuntime,
-    creation: Creating<Actor, Input>,
-    actor: Actor,
-    input: Input,
-    storage: (AppRuntime) -> DocumentStorage = { InMemoryDocumentStorage() },
-) = TestTenant(started(runtime, storage) { creation(it, ACME, actor, input) })
-
-/**
- * A test tenant created by a creation that has no actor.
- */
-fun <Input> TestTenant(
-    runtime: TestRuntime,
-    creation: Creating<Unit, Input>,
-    input: Input,
-    storage: (AppRuntime) -> DocumentStorage = { InMemoryDocumentStorage() },
-) = TestTenant(runtime, creation, Unit, input, storage)
+    TestTenant(AppInfra(runtime, env = EMPTY, storage = storage).apply { start() })
 
 private val ACME = TenantId.of("acme")
-
-private fun started(runtime: TestRuntime, storage: (AppRuntime) -> DocumentStorage, creating: (AppInfra) -> Outcome<Tenant>) =
-    AppInfra(runtime, env = EMPTY, storage = storage).apply { start() }.also { infra ->
-        creating(infra).let { check(it is Changes) { "$ACME wasn't created: $it" } }
-    }

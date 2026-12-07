@@ -17,7 +17,13 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.state.StateContext
+import org.http4k.fanbelt.store.Identified
+import org.http4k.fanbelt.store.Table
+import org.http4k.fanbelt.store.TableName
+import org.http4k.fanbelt.store.invoke
 import org.http4k.fanbelt.tenancy.PlainTenancy
+import org.http4k.fanbelt.tenancy.Tenancy
+import org.http4k.fanbelt.tenancy.Tenant
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
@@ -27,7 +33,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicReference
 
 class TestTenantTest {
-    private val tenant = TestTenant()
+    private val tenant = TestTenant().apply { given(PlainTenancy.create) }
     private val closesAt = tenant.runtime.clock.instant() + Duration.ofMinutes(10)
 
     @Test
@@ -141,10 +147,30 @@ class TestTenantTest {
     }
 
     @Test
-    fun `a test tenant attaches only to a tenant the app has created`() {
-        val app = AppInfra(TestRuntime()).apply { start() }
+    fun `a test tenant doesn't exist until a step creates it, and a given creation hands back the tenant`() {
+        val fresh = TestTenant()
 
-        assertThat({ TestTenant(app, TenantId.of("globex")) }, throws(has(IllegalStateException::message, equalTo("globex doesn't exist: create it through the app's tenancy first"))))
+        assertThat(fresh.execute(Rail.hang, "scarf"), equalTo(Verdict.Hidden))
+        assertThat(fresh.given(PlainTenancy.create), equalTo(Tenant(acme, fresh.runtime.clock.instant())))
+        assertThat(fresh.execute(Rail.hang, "scarf"), equalTo(Verdict.Accepted))
+    }
+
+    @Test
+    fun `a creation the app refuses is its verdict, and as a given it fails the step`() {
+        val fresh = TestTenant()
+
+        assertThat(fresh.create(Wardrobes.open, "ann", " "), equalTo(Verdict.Rejected("Hand over a coat")))
+        assertThat({ fresh.given(Wardrobes.open, "ann", " ") }, throws<IllegalStateException>())
+        assertThat(fresh.create(Wardrobes.open, "ann", "scarf"), equalTo(Verdict.Accepted))
+    }
+
+    @Test
+    fun `a deletion removes the tenant, so the steps after it are hidden`() {
+        tenant.execute(Rail.hang, "scarf")
+
+        assertThat(tenant.delete(Wardrobes.close, "bob"), equalTo(Verdict.Denied))
+        assertThat(tenant.delete(Wardrobes.close, "ann"), equalTo(Verdict.Accepted))
+        assertThat(tenant.execute(Rail.hang, "coat"), equalTo(Verdict.Hidden))
     }
 
     @Test
@@ -201,6 +227,19 @@ class TestTenantTest {
         }
     }
 
+    private object Rail : Feature<Table<CoatId, Coat>, Unit>({ it(COATS) }) {
+        val hang by operation { coats, _, coat: String ->
+            coats.insert(Coat(CoatId.of(coat)))
+            Changes.none()
+        }
+    }
+
+    private object Wardrobes : Tenancy<Unit, String>({}) {
+        val open by creating { _, _, coat: String -> if (coat.isBlank()) Rejected(FieldName.of("coat"), "Hand over a coat") else Changes.none() }
+
+        val close by deleting { _, who -> if (who == "ann") Allowed(Unit) else Denied }
+    }
+
     private class Auction(value: AtomicReference<String>, publishes: Boolean) : Feature<Unit, Unit>({}) {
         val lot by derived { ctx -> ctx.watch(LOT); value.get() }
         val close by operation { _, _, _: Unit ->
@@ -243,3 +282,11 @@ class TestTenantTest {
 private val acme = TenantId.of("acme")
 
 private fun appWithAcme() = AppInfra(TestRuntime()).apply { start() }.apply { PlainTenancy.create(this, acme) }
+
+private class CoatId private constructor(value: String) : StringValue(value) {
+    companion object : StringValueFactory<CoatId>(::CoatId)
+}
+
+private data class Coat(override val id: CoatId) : Identified<CoatId>
+
+private val COATS = TableName.of("coats")

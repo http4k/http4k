@@ -391,6 +391,7 @@ val tenant = TestTenant()
 val boxOffice = BoxOfficeFeature(tenant.runtime.clock, tenant.runtime.random)
 
 with(tenant) {
+    given(PlainTenancy.create)                                        // the tenant exists from here
     given(boxOffice.reserve, Actor.Fan(bob), ShowSeat(show, a1))      // setup: must be accepted, returns its result
     join(boxOffice.watching, bob, show)                               // Bob opens the page
     execute(boxOffice.reserve, Actor.Fan(ann), ShowSeat(show, f12))   // Accepted, Rejected(reasons), Denied or Hidden
