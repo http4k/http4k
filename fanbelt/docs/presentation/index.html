@@ -213,7 +213,7 @@
     <div class="card"><h3>Its own storage</h3><p>A feature is handed storage for one tenant, so the domain never names one.</p></div>
     <div class="card"><h3>Its writes don’t interleave</h3><p>When two overlap, the second sees what the first did.</p></div>
   </div>
-  <aside class="notes">A Workspace finds each request's tenant from the URL, and checks it exists. Fanbelt keeps a record of each tenant: here, a theatre's record is made when it opens. Code can read which tenant it's in, but never choose another.</aside>
+  <aside class="notes">A Workspace finds each request's tenant from the URL, and checks it exists. Fanbelt keeps a row for each tenant: here, a theatre's row is made when it opens. Code can read which tenant it's in, but never choose another.</aside>
 </section>
 
 <!-- ACT 3: THE DOMAIN -->
@@ -454,12 +454,14 @@ val charge by job(OrderId) { scope, id -&gt;
   <p class="eyebrow">Test it, with no HTTP</p>
   <h2>A test tenant: the app, minus HTTP</h2>
 <pre><code class="language-kotlin">val tenant = TestTenant(TestRuntime(http = FakePaymentProvider()))
-val boxOffice = BoxOfficeFeature(tenant.clock)
+val boxOffice = BoxOfficeFeature(tenant.clock, tenant.random)
 
-tenant.join(boxOffice.watching, show, bob)                               // Bob opens the page
-tenant.execute(boxOffice.reserve, Actor.Fan(ann), ShowSeat(show, f12))   // Accepted
-tenant.read(boxOffice.seatMap, show)                                     // read as a page watching it would
-tenant.tick(Duration.ofMinutes(5))                                       // the clock moves; the reservation lapses</code></pre>
+tenant {
+    join(boxOffice.watching, bob, show)                               // Bob opens the page
+    execute(boxOffice.reserve, Actor.Fan(ann), ShowSeat(show, f12))   // Accepted
+    read(boxOffice.seatMap, show)                                     // read as a page watching it would
+    tick(Duration.ofMinutes(5))                                       // the clock moves; the reservation lapses
+}</code></pre>
   <div class="cards">
     <div class="card"><p class="tag ok">REAL</p><p>The storage, bus and presence a node runs, in memory, for one tenant.</p></div>
     <div class="card"><p class="tag ok">CONTROLLED</p><p>The clock, randomness and outbound HTTP. Jobs run when named, and as time moves.</p></div>
