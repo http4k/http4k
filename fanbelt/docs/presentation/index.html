@@ -653,14 +653,15 @@ val header by derived { ctx, id: ShowId -&gt; Header(…, ctx.read(watching, id)
   <p class="eyebrow">Building the app</p>
   <h2>The app: runtime and infrastructure in, a node out</h2>
   <div class="loop">
-    <div class="box arrow-r"><b>Runtime</b><span>the clock, randomness, outbound HTTP</span></div>
+    <div class="box arrow-r"><b>Runtime</b><span>the clock, randomness, outbound HTTP, OpenTelemetry</span></div>
     <div class="box arrow-r"><b>Infra</b><span>storage, the bus, presence</span></div>
     <div class="box hot arrow-r"><b>App</b><span>your features, pages and routes</span></div>
-    <div class="box"><b>Node</b><span>served, with its background jobs</span></div>
+    <div class="box"><b>Node</b><span>served, traced and metered, with its background jobs</span></div>
   </div>
   <ul class="points">
     <li><code>main</code> picks the runtime and the infrastructure. Tests pass test ones.</li>
     <li>For many nodes, swap in a shared bus and presence. Nothing else changes.</li>
+    <li>OpenTelemetry is on by default, from the global instance. Tests use a no-op one.</li>
   </ul>
   <aside class="notes">App is a function you write: it builds the features, the workspace, the pages and the routes, and returns a Node. main picks the technology: memory, Postgres or Redis. With a shared transport, the bus becomes a backplane: each node tells the others which topics changed, names only. No sticky sessions. Presence leases live in shared storage, so a dead node's viewers drop off.</aside>
 </section>
@@ -706,6 +707,24 @@ bob #seats @nyc              ---------------------●------------------</code></
     <li>Spot waste: a lane you didn’t expect is a topic that reaches too far.</li>
   </ul>
   <aside class="notes">The test says what each person ends up seeing; the marble shows how the app got there, which is what you want when a test fails or a page redraws too often. Read it here: Ann's reserve publishes the bookings, the seat map is re-read once for the show, Bob's basket is re-read but hasn't changed, so he's sent only the seat map. Bob's own reserve is rejected, and publishes nothing.</aside>
+</section>
+
+<section class="slide" data-act="Proving it">
+  <p class="eyebrow">Running it</p>
+  <h2>OpenTelemetry, by default</h2>
+<pre><code class="language-plaintext">POST /shows/{show}/checkout     ████████████████
+  operation checkout  changes     ████████████
+    job charge                                      ███████████████████
+      read order                                    ██
+      POST /charge                                    ████████████
+      operation paid  changes                                     ████</code></pre>
+  <ul class="points">
+    <li>Each request is a span, counted and timed. Each operation and read in it is a span of its own.</li>
+    <li>A job runs in the trace of the operation that named it, on whichever node takes it, even after a restart.</li>
+    <li>Events go to stdout as JSON and onto the span they were raised in.</li>
+    <li>Each redraw is timed by region, and by whether it changed anything.</li>
+  </ul>
+  <aside class="notes">AppRuntime takes the global OpenTelemetry, so under the Java agent, or with an SDK registered in main, there is nothing to wire. Here a fan checks out: the operation names the charge job, the job row keeps the trace, and the job runs later in that trace, so one trace shows the request, the payment call and the paid operation. Fanbelt's own spans are only made inside a request or a job, so redraws on the scheduler add no traces; the redraw metric covers them.</aside>
 </section>
 
 <section class="slide paper" data-act="Where next">

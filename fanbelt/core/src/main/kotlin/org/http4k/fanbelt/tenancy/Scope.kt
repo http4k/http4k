@@ -1,6 +1,7 @@
 package org.http4k.fanbelt.tenancy
 
 import dev.forkhandles.values.Value
+import io.opentelemetry.api.trace.Span
 import org.http4k.events.Events
 import org.http4k.fanbelt.bus.Bus
 import org.http4k.fanbelt.bus.Subscription
@@ -8,6 +9,8 @@ import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.events.Executed
 import org.http4k.fanbelt.events.Published
 import org.http4k.fanbelt.events.eventTenant
+import org.http4k.fanbelt.feature.Access
+import org.http4k.fanbelt.feature.Allowed
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Denied
 import org.http4k.fanbelt.feature.Hidden
@@ -19,6 +22,7 @@ import org.http4k.fanbelt.feature.Refused
 import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.feature.Visit
 import org.http4k.fanbelt.infrastructure.AppRuntime
+import org.http4k.fanbelt.infrastructure.childSpan
 import org.http4k.fanbelt.job.JobTables
 import org.http4k.fanbelt.job.JobTrace
 import org.http4k.fanbelt.presence.Presence
@@ -28,7 +32,7 @@ import org.http4k.fanbelt.state.PresenceView
 import org.http4k.fanbelt.state.Reads
 import org.http4k.fanbelt.state.State
 import org.http4k.fanbelt.state.Tracker
-import org.http4k.fanbelt.state.reading
+import org.http4k.fanbelt.state.snapshot
 import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.LockKey
 import org.http4k.fanbelt.store.Tables
@@ -90,7 +94,12 @@ class Scope internal constructor(
     /**
      * Runs an operation as the actor.
      */
-    fun <Actor, Input, Result : Any> execute(operation: Operation<Actor, Input, Result>, actor: Actor, input: Input): Outcome<Result> {
+    fun <Actor, Input, Result : Any> execute(operation: Operation<Actor, Input, Result>, actor: Actor, input: Input): Outcome<Result> =
+        runtime.childSpan("operation ${operation.name}", "fanbelt.tenant" to tenant.value, "fanbelt.operation" to operation.name.value) { span ->
+            decide(operation, actor, input).also { span.setAttribute("fanbelt.outcome", it.traceName) }
+        }
+
+    private fun <Actor, Input, Result : Any> decide(operation: Operation<Actor, Input, Result>, actor: Actor, input: Input): Outcome<Result> {
         val outcome = try {
             storage.write { tenants ->
                 val tables = tenants.tenantTables(tenant, operation.key(input)?.let { LockKey.of(it.toString()) })
@@ -113,7 +122,9 @@ class Scope internal constructor(
         return outcome
     }
 
-    override fun <Key : Any, Model> read(state: State<Key, Model>, key: Key): Model = reading { ctx -> ctx.read(state, key) }.value
+    override fun <Key : Any, Model> read(state: State<Key, Model>, key: Key): Model = snapshot(emptySet(), state.name) { ctx ->
+        ctx.read(state, key).also { found -> if (found is Access<*>) Span.current().setAttribute("fanbelt.access", found.traceName) }
+    }.value
 
     /**
      * Runs an operation with no actor.
@@ -167,3 +178,19 @@ private class TenantPresence(private val shared: Presence, private val tenant: T
 
     override fun join(topic: Topic, member: PresenceMember) = shared.join(tenant(topic), member)
 }
+
+private val Outcome<*>.traceName
+    get() = when (this) {
+        is Changes -> "changes"
+        is Rejected -> "rejected"
+        Denied -> "denied"
+        Hidden -> "hidden"
+    }
+
+private val Access<*>.traceName
+    get() = when (this) {
+        is Allowed -> "allowed"
+        is Rejected -> "rejected"
+        Denied -> "denied"
+        Hidden -> "hidden"
+    }

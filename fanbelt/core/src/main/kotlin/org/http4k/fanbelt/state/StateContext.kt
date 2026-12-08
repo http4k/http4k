@@ -75,4 +75,4 @@ internal class Tracker(
     internal fun present(topic: Topic) = view.present(topic).also { presenceRead += topic }
 }
 
-fun <R> Scope.reading(block: (StateContext<Unit>) -> R): Snapshot<R> = snapshot(emptySet(), block)
+fun <R> Scope.reading(block: (StateContext<Unit>) -> R): Snapshot<R> = snapshot(emptySet(), block = block)

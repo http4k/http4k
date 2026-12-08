@@ -48,25 +48,27 @@ class JobTracingTest {
     private val orders = Orders(infra.runtime.http).also { Jobs(infra, it.charge).start() }
 
     @Test
-    fun `a job runs in the trace of the request that named it, and its outbound calls are in the job`() {
-        val request = named("42")
+    fun `a job runs in the trace of the operation that named it, and its outbound calls are in the job`() {
+        named("42")
 
         scheduler.runUntilIdle()
 
         val job = spans.finishedSpanItems.single { it.name == "job charge" }
-        assertThat(job.traceId to job.parentSpanId, equalTo(request.spanContext.traceId to request.spanContext.spanId))
+        val checkout = spans.finishedSpanItems.single { it.name == "operation checkout" }
+        assertThat(job.traceId to job.parentSpanId, equalTo(checkout.traceId to checkout.spanId))
         assertThat(spans.finishedSpanItems.filter { it.kind == CLIENT }.map { it.parentSpanId }, equalTo(listOf(job.spanId)))
     }
 
     @Test
-    fun `a job named again before it runs runs in the trace of the latest request`() {
+    fun `a job named again before it runs runs in the trace of the latest operation`() {
         named("42")
         val latest = named("42")
 
         scheduler.runUntilIdle()
 
         val job = spans.finishedSpanItems.single { it.name == "job charge" }
-        assertThat(job.traceId to job.parentSpanId, equalTo(latest.spanContext.traceId to latest.spanContext.spanId))
+        val checkout = spans.finishedSpanItems.single { it.name == "operation checkout" && it.traceId == latest.spanContext.traceId }
+        assertThat(job.traceId to job.parentSpanId, equalTo(checkout.traceId to checkout.spanId))
     }
 
     @Test
