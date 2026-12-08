@@ -10,7 +10,6 @@ import org.http4k.core.Status.Companion.OK
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.infrastructure.Node
-import org.http4k.fanbelt.job.Jobs
 import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.invoke
@@ -38,7 +37,7 @@ class InMemoryClusterTest : PortBasedTest {
         val cluster = InMemoryCluster()
         val infra = cluster.node()(cluster.runtime)
         val orders = Orders()
-        val node = Node(PolyHandler({ Response(OK) }), infra, Jobs(infra, orders.charge))
+        val node = Node(PolyHandler({ Response(OK) }), infra, orders.charge)
             .apply { start() }
         PlainTenancy.create(infra, TenantId.of("acme"))
         infra.scope(TenantId.of("acme")).execute(orders.checkout, "42")

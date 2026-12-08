@@ -17,7 +17,6 @@ import org.http4k.fanbelt.events.ReportFailures
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.infrastructure.Node
-import org.http4k.fanbelt.job.Jobs
 import org.http4k.fanbelt.page.bind
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.Workspace
@@ -47,5 +46,5 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
         .then(ReportFailures(runtime.events))
         .then(poly(home, workspace.routes(identified.then(oneTheatre))))
 
-    return Node(app, infra, Jobs(infra, orders.charge))
+    return Node(app, infra, orders.charge)
 }

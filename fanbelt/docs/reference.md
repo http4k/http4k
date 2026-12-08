@@ -215,7 +215,7 @@ A job is work on one key ([guide step 19](guide.md#step-19-jobs)), a value type 
 - **One node per key:** each run takes a lock on its job, tenant and key, without waiting. A node that can't take it leaves the key to the holder, which runs it again if it was named during the run. A key named just as the run finishes waits for the next heal.
 - **The lock keeps runners apart, and nothing else.** Operations never take it, so the key's state can change while the body runs (a fan cancels mid-charge), and the operation that records the result decides from the state as it is then. To make "in progress" something others can see, see [showing work in progress](recipes.md#showing-work-in-progress).
 - **Locks come from the storage.** SQL storage takes the database's session locks (advisory locks on Postgres, `GET_LOCK` on MySQL), which hold across nodes and go with a dead node's connection. If a live node's lock connection fails, its running jobs carry on while another node may start the same keys, so a key can run twice at once. In-memory storage locks within the process.
-- **Run them:** add `Jobs(infra, orders.charge)` to the `Node`. A node runs only the jobs it's given, so a worker process can run them over the same storage and transport while the web nodes leave them out.
+- **Run them:** pass them to the `Node`: `Node(app, infra, orders.charge)`. A node runs only the jobs it's given, so a worker process can run them over the same storage and transport while the web nodes leave them out.
 
 **Gotchas:**
 
@@ -404,8 +404,8 @@ Mix and match the parts. For storage in SQL, pick the backend for the library yo
 - **A backend is built from its connection details only.** A transport is handed the node's runtime when it starts; presence is told the time on each call, so one presence backend can be shared by nodes in one process.
 
 - **`main` picks the technology and the starting data;** `App` creates none, so tests start empty.
-- **Gotcha:** every part with background work (the infra, your workers) goes in the `Node`, which starts and stops them. A part left out fails on first use.
-- **Jobs run in the `Node`:** `Node(app, infra, Jobs(infra, orders.charge))`. See [Jobs](#jobs).
+- **`Node(app, infra, …jobs, work)`** starts the runtime, the infra, the jobs it runs and then `work`, and stops them in reverse. A node runs only the jobs it's given. See [Jobs](#jobs).
+- **Gotcha:** anything else with background work, such as a worker of your own, goes in the `Node` as `work = listOf(worker)`. Work left out fails on first use.
 - **The `Node` traces and meters each request** with `runtime.openTelemetry`, outside every filter of the app's. Inside a request or a job, each operation, read and presence call is a span of its own. See [OpenTelemetry](recipes.md#opentelemetry).
 
 ## Testing

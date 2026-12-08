@@ -13,7 +13,6 @@ import org.http4k.fanbelt.events.ReportFailures
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.infrastructure.Node
-import org.http4k.fanbelt.job.Jobs
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.Workspace
 import org.http4k.filter.PolyFilters
@@ -40,7 +39,6 @@ fun App(
     val chat = ChatFeature(runtime)
     val workspace = Workspace(infra, "/teams/{team}")
     val renderer = HandlebarsTemplates().CachingClasspath()
-    val jobs = Jobs(infra, chat.unfurling.unfurl)
     val oneTeam = ChatRoutes(chat, workspace, renderer, chat.unfurling.sites)
 
     val home = poly(
@@ -54,7 +52,7 @@ fun App(
         .then(ReportFailures(runtime.events))
         .then(poly(home, workspace.routes(Authenticated(principal, refused) { it.viewerId()?.let(::Viewer) }.then(oneTeam))))
 
-    return Node(app, infra, jobs)
+    return Node(app, infra, chat.unfurling.unfurl)
 }
 
 private val refused: HttpHandler = { Response(SEE_OTHER).location(Uri.of("/")) }

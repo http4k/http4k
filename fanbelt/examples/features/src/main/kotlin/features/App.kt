@@ -24,7 +24,6 @@ import org.http4k.fanbelt.events.ReportFailures
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.infrastructure.Node
-import org.http4k.fanbelt.job.Jobs
 import org.http4k.fanbelt.page.bind
 import org.http4k.fanbelt.tenancy.Workspace
 import org.http4k.filter.ClientFilters
@@ -74,5 +73,5 @@ fun App(
             )
         )
 
-    return Node(app, infra, Jobs(infra, announcements.opened))
+    return Node(app, infra, announcements.opened)
 }

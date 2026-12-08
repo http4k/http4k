@@ -2,6 +2,8 @@ package org.http4k.fanbelt.infrastructure
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
+import dev.forkhandles.values.StringValue
+import dev.forkhandles.values.StringValueFactory
 import io.opentelemetry.api.trace.SpanKind.SERVER
 import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.metrics.SdkMeterProvider
@@ -15,13 +17,23 @@ import org.http4k.core.PolyHandler
 import org.http4k.core.Request
 import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
+import org.http4k.fanbelt.feature.Changes
+import org.http4k.fanbelt.feature.Feature
+import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
+import org.http4k.fanbelt.store.recordTenant
+import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
+import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.server.Http4kServer
 import org.http4k.server.PolyServerConfig
 import org.http4k.sse.SseHandler
 import org.http4k.util.PortBasedTest
 import org.http4k.websocket.WsHandler
 import org.junit.jupiter.api.Test
+
+private class OrderId private constructor(value: String) : StringValue(value) {
+    companion object : StringValueFactory<OrderId>(::OrderId)
+}
 
 class NodeTest : PortBasedTest {
     private val log = mutableListOf<String>()
@@ -45,8 +57,8 @@ class NodeTest : PortBasedTest {
     }
 
     @Test
-    fun `parts start in order before the server, and close in reverse after it stops`() {
-        val running = Node(PolyHandler(), AppInfra(TestRuntime()), AutoCloseable { log += "close scheduler" }, part("bus"), part("presence"), part("jobs"))
+    fun `work starts in order before the server, and closes in reverse after it stops`() {
+        val running = Node(PolyHandler(), AppInfra(TestRuntime()), work = listOf(AutoCloseable { log += "close scheduler" }, part("bus"), part("presence"), part("jobs")))
             .asServer(server)
             .start()
 
@@ -59,10 +71,27 @@ class NodeTest : PortBasedTest {
     }
 
     @Test
-    fun `one part failing to close doesn't stop the rest closing`() {
-        Node(PolyHandler(), AppInfra(TestRuntime()), part("first"), AutoCloseable { error("boom") }, part("last")).close()
+    fun `one piece of work failing to close doesn't stop the rest closing`() {
+        Node(PolyHandler(), AppInfra(TestRuntime()), work = listOf(part("first"), AutoCloseable { error("boom") }, part("last"))).close()
 
         assertThat(log, equalTo(listOf("close last", "close first")))
+    }
+
+    @Test
+    fun `a node runs the jobs it is given`() {
+        val charged = mutableListOf<String>()
+        val orders = object : Feature<Unit, Unit>({}) {
+            val charge by job(OrderId) { _, id -> charged += id.value }
+            val checkout by operation { _, _, id: String -> Changes.of(charge.topic(OrderId.of(id))) }
+        }
+        val scheduler = TestScheduler()
+        val infra = AppInfra(AppRuntime(scheduler = scheduler)) { InMemoryDocumentStorage().apply { recordTenant(TenantId.of("acme")) } }
+
+        Node(PolyHandler(), infra, orders.charge).start()
+        infra.scope(TenantId.of("acme")).execute(orders.checkout, "42")
+        scheduler.runUntilIdle()
+
+        assertThat(charged, equalTo(listOf("42")))
     }
 
     @Test

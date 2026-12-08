@@ -662,14 +662,14 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
     )
     val app = …   // http4k filters around workspace.routes(identified.then(oneTheatre))
 
-    return Node(app, infra, Jobs(infra, orders.charge))
+    return Node(app, infra, orders.charge)
 }
 ```
 
 - **`AppRuntime`** is everything with side effects: the clock, randomness, the scheduler, the events sink, outbound HTTP and OpenTelemetry. Tests pass a `TestRuntime`.
 - **`AppInfra`** is storage, the bus and presence, shared by every feature; each defaults to in memory.
 - **`workspace.routes(…)`** mounts a theatre's pages and routes under `/theatres/{theatre}`. `Theatres(boxOffice)` is the app's tenancy: `theatres.open(infra, …)` creates a theatre and runs in it to add its shows, and a delete removes the theatre and every row of its. `App` creates none.
-- **`Node`** is the handler, traced and metered with the runtime's OpenTelemetry, plus everything with background work (the bus, presence, `Jobs`), in start order. `node.asServer(…).start()` starts them, then serves; `stop()` reverses it.
+- **`Node`** is the handler, traced and metered with the runtime's OpenTelemetry, plus everything with background work: the infra, then the jobs it runs, then any `work` of your own. `node.asServer(…).start()` starts them, then serves; `stop()` reverses it.
 - **The wrapping is yours.** Compression, an event per request, the viewer cookie, auth and health checks are ordinary http4k filters around it.
 
 `main` picks the runtime, the infrastructure and the starting data: here, storage in memory with one theatre, and a fake payment provider over HTTP. It creates the theatre through the app's tenancy, on the infra it gives to `App`, once the node has started. Tests pass test ones.
@@ -723,7 +723,7 @@ val charge by job(OrderId) { scope, id ->
 
 **The lock keeps other runners away, not other writers.** Operations never take it, so a fan can change an order while its charge is with the provider, and the operation that records the result decides from the order as it is then. When the app should show that a charge is under way, it records that as a fact ([showing work in progress](recipes.md#showing-work-in-progress)).
 
-Add `Jobs(infra, orders.charge)` to the `Node`. A worker process can run it alone, with the same storage and bus, while the web nodes leave it out. On SQL storage, create the `fanbelt_jobs` table in your migrations ([the SQL](reference.md#schema)). In tests, `tenant.runs(orders.charge)` runs a named job before `execute` returns, and its retries as the clock ticks.
+Pass `orders.charge` to the `Node`: `Node(app, infra, orders.charge)`. A worker process can run it alone, with the same storage and bus, while the web nodes leave it out. On SQL storage, create the `fanbelt_jobs` table in your migrations ([the SQL](reference.md#schema)). In tests, `tenant.runs(orders.charge)` runs a named job before `execute` returns, and its retries as the clock ticks.
 
 ## Step 20. One test, three depths
 
