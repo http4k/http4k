@@ -6,6 +6,7 @@ import dev.forkhandles.values.StringValue
 import dev.forkhandles.values.StringValueFactory
 import org.http4k.core.ContentType.Companion.APPLICATION_JSON
 import org.http4k.events.AutoMarshallingEvents
+import org.http4k.fanbelt.acme
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Denied
@@ -17,7 +18,6 @@ import org.http4k.fanbelt.feature.VisitName
 import org.http4k.fanbelt.feature.VisitRefused
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.state.StateName
-import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.withFanbeltMappings
 import org.http4k.format.ConfigurableMoshi
 import org.http4k.format.standardConfig
@@ -41,10 +41,10 @@ class TraceJsonTest {
 
     @Test
     fun `traces print as plain json through any json built with the fanbelt mappings, outcomes and tenant included`(approver: Approver) {
-        sink(eventTenant(TenantId.of("acme"), Executed(OperationName.of("reserve"), "ann", null, Changes.of(Topic.of("seats")))))
-        sink(eventTenant(TenantId.of("acme"), Executed(OperationName.of("reserve"), "bob", null, Rejected(FieldName.of("seat"), "Someone just took F12"))))
-        sink(eventTenant(TenantId.of("acme"), Executed(OperationName.of("reserve"), "eve", null, Denied)))
-        sink(eventTenant(TenantId.of("acme"), Executed(OperationName.of("reserve"), "mallory", null, Hidden)))
+        sink(eventTenant(acme, Executed(OperationName.of("reserve"), "ann", null, Changes.of(Topic.of("seats")))))
+        sink(eventTenant(acme, Executed(OperationName.of("reserve"), "bob", null, Rejected(FieldName.of("seat"), "Someone just took F12"))))
+        sink(eventTenant(acme, Executed(OperationName.of("reserve"), "eve", null, Denied)))
+        sink(eventTenant(acme, Executed(OperationName.of("reserve"), "mallory", null, Hidden)))
 
         approver.assertApproved(printed.lines().filter { it.isNotBlank() }.joinToString(",", "[", "]"), APPLICATION_JSON)
     }

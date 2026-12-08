@@ -9,6 +9,7 @@ import org.http4k.core.Response
 import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Status.Companion.OK
 import org.http4k.core.Uri
+import org.http4k.fanbelt.acme
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
@@ -22,7 +23,7 @@ import org.junit.jupiter.api.Test
 
 class WorkspaceTest {
     private val infra = AppInfra(AppRuntime(scheduler = TestScheduler())).apply { start() }
-        .apply { PlainTenancy.create(this, TenantId.of("acme")) }
+        .apply { PlainTenancy.create(this, acme) }
 
     private val workspace = Workspace(infra, "/lists/{list}")
 
@@ -65,7 +66,7 @@ class WorkspaceTest {
 
     @Test
     fun `the tenant's root is built from the template`() {
-        assertThat(workspace.uri(TenantId.of("acme")), equalTo(Uri.of("/lists/acme/")))
+        assertThat(workspace.uri(acme), equalTo(Uri.of("/lists/acme/")))
     }
 
     @Test
@@ -78,9 +79,9 @@ class WorkspaceTest {
         val globex = TenantId.of("globex")
 
         assertThat(workspace.create(PlainTenancy.create, globex) is Changes<*>, equalTo(true))
-        assertThat(workspace.directory { it.page().items.map(Tenant::id) }, equalTo(listOf(TenantId.of("acme"), globex)))
+        assertThat(workspace.directory { it.page().items.map(Tenant::id) }, equalTo(listOf(acme, globex)))
 
         assertThat(workspace.delete(PlainTenancy.delete, globex), equalTo(Changes.of(emptySet(), Unit)))
-        assertThat(workspace.directory { it.page().items.map(Tenant::id) }, equalTo(listOf(TenantId.of("acme"))))
+        assertThat(workspace.directory { it.page().items.map(Tenant::id) }, equalTo(listOf(acme)))
     }
 }

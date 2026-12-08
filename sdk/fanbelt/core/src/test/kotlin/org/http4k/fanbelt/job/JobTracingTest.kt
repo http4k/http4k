@@ -6,15 +6,12 @@ import dev.forkhandles.values.StringValue
 import dev.forkhandles.values.StringValueFactory
 import io.opentelemetry.api.trace.Span
 import io.opentelemetry.api.trace.SpanKind.CLIENT
-import io.opentelemetry.sdk.OpenTelemetrySdk
-import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
-import io.opentelemetry.sdk.trace.SdkTracerProvider
-import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor
 import org.http4k.core.HttpHandler
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
 import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
+import org.http4k.fanbelt.Tracing
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.infrastructure.AppInfra
@@ -35,14 +32,11 @@ class JobTracingTest {
         val checkout by operation { _, _, id: String -> Changes.of(charge.topic(OrderId.of(id))) }
     }
 
-    private val spans = InMemorySpanExporter.create()
-    private val openTelemetry = OpenTelemetrySdk.builder()
-        .setTracerProvider(SdkTracerProvider.builder().addSpanProcessor(SimpleSpanProcessor.create(spans)).build())
-        .build()
+    private val tracing = Tracing()
     private val scheduler = TestScheduler()
     private val storage = InMemoryDocumentStorage().apply { recordTenant(TenantId.of("acme")) }
     private val infra = AppInfra(
-        AppRuntime(clock = scheduler.clock, scheduler = scheduler, http = { Response(OK) }, openTelemetry = openTelemetry)
+        AppRuntime(clock = scheduler.clock, scheduler = scheduler, http = { Response(OK) }, openTelemetry = tracing.openTelemetry)
     ) { storage }.apply { start() }
     private val acme = infra.scope(TenantId.of("acme"))
     private val orders = Orders(infra.runtime.http).also { Jobs(infra, it.charge).start() }
@@ -53,10 +47,10 @@ class JobTracingTest {
 
         scheduler.runUntilIdle()
 
-        val job = spans.finishedSpanItems.single { it.name == "job charge" }
-        val checkout = spans.finishedSpanItems.single { it.name == "operation checkout" }
+        val job = tracing.finished.single { it.name == "job charge" }
+        val checkout = tracing.finished.single { it.name == "operation checkout" }
         assertThat(job.traceId to job.parentSpanId, equalTo(checkout.traceId to checkout.spanId))
-        assertThat(spans.finishedSpanItems.filter { it.kind == CLIENT }.map { it.parentSpanId }, equalTo(listOf(job.spanId)))
+        assertThat(tracing.finished.filter { it.kind == CLIENT }.map { it.parentSpanId }, equalTo(listOf(job.spanId)))
     }
 
     @Test
@@ -66,8 +60,8 @@ class JobTracingTest {
 
         scheduler.runUntilIdle()
 
-        val job = spans.finishedSpanItems.single { it.name == "job charge" }
-        val checkout = spans.finishedSpanItems.single { it.name == "operation checkout" && it.traceId == latest.spanContext.traceId }
+        val job = tracing.finished.single { it.name == "job charge" }
+        val checkout = tracing.finished.single { it.name == "operation checkout" && it.traceId == latest.spanContext.traceId }
         assertThat(job.traceId to job.parentSpanId, equalTo(checkout.traceId to checkout.spanId))
     }
 
@@ -77,12 +71,9 @@ class JobTracingTest {
 
         scheduler.runUntilIdle()
 
-        val job = spans.finishedSpanItems.single { it.name == "job charge" }
+        val job = tracing.finished.single { it.name == "job charge" }
         assertThat(job.parentSpanContext.isValid, equalTo(false))
     }
 
-    private fun named(id: String): Span = openTelemetry.getTracer("test").spanBuilder("request").startSpan().also { request ->
-        request.makeCurrent().use { acme.execute(orders.checkout, id) }
-        request.end()
-    }
+    private fun named(id: String): Span = tracing.inRequest { acme.execute(orders.checkout, id) }
 }

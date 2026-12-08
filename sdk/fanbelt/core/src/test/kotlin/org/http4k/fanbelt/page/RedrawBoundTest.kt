@@ -10,7 +10,7 @@ import org.http4k.core.Method.GET
 import org.http4k.core.Request
 import org.http4k.core.with
 import org.http4k.events.Event
-import org.http4k.events.MetadataEvent
+import org.http4k.fanbelt.acme
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.feature.Access
 import org.http4k.fanbelt.feature.ActorKey
@@ -20,9 +20,9 @@ import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.infrastructure.FanbeltSettings.FANBELT_REDRAW_LIMIT
 import org.http4k.fanbelt.infrastructure.RedrawLimit
 import org.http4k.fanbelt.infrastructure.VirtualThreadScheduler
+import org.http4k.fanbelt.recordingBareEvents
 import org.http4k.fanbelt.state.DerivedState
 import org.http4k.fanbelt.state.StateName
-import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.template.ViewModel
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -39,8 +39,8 @@ class RedrawBoundTest {
 
     private fun redrawAll(env: Environment, keys: Int): Redrawn {
         val events = CopyOnWriteArrayList<Event>()
-        val infra = AppInfra(AppRuntime(scheduler = VirtualThreadScheduler(), events = { events += if (it is MetadataEvent) it.event else it }), env = env).apply { start() }
-        val scope = infra.scope(TenantId.of("acme"))
+        val infra = AppInfra(AppRuntime(scheduler = VirtualThreadScheduler(), events = recordingBareEvents(events)), env = env).apply { start() }
+        val scope = infra.scope(acme)
         val topic = Topic.of("t")
         val changed = AtomicBoolean(false)
         val reading = AtomicInteger()
@@ -85,10 +85,10 @@ class RedrawBoundTest {
         val events = CopyOnWriteArrayList<Event>()
         val pages = 10
         val infra = AppInfra(
-            AppRuntime(scheduler = VirtualThreadScheduler(), events = { events += if (it is MetadataEvent) it.event else it }),
+            AppRuntime(scheduler = VirtualThreadScheduler(), events = recordingBareEvents(events)),
             env = Environment.EMPTY.with(FANBELT_REDRAW_LIMIT of RedrawLimit.of(2))
         ).apply { start() }
-        val scope = infra.scope(TenantId.of("acme"))
+        val scope = infra.scope(acme)
         val topic = Topic.of("t")
         val changed = AtomicBoolean(false)
         val reading = AtomicInteger()

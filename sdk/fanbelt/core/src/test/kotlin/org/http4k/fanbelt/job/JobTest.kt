@@ -8,16 +8,15 @@ import dev.forkhandles.values.StringValue
 import dev.forkhandles.values.StringValueFactory
 import dev.forkhandles.values.Value
 import org.http4k.events.Event
-import org.http4k.events.MetadataEvent
+import org.http4k.fanbelt.ReconnectingTransport
 import org.http4k.fanbelt.bus.SubscriberFailed
-import org.http4k.fanbelt.bus.Topic
-import org.http4k.fanbelt.bus.Transport
 import org.http4k.fanbelt.bus.memory.InMemoryBroker
 import org.http4k.fanbelt.companies
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
+import org.http4k.fanbelt.recordingBareEvents
 import org.http4k.fanbelt.store.Cursor
 import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.GlobalTables
@@ -223,7 +222,7 @@ class JobTest {
     @Test
     fun `a failing key named twice still retries once a second, not once per naming`() {
         val events = CopyOnWriteArrayList<Event>()
-        val infra = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler, events = { events += if (it is MetadataEvent) it.event else it })).apply { start() }.also { companies(it, TenantId.of("acme")) }
+        val infra = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler, events = recordingBareEvents(events))).apply { start() }.also { companies(it, TenantId.of("acme")) }
         val orders = Orders()
         Jobs(infra, orders.charge).start()
         orders.failing.set(true)
@@ -285,7 +284,7 @@ class JobTest {
     @Test
     fun `a run that throws is reported as the job failing, and for which key`() {
         val events = CopyOnWriteArrayList<Event>()
-        val infra = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler, events = { events += if (it is MetadataEvent) it.event else it })).apply { start() }.also { companies(it, TenantId.of("acme")) }
+        val infra = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler, events = recordingBareEvents(events))).apply { start() }.also { companies(it, TenantId.of("acme")) }
         val orders = Orders()
         Jobs(infra, orders.charge).start()
         orders.failing.set(true)
@@ -339,7 +338,7 @@ class JobTest {
         val flaky = object : DocumentStorage by storage {
             override fun <R> read(work: (Tenants) -> R): R = if (readFails.get()) error("database down") else storage.read(work)
         }
-        val infra = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler, events = { events += if (it is MetadataEvent) it.event else it })) { flaky }.apply { start() }
+        val infra = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler, events = recordingBareEvents(events))) { flaky }.apply { start() }
         val orders = Orders()
         Jobs(infra, orders.charge).start()
 
@@ -385,14 +384,7 @@ class JobTest {
     @Test
     fun `a runner looks again at recorded work when its transport reconnects, so a wake lost in the drop runs without waiting for the heal`() {
         val storage = InMemoryDocumentStorage().apply { recordTenant(TenantId.of("acme")) }
-        val reconnect = CopyOnWriteArrayList<() -> Unit>()
-        val dropping = object : Transport {
-            override fun send(topics: Set<Topic>) {}
-            override fun start(runtime: AppRuntime, received: (Topic) -> Unit, reconnected: () -> Unit) {
-                reconnect += reconnected
-            }
-            override fun close() {}
-        }
+        val dropping = ReconnectingTransport()
         val worker = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler, events = {}), dropping) { storage }.apply { start() }
         val web = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler, events = {})) { storage }.apply { start() }
         val orders = Orders()
@@ -400,7 +392,7 @@ class JobTest {
         web.scope(TenantId.of("acme")).execute(orders.checkout, listOf("42"))
         scheduler.runUntilIdle()
 
-        reconnect.single()()
+        dropping.reconnect()
         scheduler.runUntilIdle()
 
         assertThat(orders.ran.toList(), equalTo(listOf("order 42 in acme")))

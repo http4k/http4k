@@ -10,7 +10,9 @@ import org.http4k.core.Status.Companion.BAD_REQUEST
 import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Status.Companion.NO_CONTENT
 import org.http4k.events.Event
-import org.http4k.events.MetadataEvent
+import org.http4k.fanbelt.Cell
+import org.http4k.fanbelt.Who
+import org.http4k.fanbelt.acme
 import org.http4k.fanbelt.acmeWorkspace
 import org.http4k.fanbelt.bus.LocalTransport
 import org.http4k.fanbelt.bus.Topic
@@ -19,8 +21,8 @@ import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.presence.memory.InMemoryPresenceBackend
+import org.http4k.fanbelt.recordingBareEvents
 import org.http4k.fanbelt.state.StateName
-import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.carry
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.lens.Query
@@ -31,14 +33,6 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 
 class PresenceRouteTest {
-    private class Who private constructor(value: String) : StringValue(value) {
-        companion object : NonBlankStringValueFactory<Who>(::Who)
-    }
-
-    private class Cell private constructor(value: String) : StringValue(value) {
-        companion object : NonBlankStringValueFactory<Cell>(::Cell)
-    }
-
     private class Tab private constructor(value: String) : StringValue(value) {
         companion object : NonBlankStringValueFactory<Tab>(::Tab)
     }
@@ -68,12 +62,12 @@ class PresenceRouteTest {
         }
     }
     private val infra = AppInfra(
-        AppRuntime(scheduler = TestScheduler(), events = { events += if (it is MetadataEvent) it.event else it }),
+        AppRuntime(scheduler = TestScheduler(), events = recordingBareEvents(events)),
         transport = transport,
         presenceBackend = backend,
     ).apply { start() }
     private val workspace = acmeWorkspace(infra)
-    private val scope = infra.scope(TenantId.of("acme"))
+    private val scope = infra.scope(acme)
     private val alex = Who.of("alex")
 
     @Test

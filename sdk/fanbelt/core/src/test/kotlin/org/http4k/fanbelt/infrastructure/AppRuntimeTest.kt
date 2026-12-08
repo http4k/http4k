@@ -3,10 +3,6 @@ package org.http4k.fanbelt.infrastructure
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import io.opentelemetry.api.trace.SpanKind.CLIENT
-import io.opentelemetry.sdk.OpenTelemetrySdk
-import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
-import io.opentelemetry.sdk.trace.SdkTracerProvider
-import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor
 import org.http4k.core.Filter
 import org.http4k.core.HttpHandler
 import org.http4k.core.Method.GET
@@ -16,6 +12,7 @@ import org.http4k.core.Status.Companion.OK
 import org.http4k.core.then
 import org.http4k.events.Event
 import org.http4k.events.MetadataEvent
+import org.http4k.fanbelt.Tracing
 import org.http4k.filter.ZipkinTraces
 import org.junit.jupiter.api.Test
 import java.io.ByteArrayOutputStream
@@ -27,44 +24,34 @@ class AppRuntimeTest {
 
     @Test
     fun `events carry the current trace, and each outbound call is traced in it`() {
-        val spans = InMemorySpanExporter.create()
-        val openTelemetry = OpenTelemetrySdk.builder()
-            .setTracerProvider(SdkTracerProvider.builder().addSpanProcessor(SimpleSpanProcessor.create(spans)).build())
-            .build()
+        val tracing = Tracing()
         val recorded = mutableListOf<Event>()
-        val runtime = AppRuntime(http = { Response(OK) }, events = { recorded += it }, openTelemetry = openTelemetry)
+        val runtime = AppRuntime(http = { Response(OK) }, events = { recorded += it }, openTelemetry = tracing.openTelemetry)
 
-        val request = openTelemetry.getTracer("test").spanBuilder("request").startSpan()
-        request.makeCurrent().use {
+        val request = tracing.inRequest {
             runtime.events(Thing)
             runtime.http(Request(GET, "/"))
         }
-        request.end()
 
         val trace = request.spanContext.traceId
         assertThat(recorded.map { ((it as MetadataEvent).metadata["traces"] as ZipkinTraces).traceId.value }, equalTo(listOf(trace)))
-        assertThat(spans.finishedSpanItems.filter { it.kind == CLIENT }.map { it.traceId }, equalTo(listOf(trace)))
+        assertThat(tracing.finished.filter { it.kind == CLIENT }.map { it.traceId }, equalTo(listOf(trace)))
     }
 
     @Test
     fun `by default, events go to stdout as JSON and onto the current span`() {
-        val spans = InMemorySpanExporter.create()
-        val openTelemetry = OpenTelemetrySdk.builder()
-            .setTracerProvider(SdkTracerProvider.builder().addSpanProcessor(SimpleSpanProcessor.create(spans)).build())
-            .build()
+        val tracing = Tracing()
         val stdout = ByteArrayOutputStream()
         val original = System.out
         System.setOut(PrintStream(stdout, true))
         try {
-            val runtime = AppRuntime(openTelemetry = openTelemetry)
-            val request = openTelemetry.getTracer("test").spanBuilder("request").startSpan()
-            request.makeCurrent().use { runtime.events(Noted("hello")) }
-            request.end()
+            val runtime = AppRuntime(openTelemetry = tracing.openTelemetry)
+            tracing.inRequest { runtime.events(Noted("hello")) }
         } finally {
             System.setOut(original)
         }
 
-        assertThat(spans.finishedSpanItems.single().events.map { it.name }, equalTo(listOf("Noted")))
+        assertThat(tracing.finished.single().events.map { it.name }, equalTo(listOf("Noted")))
         assertThat(stdout.toString().contains(""""note":"hello""""), equalTo(true))
     }
 

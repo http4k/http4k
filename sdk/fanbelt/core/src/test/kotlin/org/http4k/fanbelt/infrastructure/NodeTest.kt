@@ -17,11 +17,11 @@ import org.http4k.core.PolyHandler
 import org.http4k.core.Request
 import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
+import org.http4k.fanbelt.acme
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.store.recordTenant
-import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.server.Http4kServer
@@ -85,10 +85,10 @@ class NodeTest : PortBasedTest {
             val checkout by operation { _, _, id: String -> Changes.of(charge.topic(OrderId.of(id))) }
         }
         val scheduler = TestScheduler()
-        val infra = AppInfra(AppRuntime(scheduler = scheduler)) { InMemoryDocumentStorage().apply { recordTenant(TenantId.of("acme")) } }
+        val infra = AppInfra(AppRuntime(scheduler = scheduler)) { InMemoryDocumentStorage().apply { recordTenant(acme) } }
 
         Node(PolyHandler(), infra, orders.charge).start()
-        infra.scope(TenantId.of("acme")).execute(orders.checkout, "42")
+        infra.scope(acme).execute(orders.checkout, "42")
         scheduler.runUntilIdle()
 
         assertThat(charged, equalTo(listOf("42")))

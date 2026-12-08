@@ -2,13 +2,13 @@ package org.http4k.fanbelt.bus
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
+import org.http4k.fanbelt.acme
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.infrastructure.FanbeltScheduler
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
-import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -49,7 +49,7 @@ class PublishTogetherTest {
     @Test
     fun `an operation publishes what it changed together`() {
         val infra = AppInfra(AppRuntime(scheduler = Runs())) { InMemoryDocumentStorage() }.apply { start() }
-        val scope = infra.scope(TenantId.of("acme"))
+        val scope = infra.scope(acme)
         val heard = AtomicInteger()
         scope.bus.subscribe(setOf(one, two)) { heard.incrementAndGet() }
 

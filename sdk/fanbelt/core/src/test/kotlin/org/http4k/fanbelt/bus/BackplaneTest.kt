@@ -6,6 +6,7 @@ import com.natpryce.hamkrest.has
 import com.natpryce.hamkrest.isWithin
 import com.natpryce.hamkrest.throws
 import org.http4k.events.Event
+import org.http4k.fanbelt.ReconnectingTransport
 import org.http4k.fanbelt.bus.memory.InMemoryBroker
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.tenancy.TenantId
@@ -67,18 +68,11 @@ class BackplaneTest {
 
     @Test
     fun `reconnecting marks every local subscriber dirty, because messages may have been missed`() {
-        val reconnect = CopyOnWriteArrayList<() -> Unit>()
-        val transport = object : Transport {
-            override fun send(topics: Set<Topic>) {}
-            override fun start(runtime: AppRuntime, received: (Topic) -> Unit, reconnected: () -> Unit) {
-                reconnect += reconnected
-            }
-            override fun close() {}
-        }
+        val transport = ReconnectingTransport()
         val bus = node(transport).apply { start() }
         val changes = bus.changes()
 
-        reconnect.single()()
+        transport.reconnect()
         settle()
 
         assertThat(changes.get(), equalTo(1))

@@ -2,10 +2,9 @@ package org.http4k.fanbelt.presence
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
-import dev.forkhandles.values.NonBlankStringValueFactory
-import dev.forkhandles.values.StringValue
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
+import org.http4k.fanbelt.Who
 import org.http4k.fanbelt.acme
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.feature.Feature
@@ -25,10 +24,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 class PresenceReadsTest {
-    private class Who private constructor(value: String) : StringValue(value) {
-        companion object : NonBlankStringValueFactory<Who>(::Who)
-    }
-
     private object Room : Feature<Unit, Unit>({}) {
         val here by presence(Who)
         val inRoom by presence(Who, Who)

@@ -10,7 +10,6 @@ import org.http4k.core.Request
 import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Status.Companion.OK
 import org.http4k.events.Event
-import org.http4k.events.MetadataEvent
 import org.http4k.fanbelt.RecordingSse
 import org.http4k.fanbelt.acmeWorkspace
 import org.http4k.fanbelt.bus.Interest
@@ -19,6 +18,7 @@ import org.http4k.fanbelt.bus.Transport
 import org.http4k.fanbelt.connect
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
+import org.http4k.fanbelt.recordingBareEvents
 import org.http4k.fanbelt.state.DerivedState
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.template.ViewModel
@@ -34,7 +34,7 @@ class AbsenceAndFailureTest {
 
     private val scheduler = TestScheduler(Instant.parse("2026-01-01T00:00:00Z"))
     private val events = CopyOnWriteArrayList<Event>()
-    private val infra = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler, events = { events += if (it is MetadataEvent) it.event else it })).apply { start() }
+    private val infra = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler, events = recordingBareEvents(events))).apply { start() }
     private val topic = Topic.of("ticket")
     private val tickets = ConcurrentHashMap(mapOf("t1" to "Cannot log in"))
     private val broken = AtomicBoolean(false)

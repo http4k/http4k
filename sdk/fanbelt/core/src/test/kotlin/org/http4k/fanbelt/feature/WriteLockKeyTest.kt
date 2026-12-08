@@ -2,6 +2,7 @@ package org.http4k.fanbelt.feature
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
+import org.http4k.fanbelt.acme
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.store.DocumentStorage
@@ -39,7 +40,7 @@ class WriteLockKeyTest {
     @Test
     fun `an operation locks its rule's key, or the whole tenant when it has none`() {
         val storage = Locks(InMemoryDocumentStorage())
-        val scope = AppInfra(AppRuntime(scheduler = TestScheduler())) { storage }.apply { start() }.scope(TenantId.of("acme"))
+        val scope = AppInfra(AppRuntime(scheduler = TestScheduler())) { storage }.apply { start() }.scope(acme)
 
         scope.execute(Channels.post, "ann", "random")
         scope.execute(Channels.create, "ann", "eng")

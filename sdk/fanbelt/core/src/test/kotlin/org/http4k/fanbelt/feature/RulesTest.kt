@@ -4,14 +4,14 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import com.natpryce.hamkrest.has
 import com.natpryce.hamkrest.throws
-import dev.forkhandles.values.StringValue
-import dev.forkhandles.values.StringValueFactory
 import org.http4k.core.Method.POST
 import org.http4k.core.Request
 import org.http4k.core.Status.Companion.FORBIDDEN
 import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.events.Event
 import org.http4k.events.MetadataEvent
+import org.http4k.fanbelt.Who
+import org.http4k.fanbelt.acme
 import org.http4k.fanbelt.companies
 import org.http4k.fanbelt.events.eventTenant
 import org.http4k.fanbelt.infrastructure.AppInfra
@@ -37,10 +37,6 @@ import java.time.ZoneOffset
 
 class RulesTest {
     private data class Room(override val id: RowId, val members: Set<String>, val locked: Boolean = false) : Identified<RowId>
-
-    private class Who private constructor(value: String) : StringValue(value) {
-        companion object : StringValueFactory<Who>(::Who)
-    }
 
     private object Rooms : Feature<Table<RowId, Room>, String>({ tables -> tables(TableName.of("rooms")) }) {
         val here by presence(Who)
@@ -122,8 +118,8 @@ class RulesTest {
 
     private fun refusals() = events.filterIsInstance<MetadataEvent>().map { eventTenant(it) to it.event }.filter { it.second is OperationRefused }
     private val runtime = AppRuntime(clock = clock, scheduler = TestScheduler(now), events = { events += it })
-    private val infra = AppInfra(runtime).apply { start() }.also { companies(it, TenantId.of("acme"), TenantId.of("globex")) }
-    private val scope = infra.scope(TenantId.of("acme"))
+    private val infra = AppInfra(runtime).apply { start() }.also { companies(it, acme, TenantId.of("globex")) }
+    private val scope = infra.scope(acme)
 
     private fun rooms(vararg rooms: Room) = rooms.forEach { scope.execute(Rooms.create, "ann", it) }
 
@@ -183,7 +179,7 @@ class RulesTest {
 
     @Test
     fun `a rule knows its tenant, to ask a service outside the app, whether read or guarding an operation`() {
-        val agents = mapOf(TenantId.of("acme") to setOf("ann"), TenantId.of("globex") to setOf("bob"))
+        val agents = mapOf(acme to setOf("ann"), TenantId.of("globex") to setOf("bob"))
         val desk = object : Feature<Unit, String>({}) {
             val agent by rule { ctx, who -> if (who in agents[ctx.tenant].orEmpty()) Allowed(who) else Denied }
 
@@ -215,8 +211,8 @@ class RulesTest {
         scope.execute(Rooms.knock, "ann", "hall")
 
         assertThat(refusals(), equalTo(listOf(
-            TenantId.of("acme") to OperationRefused(OperationName.of("knock"), "bob", "kitchen", StateName.of("enterable"), Hidden),
-            TenantId.of("acme") to OperationRefused(OperationName.of("knock"), "ann", "kitchen", StateName.of("enterable"), Denied),
+            acme to OperationRefused(OperationName.of("knock"), "bob", "kitchen", StateName.of("enterable"), Hidden),
+            acme to OperationRefused(OperationName.of("knock"), "ann", "kitchen", StateName.of("enterable"), Denied),
         )))
     }
 
@@ -226,7 +222,7 @@ class RulesTest {
 
         scope.execute(Club.leave, Caller.Guest, Unit)
 
-        assertThat(refusals(), equalTo(listOf(TenantId.of("acme") to OperationRefused(OperationName.of("leave"), Caller.Guest, null, StateName.of("member"), Denied))))
+        assertThat(refusals(), equalTo(listOf(acme to OperationRefused(OperationName.of("leave"), Caller.Guest, null, StateName.of("member"), Denied))))
     }
 
     @Test

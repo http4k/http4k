@@ -6,20 +6,17 @@ import dev.forkhandles.values.NonBlankStringValueFactory
 import dev.forkhandles.values.StringValue
 import org.http4k.events.Event
 import org.http4k.events.MetadataEvent
+import org.http4k.fanbelt.Who
+import org.http4k.fanbelt.acme
 import org.http4k.fanbelt.bus.Subscription
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.page.Admitted
 import org.http4k.fanbelt.state.StateName
-import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.junit.jupiter.api.Test
 
 class VisitTest {
-    private class Who private constructor(value: String) : StringValue(value) {
-        companion object : NonBlankStringValueFactory<Who>(::Who)
-    }
-
     private class Room private constructor(value: String) : StringValue(value) {
         companion object : NonBlankStringValueFactory<Room>(::Room)
     }
@@ -57,7 +54,7 @@ class VisitTest {
 
     private val scheduler = TestScheduler()
     private val events = mutableListOf<Event>()
-    private val scope = AppInfra(AppRuntime(scheduler = scheduler, events = { events += it })).apply { start() }.scope(TenantId.of("acme"))
+    private val scope = AppInfra(AppRuntime(scheduler = scheduler, events = { events += it })).apply { start() }.scope(acme)
     private val refusals get() = events.filterIsInstance<MetadataEvent>().map { it.event }.filterIsInstance<VisitRefused>()
     private val alex = Who.of("alex")
     private val suite = Room.of("suite")

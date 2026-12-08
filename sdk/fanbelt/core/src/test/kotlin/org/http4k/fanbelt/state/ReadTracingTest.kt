@@ -3,11 +3,7 @@ package org.http4k.fanbelt.state
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import io.opentelemetry.api.common.AttributeKey.stringKey
-import io.opentelemetry.api.trace.Span
-import io.opentelemetry.sdk.OpenTelemetrySdk
-import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
-import io.opentelemetry.sdk.trace.SdkTracerProvider
-import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor
+import org.http4k.fanbelt.Tracing
 import org.http4k.fanbelt.feature.ActorKey
 import org.http4k.fanbelt.feature.Allowed
 import org.http4k.fanbelt.feature.Denied
@@ -26,20 +22,17 @@ class ReadTracingTest {
         val pinboard by rule { _, reader -> if (reader == "sam") Allowed("pinned") else Denied }
     }
 
-    private val spans = InMemorySpanExporter.create()
-    private val openTelemetry = OpenTelemetrySdk.builder()
-        .setTracerProvider(SdkTracerProvider.builder().addSpanProcessor(SimpleSpanProcessor.create(spans)).build())
-        .build()
+    private val tracing = Tracing()
     private val storage = InMemoryDocumentStorage().apply { recordTenant(TenantId.of("acme")) }
-    private val acme = AppInfra(AppRuntime(scheduler = TestScheduler(), openTelemetry = openTelemetry)) { storage }
+    private val acme = AppInfra(AppRuntime(scheduler = TestScheduler(), openTelemetry = tracing.openTelemetry)) { storage }
         .apply { start() }
         .scope(TenantId.of("acme"))
 
     @Test
     fun `a state read runs in a span named for the state, inside the request, with its tenant`() {
-        val request = inRequest { acme.read(Notes.count) }
+        val request = tracing.inRequest { acme.read(Notes.count) }
 
-        val read = spans.finishedSpanItems.single { it.name == "read count" }
+        val read = tracing.finished.single { it.name == "read count" }
         assertThat(read.traceId to read.parentSpanId, equalTo(request.spanContext.traceId to request.spanContext.spanId))
         assertThat(read.attributes.get(stringKey("fanbelt.tenant")), equalTo("acme"))
         assertThat(read.attributes.get(stringKey("fanbelt.state")), equalTo("count"))
@@ -47,26 +40,21 @@ class ReadTracingTest {
 
     @Test
     fun `a rule read records the access it found`() {
-        inRequest {
+        tracing.inRequest {
             acme.read(Notes.pinboard, ActorKey("sam", Unit))
             acme.read(Notes.pinboard, ActorKey("ann", Unit))
         }
 
         assertThat(
-            spans.finishedSpanItems.filter { it.name == "read pinboard" }.map { it.attributes.get(stringKey("fanbelt.access")) },
+            tracing.finished.filter { it.name == "read pinboard" }.map { it.attributes.get(stringKey("fanbelt.access")) },
             equalTo(listOf("allowed", "denied"))
         )
     }
 
     @Test
     fun `reading several states together is one span`() {
-        inRequest { acme.reading { ctx -> ctx.read(Notes.count) + ctx.read(Notes.count) } }
+        tracing.inRequest { acme.reading { ctx -> ctx.read(Notes.count) + ctx.read(Notes.count) } }
 
-        assertThat(spans.finishedSpanItems.map { it.name }, equalTo(listOf("read", "request")))
-    }
-
-    private fun inRequest(block: () -> Unit): Span = openTelemetry.getTracer("test").spanBuilder("request").startSpan().also { request ->
-        request.makeCurrent().use { block() }
-        request.end()
+        assertThat(tracing.finished.map { it.name }, equalTo(listOf("read", "request")))
     }
 }
