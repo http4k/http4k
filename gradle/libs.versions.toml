@@ -73,6 +73,7 @@ jetty-bom = "12.1.16"
 # @pin
 jetty11-bom = "11.0.26"
 joda-time = "2.15.1"
+jooq = "3.21.10"
 jose4j = "0.9.7"
 jridgewell-sourcemap-codec = "1.6.0"
 json = "20260814"
@@ -104,6 +105,7 @@ micrometer-core = "1.18.0"
 micronaut-http = "4.10.37"
 mockk = "1.14.13"
 moshi = "1.15.2"
+mysql-connector-j = "26.10.0"
 mysql-connector-java = "8.0.33"
 netty-codec-http2 = "4.2.21.Final"
 nu-studer-rocker = "3.3.1"
@@ -185,6 +187,7 @@ dokka-base = { module = "org.jetbrains.dokka:dokka-base", version.ref = "dokka" 
 dokka-gradle-plugin = { module = "org.jetbrains.dokka:dokka-gradle-plugin", version.ref = "dokka" }
 exposed-core = { module = "org.jetbrains.exposed:exposed-core", version.ref = "jetbrains-exposed" }
 exposed-jdbc = { module = "org.jetbrains.exposed:exposed-jdbc", version.ref = "jetbrains-exposed" }
+exposed-json = { module = "org.jetbrains.exposed:exposed-json", version.ref = "jetbrains-exposed" }
 failsafe = { module = "dev.failsafe:failsafe", version.ref = "failsafe" }
 forkhandles-bom = { module = "dev.forkhandles:forkhandles-bom", version.ref = "forkhandles-bom" }
 fory-core = { module = "org.apache.fory:fory-core", version.ref = "fory" }
@@ -242,6 +245,7 @@ jetty11-server = { module = "org.eclipse.jetty:jetty-server", version.ref = "jet
 jetty11-servlet = { module = "org.eclipse.jetty:jetty-servlet", version.ref = "jetty11-bom" }
 jetty11-websocket-core-server = { module = "org.eclipse.jetty.websocket:websocket-core-server", version.ref = "jetty11-bom" }
 joda-time = { module = "joda-time:joda-time", version.ref = "joda-time" }
+jooq = { module = "org.jooq:jooq", version.ref = "jooq" }
 jose4j = { module = "org.bitbucket.b_c:jose4j", version.ref = "jose4j" }
 jridgewell-sourcemap-codec = { module = "org.webjars.npm:jridgewell__sourcemap-codec", version.ref = "jridgewell-sourcemap-codec" }
 json = { module = "org.json:json", version.ref = "json" }
@@ -288,6 +292,7 @@ mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
 moshi = { module = "com.squareup.moshi:moshi", version.ref = "moshi" }
 moshi-adapters = { module = "com.squareup.moshi:moshi-adapters", version.ref = "moshi" }
 moshi-kotlin = { module = "com.squareup.moshi:moshi-kotlin", version.ref = "moshi" }
+mysql-connector-j = { module = "com.mysql:mysql-connector-j", version.ref = "mysql-connector-j" }
 mysql-connector-java = { module = "mysql:mysql-connector-java", version.ref = "mysql-connector-java" }
 netty-codec-http2 = { module = "io.netty:netty-codec-http2", version.ref = "netty-codec-http2" }
 okhttp-eventsource = { module = "com.launchdarkly:okhttp-eventsource", version.ref = "okhttp-eventsource" }
@@ -335,8 +340,11 @@ testcontainers = { module = "org.testcontainers:testcontainers", version.ref = "
 testcontainers-azure = { module = "org.testcontainers:azure", version.ref = "testcontainers-azure" }
 testcontainers-bom = { module = "org.testcontainers:testcontainers-bom", version.ref = "testcontainers-bom" }
 testcontainers-junit-jupiter = { module = "org.testcontainers:junit-jupiter", version.ref = "testcontainers-junit-jupiter" }
+testcontainers-mysql = { module = "org.testcontainers:testcontainers-mysql", version.ref = "testcontainers-bom" }
+testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql", version.ref = "testcontainers-bom" }
 thymeleaf = { module = "org.thymeleaf:thymeleaf", version.ref = "thymeleaf" }
 time4k = { module = "dev.forkhandles:time4k", version.ref = "forkhandles-bom" }
+tx4k = { module = "dev.forkhandles:tx4k", version.ref = "forkhandles-bom" }
 tx4k-jdbc = { module = "dev.forkhandles:tx4k-jdbc", version.ref = "forkhandles-bom" }
 underscore = { module = "com.github.javadev:underscore", version.ref = "underscore" }
 undertow-core = { module = "io.undertow:undertow-core", version.ref = "undertow-core" }

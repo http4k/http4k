@@ -1,0 +1,14 @@
+{
+  "region": "region",
+  "topic": "topic",
+  "tenant": "tenant",
+  "field": "field",
+  "state": "state",
+  "channel": "channel",
+  "interest": "interest",
+  "connection": "00000000-0000-0000-0000-000000000002",
+  "member": "member",
+  "cursor": 3,
+  "table": "table",
+  "limit": 4
+}

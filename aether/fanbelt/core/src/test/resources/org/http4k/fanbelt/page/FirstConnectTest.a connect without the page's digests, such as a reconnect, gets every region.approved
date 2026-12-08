@@ -1,0 +1,6 @@
+event: datastar-patch-elements
+data: elements <p id="a">a1</p>
+
+event: datastar-patch-elements
+data: elements <p id="b">b1</p>
+

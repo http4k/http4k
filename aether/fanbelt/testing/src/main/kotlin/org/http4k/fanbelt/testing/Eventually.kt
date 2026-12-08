@@ -1,0 +1,17 @@
+package org.http4k.fanbelt.testing
+
+import java.time.Duration
+
+val untilAClosedTabIsNoticed: Duration = Duration.ofSeconds(6)
+
+fun <T> eventually(within: Duration = Duration.ofSeconds(5), interval: Duration = Duration.ofMillis(25), check: () -> T): T {
+    val deadline = System.nanoTime() + within.toNanos()
+    while (true) {
+        try {
+            return check()
+        } catch (failure: Throwable) {
+            if ((failure is Error && failure !is AssertionError) || System.nanoTime() > deadline) throw failure
+            Thread.sleep(interval)
+        }
+    }
+}

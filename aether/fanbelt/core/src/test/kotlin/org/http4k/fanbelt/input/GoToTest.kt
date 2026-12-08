@@ -1,0 +1,29 @@
+package org.http4k.fanbelt.input
+
+import com.natpryce.hamkrest.assertion.assertThat
+import com.natpryce.hamkrest.containsSubstring
+import com.natpryce.hamkrest.equalTo
+import org.http4k.core.Method.POST
+import org.http4k.core.Request
+import org.http4k.core.Uri
+import org.junit.jupiter.api.Test
+
+class GoToTest {
+    private val request = Request(POST, "/lots")
+
+    @Test
+    fun `accepted appends a script to the page that moves the browser to where the result says`() {
+        val body = GoTo<String> { lot -> Uri.of("lots/$lot") }.accepted(request, "7", emptyMap()).bodyString()
+
+        assertThat(body, containsSubstring("""<script>window.location.assign("lots/7")</script>"""))
+        assertThat(body, containsSubstring("selector body"))
+    }
+
+    @Test
+    fun `a location can't break out of the script`() {
+        val body = GoTo<Unit> { Uri.of("x\"); alert(1); (\"</script><script>alert(2)") }.accepted(request, Unit, emptyMap()).bodyString()
+
+        assertThat(body, containsSubstring("""\"); alert(1); (\"<\/script><script>alert(2)"""))
+        assertThat(body, Regex("</script>").findAll(body).count(), equalTo(1))
+    }
+}

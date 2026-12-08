@@ -1,0 +1,7 @@
+{
+  "operation": "knock",
+  "actor": "bob",
+  "key": "kitchen",
+  "rule": "enterable",
+  "refusal": "hidden"
+}

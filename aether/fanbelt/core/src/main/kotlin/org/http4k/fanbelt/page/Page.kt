@@ -1,0 +1,134 @@
+package org.http4k.fanbelt.page
+
+import org.http4k.core.Body
+import org.http4k.core.ContentType.Companion.TEXT_HTML
+import org.http4k.core.HttpHandler
+import org.http4k.core.Method.GET
+import org.http4k.core.PolyHandler
+import org.http4k.core.Request
+import org.http4k.core.Response
+import org.http4k.core.Status.Companion.BAD_REQUEST
+import org.http4k.core.Status.Companion.NOT_FOUND
+import org.http4k.core.Status.Companion.OK
+import org.http4k.core.Uri
+import org.http4k.core.with
+import org.http4k.fanbelt.events.reported
+import org.http4k.fanbelt.feature.map
+import org.http4k.fanbelt.input.DeclaredSignals
+import org.http4k.fanbelt.input.PAINTED
+import org.http4k.fanbelt.input.SignalsJson
+import org.http4k.fanbelt.input.SignalsJson.datastarModel
+import org.http4k.fanbelt.state.reading
+import org.http4k.fanbelt.tenancy.Existing
+import org.http4k.fanbelt.tenancy.Scope
+import org.http4k.fanbelt.tenancy.Workspace
+import org.http4k.format.asDatastarSignal
+import org.http4k.routing.bind
+import org.http4k.routing.sse
+import org.http4k.sse.Sse
+import org.http4k.sse.SseHandler
+import org.http4k.sse.SseMessage
+import org.http4k.sse.SseResponse
+import org.http4k.sse.sendPatchSignals
+import org.http4k.template.viewModel
+import java.time.Duration
+
+/**
+ * A live page: its first paint, and a stream that redraws its regions as they change.
+ */
+class Page private constructor(internal val http: HttpHandler, internal val sse: SseHandler) {
+    companion object {
+        /**
+         * Drawn by its layout for whoever its viewing admits.
+         */
+        operator fun <Actor, Key, Found> invoke(workspace: Workspace, layout: Layout<Actor, Key, Found>, viewing: Viewing<Actor, Key, Found>) =
+            LivePage(workspace, layout, viewing).let { Page(it.http, it.sse) }
+
+        /**
+         * Open to anyone in the tenant.
+         */
+        operator fun invoke(workspace: Workspace, layout: Layout<Unit, Unit, Unit>) = invoke(workspace, layout, Viewing())
+    }
+}
+
+private class LivePage<Actor, Key, Found>(
+    private val workspace: Workspace,
+    private val layout: Layout<Actor, Key, Found>,
+    private val viewing: Viewing<Actor, Key, Found>
+) {
+    private val runtime = workspace.infra.runtime
+
+    val sse: SseHandler = sse@{ request ->
+        if (!keysParse(request)) return@sse SseResponse(BAD_REQUEST) { it.close() }
+        val scope = workspace.scope(request)
+        val admission = viewing.admit(scope, request)
+        when (val refused = admission.refused) {
+            null -> SseResponse { sse ->
+                val connection = Connection(sse)
+                try {
+                    stream(sse, connection, scope, request, admission)
+                } catch (e: Exception) {
+                    runCatching { sse.close() }
+                    throw e
+                }
+            }
+
+            else -> SseResponse(refused) { it.close() }
+        }
+    }
+
+    private fun stream(sse: Sse, connection: Connection, scope: Scope, request: Request, admission: Admission) {
+        val painted = painted(request)
+        val actor = viewing.actor(request)
+        val outbox = Outbox(
+            sse,
+            runtime.scheduler,
+            scope.events,
+            painted,
+            actor.reported()
+        )
+        val leave = { outbox.leave(admission.leaving) }
+        connection.own(admission.open(leave))
+        connection.own(Existence(scope, Existing.tenant, leave))
+        sse.send(SseMessage.Retry(Duration.ofMillis(500L + runtime.random.nextInt(4500))))
+        if (painted.isNotEmpty()) sse.sendPatchSignals(SignalsJson.asDatastarSignal(mapOf(PAINTED to null)))
+        layout.regions.forEach { region ->
+            connection.own(region.watch(scope, request, actor) { outbox.post(region.id, it) })
+        }
+        connection.own(runtime.scheduler.every(workspace.infra.keepAlive, outbox::ping))
+    }
+
+    val http: HttpHandler = { request ->
+        if (!keysParse(request)) {
+            Response(BAD_REQUEST)
+        } else {
+            paint(request)
+        }
+    }
+
+    private fun keysParse(request: Request) = viewing.keyParses(request) && layout.regions.all { it.keyParses(request) }
+
+    private fun painted(request: Request) = runCatching { request.datastarModel<PaintedSignal>().fanbeltPainted.mapKeys { RegionId.of(it.key) } }.getOrElse { emptyMap() }
+
+    private val html = Body.viewModel(layout.renderer, TEXT_HTML).toLens()
+
+    private val declared = DeclaredSignals(layout.signals)
+
+    private fun paint(request: Request): Response {
+        val scope = workspace.scope(request)
+        val drawn = scope.reading { ctx ->
+            viewing.read(ctx, request).map { admitted -> admitted to layout.regions.associateWith { it.firstPaint(ctx, request, admitted.actor, scope.events) } }
+        }.value
+        return viewing.answer(scope, request, drawn) { (admitted, paints) ->
+            val present = layout.subject == null || !paints.getValue(layout.subject).absent
+            val htmls = paints.entries.associate { (region, paint) -> region.id.value to paint.html() }
+            Response(if (present) OK else NOT_FOUND).with(
+                html of layout.view(scope, PageShell(scope.tenant, workspace.uri(request), Uri.of(request.uri.path).copy(query = request.uri.query), htmls, declared.json(htmls.mapValues { digest(it.value) })), admitted)
+            )
+        }
+    }
+}
+
+private data class PaintedSignal(val fanbeltPainted: Map<String, String> = emptyMap())
+
+infix fun String.bind(page: Page) = this bind PolyHandler(http = page.http, sse = sse(GET to page.sse))

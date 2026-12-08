@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A greeting reaches everyone watching, and a blank one reaches no one</title>
+<style>
+:root { --ink: #1d1d1f; --line: #c9c9cf; --page: #ffffff; --hollow: #8a8a94; --changes: #2f9e44; --rejected: #e03131; --denied: #9c36b5; --happened: #339af0; }
+@media (prefers-color-scheme: dark) { :root { --ink: #ececf1; --line: #4a4a52; --page: #18181b; --hollow: #9a9aa4; --changes: #40c057; --rejected: #fa5252; --denied: #cc5de8; --happened: #74c0fc; } }
+body { background: var(--page); color: var(--ink); font: 14px ui-monospace, Menlo, monospace; margin: 24px; }
+h1 { font-size: 16px; font-weight: 600; }
+.name { fill: var(--ink); }
+.lane { stroke: var(--line); stroke-width: 2; }
+.glyph { fill: #ffffff; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+.changes { fill: var(--changes); }
+.rejected { fill: var(--rejected); }
+.denied { fill: var(--denied); }
+.happened { fill: var(--happened); }
+.dropped { fill: none; stroke: var(--hollow); stroke-width: 2; }
+</style>
+</head>
+<body>
+<h1>A greeting reaches everyone watching, and a blank one reaches no one</h1>
+<svg width="414" height="272" viewBox="0 0 414 272" role="img" aria-label="A greeting reaches everyone watching, and a blank one reaches no one">
+<text class="name" x="0" y="26" dominant-baseline="central">ann say @acme</text><line class="lane" x1="176" y1="26" x2="414" y2="26"/><circle class="changes" cx="210" cy="26" r="12"/><text class="glyph" x="210" y="26">✓</text>
+<text class="name" x="0" y="70" dominant-baseline="central">bob say @acme</text><line class="lane" x1="176" y1="70" x2="414" y2="70"/><circle class="rejected" cx="380" cy="70" r="12"/><text class="glyph" x="380" y="70">✗</text>
+<text class="name" x="0" y="114" dominant-baseline="central">greeting @acme</text><line class="lane" x1="176" y1="114" x2="414" y2="114"/><circle class="happened" cx="244" cy="114" r="12"/>
+<text class="name" x="0" y="158" dominant-baseline="central">#greeting @acme</text><line class="lane" x1="176" y1="158" x2="414" y2="158"/><circle class="happened" cx="278" cy="158" r="12"/>
+<text class="name" x="0" y="202" dominant-baseline="central">ann #greeting @acme</text><line class="lane" x1="176" y1="202" x2="414" y2="202"/><circle class="happened" cx="312" cy="202" r="12"/>
+<text class="name" x="0" y="246" dominant-baseline="central">bob #greeting @acme</text><line class="lane" x1="176" y1="246" x2="414" y2="246"/><circle class="happened" cx="346" cy="246" r="12"/>
+</svg>
+</body>
+</html>

@@ -22,8 +22,10 @@ rootDir.walkTopDown()
             .replace(File.separatorChar, '/')
             .removePrefix("core/") // remove core ecosystem modules as they have no prefix to add
             .removePrefix("pro/") // remove pro ecosystem modules as they have no prefix to add
+            .removePrefix("aether/") // remove aether ecosystem modules as they have no prefix to add
             .replace('/', '-')
         val moduleName = module.takeIf { it.contains("connect") }?.removeSuffix("-client")
+            ?: module.takeIf { it.contains("fanbelt") }?.removeSuffix("-core")
             ?: module // replace http4k-connect client module names as they have no suffixx
 
         include(":http4k-$moduleName")

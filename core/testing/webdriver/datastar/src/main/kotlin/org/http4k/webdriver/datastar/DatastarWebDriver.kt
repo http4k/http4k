@@ -13,7 +13,6 @@ import java.util.concurrent.atomic.AtomicReference
 /**
  * A headless, pure-Kotlin approximation of a browser running datastar v1: an Http4kWebDriver
  * with a DatastarBehaviour plugged in, so navigation, history and cookies all work as standard.
- * [plugins] add to the parts of datastar it models, or replace a built-in plugin of the same name.
  */
 class DatastarWebDriver private constructor(
     private val browser: Http4kWebDriver,
