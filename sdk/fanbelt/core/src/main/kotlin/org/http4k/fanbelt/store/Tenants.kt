@@ -19,4 +19,4 @@ interface Tenants {
 /**
  * The table of every tenant there is.
  */
-fun Tenants.tenantTable(): Table<TenantId, Tenant> = globalTables().tenants()
+fun Tenants.tenantTable(): Table<TenantId, Tenant> = globalTables()(Tenants.TABLE, Tenant::class) { it }
