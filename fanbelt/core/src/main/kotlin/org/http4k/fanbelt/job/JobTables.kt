@@ -7,23 +7,25 @@ import org.http4k.fanbelt.store.Rows
 import org.http4k.fanbelt.store.Table
 import org.http4k.fanbelt.tenancy.TenantId
 
-data class JobRow(override val id: Topic, val named: Int = 1) : Identified<Topic>
+data class JobRow(override val id: Topic, val named: Int = 1, val trace: JobTrace? = null) : Identified<Topic>
 
 /**
  * The job keys every tenant still owes. Each row is keyed by its topic placed in its tenant, `@job/tenant/key`, so the topic names the tenant.
  */
 internal class JobTables(private val rows: Table<Topic, JobRow>) {
-    fun record(tenant: TenantId, topics: Set<Topic>) = topics
+    fun record(tenant: TenantId, topics: Set<Topic>, trace: JobTrace?) = topics
         .filterIsInstance<JobTopic>()
         .map(tenant::invoke)
         .forEach { placed ->
             when {
-                rows.get(placed) == null -> rows.insert(JobRow(placed))
-                else -> rows.update(placed) { it.copy(named = it.named + 1) }
+                rows.get(placed) == null -> rows.insert(JobRow(placed, trace = trace))
+                else -> rows.update(placed) { it.copy(named = it.named + 1, trace = trace ?: it.trace) }
             }
         }
 
     fun named(placed: Topic) = rows.get(placed)?.named
+
+    fun trace(placed: Topic) = rows.get(placed)?.trace
 
     fun done(placed: Topic, named: Int): Boolean {
         val row = rows.get(placed) ?: return true

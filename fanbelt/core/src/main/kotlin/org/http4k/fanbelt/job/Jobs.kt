@@ -1,5 +1,8 @@
 package org.http4k.fanbelt.job
 
+import io.opentelemetry.api.trace.StatusCode.ERROR
+import io.opentelemetry.api.trace.StatusCode.OK
+import io.opentelemetry.context.Context
 import org.http4k.fanbelt.bus.SubscriberFailed
 import org.http4k.fanbelt.bus.Subscription
 import org.http4k.fanbelt.bus.Topic
@@ -70,9 +73,27 @@ class Jobs(private val infra: AppInfra, vararg jobs: Job<*>) : Lifecycle {
         if (closed) return
         val name = "$topic/$tenant"
         var settled = true
-        runCatching { infra.storage.locks(name) { settled = runUntilDone(job, tenant, topic) } }
+        runCatching { infra.storage.locks(name) { settled = traced(job, tenant, topic) { runUntilDone(job, tenant, topic) } } }
             .onFailure { infra.runtime.events(SubscriberFailed(it)) }
         if (settled) pending.remove(name) else infra.runtime.at(infra.runtime.clock.instant() + RETRY) { attempt(job, tenant, topic) }
+    }
+
+    private fun traced(job: Job<*>, tenant: TenantId, topic: JobTopic, attempt: () -> Boolean): Boolean {
+        val trace = infra.storage.read { it.jobTables().trace(tenant(topic)) }
+        val span = infra.runtime.openTelemetry.getTracer(INSTRUMENTATION_NAME).spanBuilder("job ${job.name}")
+            .setParent(trace?.parent() ?: Context.root())
+            .setAttribute("fanbelt.tenant", tenant.value)
+            .setAttribute("fanbelt.job", job.name.value)
+            .setAttribute("fanbelt.topic", topic.value)
+            .startSpan()
+        return try {
+            span.makeCurrent().use { attempt() }.also { settled -> span.setStatus(if (settled) OK else ERROR) }
+        } catch (failure: Throwable) {
+            span.recordException(failure).setStatus(ERROR)
+            throw failure
+        } finally {
+            span.end()
+        }
     }
 
     private fun runUntilDone(job: Job<*>, tenant: TenantId, topic: JobTopic): Boolean {
@@ -86,5 +107,7 @@ class Jobs(private val infra: AppInfra, vararg jobs: Job<*>) : Lifecycle {
 }
 
 private val RETRY = Duration.ofSeconds(1)
+
+private const val INSTRUMENTATION_NAME = "org.http4k.fanbelt"
 
 private fun Tenants.jobTables() = JobTables(globalTables().jobs())

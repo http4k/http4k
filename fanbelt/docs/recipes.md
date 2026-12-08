@@ -250,7 +250,8 @@ val app = App(AppRuntime(openTelemetry = openTelemetrySdk)) { AppInfra(it, Redis
 - **Each event** carries the trace that is current when it is raised, and **each outbound call** through `runtime.http` has a client span and sends the trace on.
 - **Build the infra from the same runtime,** so the events of operations and storage carry the trace too.
 - **Tests:** `TestRuntime` uses `OpenTelemetry.noop()`. To check spans, build an `AppRuntime` with an in-memory SDK and the test's scheduler, as the [sl4k example](../examples/sl4k)'s `ChatApp` does.
-- **Gotcha:** only events raised on the request's thread carry its trace. Redraws and jobs run on the scheduler, so their events carry none, and a job's outbound call starts a trace of its own.
+- **Each job** runs in the trace of the request that named it, in a span `job <name>`, on whichever node runs it. Its events and outbound calls are in that span. A job named again before it runs takes the latest request's trace.
+- **Gotcha:** redraws run on the scheduler, so their events carry no trace.
 
 ## Browser-only UI state
 

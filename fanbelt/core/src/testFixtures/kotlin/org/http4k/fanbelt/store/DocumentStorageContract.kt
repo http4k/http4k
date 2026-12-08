@@ -7,6 +7,7 @@ import com.natpryce.hamkrest.has
 import com.natpryce.hamkrest.throws
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.job.JobRow
+import org.http4k.fanbelt.job.JobTrace
 import org.http4k.fanbelt.tenancy.Tenant
 import org.http4k.fanbelt.tenancy.TenantId
 import org.junit.jupiter.api.Test
@@ -198,6 +199,16 @@ abstract class DocumentStorageContract {
         }
         assertThat(rows(gone), equalTo(listOf(0, 0, 0)))
         assertThat(rows(kept), equalTo(listOf(1, 1, 1)))
+    }
+
+    @Test
+    fun `a recorded job keeps the trace of the request that named it`() {
+        val tenant = storage.newTenant()
+        val job = JobRow(Topic.of("@charge/$tenant/42"), trace = JobTrace("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331", sampled = true))
+
+        storage.write { it.globalTables().jobs().insert(job) }
+
+        assertThat(storage.read { it.globalTables().jobs().get(job.id) }, equalTo(job))
     }
 
     @Test
