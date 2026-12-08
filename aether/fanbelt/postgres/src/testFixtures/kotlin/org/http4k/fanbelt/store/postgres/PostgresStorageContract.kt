@@ -63,6 +63,26 @@ abstract class PostgresStorageContract {
     }
 
     @Test
+    fun `with key locks, writes queued on one key each run once`() {
+        keyed.write { it.tablesFor(acme)<RowId, Note>(notes).insert(Note(RowId.of("counter"), "count", null, 0)) }
+        val writers = Executors.newFixedThreadPool(8)
+
+        val attempts = (1..32).map {
+            writers.submit<Int> {
+                var attempt = 0
+                keyed.write {
+                    attempt++
+                    it.tablesFor(acme, random)<RowId, Note>(notes).update(RowId.of("counter")) { note -> note.copy(size = note.size + 1) }
+                }
+                attempt
+            }
+        }.map { it.get(60, SECONDS) }
+        writers.shutdown()
+
+        assertThat(attempts.filter { it > 1 }, equalTo(emptyList()))
+    }
+
+    @Test
     fun `the tenant lock ignores keys`() {
         assertThat(storage.waits(holding = random, wanting = eng), equalTo(true))
     }

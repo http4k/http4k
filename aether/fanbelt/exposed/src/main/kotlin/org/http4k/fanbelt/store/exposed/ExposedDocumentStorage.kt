@@ -97,17 +97,19 @@ private class ExposedTransactor(
 
     override fun createApi(resource: JdbcTransaction) = ExposedTenants(
         resource,
-        SqlTenants(json, database, access.claim(database) { resource.jdbc() }, resource::jdbc) { ExposedDocuments(json, dialect, dialect.schema(it)) },
+        SqlTenants(json, database, access, resource::jdbc) { ExposedDocuments(json, dialect, dialect.schema(it)) },
     )
-    override fun startTransaction(resource: JdbcTransaction) = access.begin(resource.jdbc(), database)
+
+    // SqlTenants.attempt begins each attempt's transaction, so a keyed write can lock before it begins.
+    override fun startTransaction(resource: JdbcTransaction) = Unit
     override fun commitTransaction(resource: JdbcTransaction) = resource.commit()
     override fun rollbackTransaction(resource: JdbcTransaction) = resource.rollback()
     override fun canRetry(e: Exception) = e is SQLException && database.retryable(e.sqlState)
     override fun retryBackoff(attempt: Int) = retryPolicy(attempt)
 }
 
-private class ExposedTenants(private val tx: JdbcTransaction, tenants: Tenants) : Tenants by tenants {
-    fun <R> bound(work: () -> R): R = tx.bound(work)
+private class ExposedTenants(private val tx: JdbcTransaction, private val tenants: SqlTenants) : Tenants by tenants {
+    fun <R> bound(work: () -> R): R = tx.bound { tenants.attempt(work) }
 }
 
 private class ExposedDocuments(private val json: AutoMarshalling, private val dialect: DocumentDialect, private val docs: DocumentSchema) : SqlDocuments {

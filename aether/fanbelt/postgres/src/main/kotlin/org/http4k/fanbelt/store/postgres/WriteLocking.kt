@@ -11,4 +11,11 @@ import java.sql.Connection
 interface WriteLocking {
     val isolation: Isolation
     fun lock(connection: Connection, tenant: TenantId, key: LockKey?)
+
+    val beginsAtClaim: Boolean get() = false
+
+    fun lockThenBegin(connection: Connection, tenant: TenantId, key: LockKey, begin: () -> Unit) {
+        begin()
+        lock(connection, tenant, key)
+    }
 }

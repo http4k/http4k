@@ -11,6 +11,19 @@ import java.sql.Connection
 object KeyLocking : WriteLocking {
     override val isolation = Isolation.Serializable
 
+    override val beginsAtClaim = true
+
+    override fun lockThenBegin(connection: Connection, tenant: TenantId, key: LockKey, begin: () -> Unit) {
+        connection.statement("select pg_advisory_lock_shared(hashtext(?)); select pg_advisory_lock(hashtext(?), hashtext(?))", tenant.value, tenant.value, key.value)
+        val locked = runCatching {
+            connection.commit()
+            begin()
+            lock(connection, tenant, key)
+        }.onFailure { runCatching(connection::rollback) }
+        runCatching { connection.unlockSession(tenant, key) }.onFailure { failure -> locked.exceptionOrNull()?.addSuppressed(failure) ?: throw failure }
+        locked.getOrThrow()
+    }
+
     override fun lock(connection: Connection, tenant: TenantId, key: LockKey?) = when (key) {
         null -> TenantLocking.lock(connection, tenant, null)
 
@@ -21,4 +34,14 @@ object KeyLocking : WriteLocking {
             key.value,
         )
     }
+}
+
+/**
+ * A connection whose session locks can't be released is aborted, so its pool discards it and Postgres releases them.
+ */
+private fun Connection.unlockSession(tenant: TenantId, key: LockKey) = try {
+    statement("select pg_advisory_unlock(hashtext(?), hashtext(?)); select pg_advisory_unlock_shared(hashtext(?))", tenant.value, key.value, tenant.value)
+} catch (e: Exception) {
+    abort(Runnable::run)
+    throw e
 }

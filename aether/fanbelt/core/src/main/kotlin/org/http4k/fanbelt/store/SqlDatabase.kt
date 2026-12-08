@@ -45,6 +45,19 @@ interface SqlDatabase {
     fun lock(connection: Connection, tenant: TenantId, key: LockKey?)
 
     /**
+     * Whether a write's transaction begins at its first claim, so that [lockThenBegin] can lock a keyed write before the transaction's snapshot.
+     */
+    val beginsAtClaim: Boolean get() = false
+
+    /**
+     * Locks a keyed write that claims its tenant before it does anything else, and calls [begin] to begin its transaction.
+     */
+    fun lockThenBegin(connection: Connection, tenant: TenantId, key: LockKey, begin: () -> Unit) {
+        begin()
+        lock(connection, tenant, key)
+    }
+
+    /**
      * Whether a transaction that failed with this SQL state can run again.
      */
     fun retryable(sqlState: String?): Boolean
@@ -79,7 +92,7 @@ private fun SqlDatabase.unbindOrAbort(connection: Connection) = try {
 }
 
 /**
- * Whether a SQL transaction reads or writes: its isolation, and how it claims tenants.
+ * Whether a SQL transaction reads or writes, and so its isolation.
  */
 enum class SqlAccess(val readOnly: Boolean) {
     Read(readOnly = true),
@@ -94,10 +107,4 @@ enum class SqlAccess(val readOnly: Boolean) {
     fun begin(connection: Connection, database: SqlDatabase) {
         connection.createStatement().use { it.execute("SET TRANSACTION ISOLATION LEVEL ${isolation(database).sql}, ${if (readOnly) "READ ONLY" else "READ WRITE"}") }
     }
-
-    /**
-     * A new claim for one transaction, locking a write's tenant on its [connection].
-     */
-    fun claim(database: SqlDatabase, connection: () -> Connection) =
-        if (readOnly) TenantClaim.AnyTenant else TenantClaim.OneTenant { tenant, key -> database.lock(connection(), tenant, key) }
 }

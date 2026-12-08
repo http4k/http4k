@@ -73,9 +73,11 @@ private class JooqTransactor(
 
     override fun createApi(resource: Connection): JooqTenants {
         val dsl = resource.dsl()
-        return JooqTenants(dataSource, resource, SqlTenants(json, database, access.claim(database) { resource }, { resource }) { JooqDocuments(dsl, json, dialect, Documents(it)) })
+        return JooqTenants(dataSource, resource, SqlTenants(json, database, access, { resource }) { JooqDocuments(dsl, json, dialect, Documents(it)) })
     }
-    override fun startTransaction(resource: Connection) = access.begin(resource, database)
+
+    // SqlTenants.attempt begins each attempt's transaction, so a keyed write can lock before it begins.
+    override fun startTransaction(resource: Connection) = Unit
     override fun commitTransaction(resource: Connection) = resource.commit()
     override fun rollbackTransaction(resource: Connection) = resource.rollback()
 
@@ -96,8 +98,8 @@ private class Documents(name: TableName) {
     val doc = docColumn
 }
 
-private class JooqTenants(private val dataSource: DataSource, private val connection: Connection, tenants: Tenants) : Tenants by tenants {
-    fun <R> held(work: () -> R): R = HeldConnections.holding(dataSource, connection, work)
+private class JooqTenants(private val dataSource: DataSource, private val connection: Connection, private val tenants: SqlTenants) : Tenants by tenants {
+    fun <R> held(work: () -> R): R = HeldConnections.holding(dataSource, connection) { tenants.attempt(work) }
 }
 
 private class JooqDocuments(private val dsl: DSLContext, private val json: AutoMarshalling, private val dialect: DocumentDialect, private val docs: Documents) : SqlDocuments {
