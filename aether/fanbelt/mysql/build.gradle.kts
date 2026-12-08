@@ -12,6 +12,7 @@ dependencies {
     testFixturesApi(testFixtures(project(":http4k-fanbelt")))
 }
 
-tasks.test {
-    inputs.file("../docs/reference.md").withPathSensitivity(PathSensitivity.RELATIVE)
-}
+// TODO move to www repo
+//tasks.test {
+//    inputs.file("../docs/reference.md").withPathSensitivity(PathSensitivity.RELATIVE)
+//}

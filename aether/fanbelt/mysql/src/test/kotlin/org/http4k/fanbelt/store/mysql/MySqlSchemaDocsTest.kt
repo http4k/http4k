@@ -5,8 +5,10 @@ import com.natpryce.hamkrest.containsSubstring
 import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.reference
 import org.http4k.fanbelt.store.sqlBlock
+import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 
+@Disabled("move to the www repo")
 class MySqlSchemaDocsTest {
     @Test
     fun `the reference shows every table MySQL needs, as the schema writes it`() {

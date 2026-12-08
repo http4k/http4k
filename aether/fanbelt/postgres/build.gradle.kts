@@ -10,10 +10,9 @@ dependencies {
 
     testFixturesApi(libs.testcontainers.postgresql)
     testFixturesApi(testFixtures(project(":http4k-fanbelt")))
-
-    testImplementation(testFixtures(project(":http4k-fanbelt")))
 }
 
-tasks.test {
-    inputs.file("../docs/reference.md").withPathSensitivity(PathSensitivity.RELATIVE)
-}
+// TODO move to www repo
+//tasks.test {
+//    inputs.file("../docs/reference.md").withPathSensitivity(PathSensitivity.RELATIVE)
+//}
