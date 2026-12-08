@@ -8,9 +8,6 @@ import org.junit.jupiter.api.Test
 import java.sql.Connection
 import java.util.concurrent.CopyOnWriteArrayList
 
-/**
- * [LocksContract] for locks held on a SQL session, plus how that session is shared and opened again.
- */
 abstract class SessionLocksContract : LocksContract() {
     abstract fun sessionLocks(connect: () -> Connection, events: Events): SessionLocks
     abstract fun connect(): Connection

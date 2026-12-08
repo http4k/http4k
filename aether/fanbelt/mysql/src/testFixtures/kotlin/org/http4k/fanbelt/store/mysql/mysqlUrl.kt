@@ -9,9 +9,6 @@ import org.http4k.fanbelt.store.whispers
 import org.testcontainers.mysql.MySQLContainer
 import java.sql.DriverManager
 
-/**
- * A MySQL with the test tables, created from [MySqlSchema].
- */
 val mysqlUrl: String by lazy {
     val mysql = MySQLContainer("mysql:8.4")
         .withUrlParam("user", "test")
@@ -27,8 +24,5 @@ private fun provision(url: String) = DriverManager.getConnection(url).use { conn
     }
 }
 
-/**
- * A table of the app's own, which refers to its tenant.
- */
 private const val LEDGER = "CREATE TABLE IF NOT EXISTS ledger (tenant VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, entry VARCHAR(100) NOT NULL, " +
     "CONSTRAINT ledger_tenant FOREIGN KEY (tenant) REFERENCES fanbelt_tenants (tenant) ON DELETE CASCADE)"

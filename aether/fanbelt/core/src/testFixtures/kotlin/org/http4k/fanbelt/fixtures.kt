@@ -15,9 +15,6 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 val acme: TenantId = TenantId.of("acme")
 
-/**
- * A tenancy in which every named tenant is created.
- */
 fun companies(infra: AppInfra, vararg tenants: TenantId) =
     infra.apply { tenants.forEach { PlainTenancy.create(this, it) } }
 

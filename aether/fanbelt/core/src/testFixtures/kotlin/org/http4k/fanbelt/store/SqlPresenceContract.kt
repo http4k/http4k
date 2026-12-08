@@ -10,13 +10,7 @@ import org.junit.jupiter.api.Test
 import java.time.Instant
 import javax.sql.DataSource
 
-/**
- * What presence in a SQL database promises, beyond any presence: it reads on few connections, and a storage read that asks for it uses one.
- */
 abstract class SqlPresenceContract(private val sql: SqlTestDatabase) : PresenceBackendContract() {
-    /**
-     * A backend's storage and SQL presence, both over the data source.
-     */
     abstract fun storageAndPresence(dataSource: DataSource, database: SqlDatabase): Pair<DocumentStorage, PresenceBackend>
 
     override fun backend() = storageAndPresence(sql.dataSource(), sql.database).second

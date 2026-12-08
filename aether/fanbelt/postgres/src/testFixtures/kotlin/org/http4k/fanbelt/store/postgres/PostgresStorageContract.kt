@@ -27,9 +27,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit.SECONDS
 import javax.sql.DataSource
 
-/**
- * What a storage promises on Postgres alone: how its writes wait with each `WriteLocking`, and that it names the tenant for row-level security.
- */
 abstract class PostgresStorageContract {
     abstract fun storage(dataSource: DataSource, database: SqlDatabase): DocumentStorage
 

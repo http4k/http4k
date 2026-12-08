@@ -29,7 +29,6 @@ val notes = TableName.of("notes")
 
 val theatres = TableName.of("theatres")
 
-/** Notes read across every tenant, so no other row type may share it. */
 val listed = TableName.of("listed")
 
 data class Tag(val topic: String, val n: Int) {
@@ -62,14 +61,8 @@ data class Whisper(override val id: Hushed, val text: String) : Identified<Hushe
 
 val whispers = TableName.of("whispers")
 
-/**
- * Keeps the row for [tenant], so that it exists and its rows can be written.
- */
 fun DocumentStorage.recordTenant(tenant: TenantId) = write { it.tenantTable().insert(Tenant(tenant, Instant.EPOCH)) }
 
-/**
- * A new tenant that exists.
- */
 fun DocumentStorage.newTenant() = TenantId.of("t-${System.nanoTime()}").also(::recordTenant)
 
 object PagingJson : ConfigurableMoshi(standardConfig().value(Stamp).value(Moment).value(Hushed).value(RowId).value(TenantId).value(Topic).done())

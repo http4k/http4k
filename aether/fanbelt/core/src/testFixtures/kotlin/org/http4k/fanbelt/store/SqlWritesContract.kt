@@ -11,9 +11,6 @@ import java.util.concurrent.TimeUnit.SECONDS
 import java.util.concurrent.atomic.AtomicInteger
 import javax.sql.DataSource
 
-/**
- * How a storage's writes lock in a SQL database, with the database's own write locking: one tenant's writes queue, and tenants never wait on each other.
- */
 abstract class SqlWritesContract(private val sql: SqlTestDatabase) {
     abstract fun storage(dataSource: DataSource, database: SqlDatabase): DocumentStorage
 

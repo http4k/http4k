@@ -37,9 +37,6 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit.SECONDS
 
-/**
- * How a tenancy creates, reads and deletes tenants, over any document storage.
- */
 abstract class TenancyContract {
     abstract fun storage(runtime: AppRuntime, json: AutoMarshallingJson<*>): DocumentStorage
 

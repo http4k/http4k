@@ -17,9 +17,6 @@ import java.sql.SQLException
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.sql.DataSource
 
-/**
- * How a storage names its tenant to a SQL database: the tenant is cleared when the transaction ends, so a pooled connection never carries it into the next one.
- */
 abstract class SqlTenantContract(private val sql: SqlTestDatabase) {
     abstract fun storage(dataSource: DataSource, database: SqlDatabase, events: Events): DocumentStorage
 

@@ -16,9 +16,6 @@ import java.time.Instant.EPOCH
 import java.util.concurrent.CountDownLatch
 import kotlin.concurrent.thread
 
-/**
- * What every document storage promises, beyond paging, locks and tenant SQL, which have their own contracts.
- */
 abstract class DocumentStorageContract {
     abstract val storage: DocumentStorage
 

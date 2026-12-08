@@ -4,9 +4,6 @@ import java.sql.Connection
 import java.util.concurrent.atomic.AtomicInteger
 import javax.sql.DataSource
 
-/**
- * A data source that counts the connections it opens.
- */
 class CountingDataSource(private val real: DataSource) : DataSource by real {
     private val count = AtomicInteger()
 

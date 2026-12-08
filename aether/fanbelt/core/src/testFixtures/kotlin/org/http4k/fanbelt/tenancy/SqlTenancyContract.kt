@@ -18,9 +18,6 @@ import org.http4k.fanbelt.store.theatres
 import org.junit.jupiter.api.Test
 import java.sql.SQLException
 
-/**
- * How a tenancy reads across every tenant with SQL, on SQL storage.
- */
 abstract class SqlTenancyContract : TenancyContract() {
     @Test
     fun `the app's own SQL write in a tenant that doesn't exist is hidden`() {

@@ -11,9 +11,6 @@ import java.sql.SQLException
 import javax.sql.DataSource
 import kotlin.concurrent.thread
 
-/**
- * How a storage runs its transactions on a SQL database: a read is read-only, and sees one snapshot.
- */
 abstract class SqlTransactionContract(private val sql: SqlTestDatabase) {
     abstract fun storage(dataSource: DataSource, database: SqlDatabase, events: Events): DocumentStorage
 

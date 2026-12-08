@@ -9,9 +9,6 @@ import org.http4k.fanbelt.store.whispers
 import org.testcontainers.postgresql.PostgreSQLContainer
 import java.sql.DriverManager
 
-/**
- * A Postgres with the test tables, created from [PostgresSchema].
- */
 val postgresUrl: String by lazy {
     val postgres = PostgreSQLContainer("postgres:17-alpine")
         .withEnv("POSTGRES_HOST_AUTH_METHOD", "trust")
@@ -28,7 +25,4 @@ private fun provision(url: String) = DriverManager.getConnection(url).use { conn
     }
 }
 
-/**
- * A table of the app's own, which refers to its tenant.
- */
 private const val LEDGER = "CREATE TABLE IF NOT EXISTS ledger (tenant VARCHAR(100) NOT NULL REFERENCES fanbelt_tenants (tenant) ON DELETE CASCADE, entry VARCHAR(100) NOT NULL)"

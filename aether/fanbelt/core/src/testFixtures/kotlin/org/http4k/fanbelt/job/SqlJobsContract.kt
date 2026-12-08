@@ -29,9 +29,6 @@ import org.junit.jupiter.api.Test
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.sql.DataSource
 
-/**
- * How recorded jobs run across nodes, over a storage in a SQL database.
- */
 abstract class SqlJobsContract(private val sql: SqlTestDatabase) {
     abstract fun storage(dataSource: DataSource, database: SqlDatabase, events: Events, json: AutoMarshallingJson<*>): DocumentStorage
 
