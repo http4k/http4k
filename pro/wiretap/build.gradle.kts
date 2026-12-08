@@ -6,7 +6,6 @@ plugins {
 
 dependencies {
     api(project(":http4k-core"))
-    api(project(":http4k-ai-a2a-client"))
     api(project(":http4k-ai-mcp-testing"))
     api(project(":http4k-api-openapi"))
     api(project(":http4k-format-moshi"))
@@ -18,6 +17,8 @@ dependencies {
     api(project(":http4k-web-datastar"))
     api(libs.jsoup)
 
+    implementation(project(":http4k-ai-a2a-client"))
+    implementation(project(":http4k-ai-a2a-sdk"))
     implementation(libs.junit.jupiter.api)
 
     testImplementation(project(":http4k-testing-approval"))
