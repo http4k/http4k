@@ -2,8 +2,14 @@ package org.http4k.events
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
+import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.logs.Severity
+import io.opentelemetry.api.trace.Span
+import io.opentelemetry.api.trace.SpanContext
+import io.opentelemetry.api.trace.TraceFlags
+import io.opentelemetry.api.trace.TraceState
+import io.opentelemetry.context.Context
 import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.logs.SdkLoggerProvider
 import io.opentelemetry.sdk.logs.export.SimpleLogRecordProcessor
@@ -22,6 +28,10 @@ data class ComplexEvent(val nested: Nested, val items: List<String>) : Event
 data class Deep(val value: String)
 data class Mid(val deep: Deep)
 data class DeeplyNestedEvent(val mid: Mid) : Event
+
+class MarshalledEvent : Event {
+    val marshalled: String get() = error("marshalled")
+}
 
 class AutoOpenTelemetryEventsTest {
 
@@ -144,5 +154,17 @@ class AutoOpenTelemetryEventsTest {
         val spanEvent = spanExporter.finishedSpanItems.first().events.first()
         assertThat(spanEvent.attributes.get(AttributeKey.stringKey("service")), equalTo("my-service"))
         assertThat(spanEvent.attributes.get(AttributeKey.stringKey("name")), equalTo("test"))
+    }
+
+    @Test
+    fun `an event is not marshalled when nothing would record it`() {
+        AutoOpenTelemetryEvents(Jackson, OpenTelemetry.noop())(MarshalledEvent())
+    }
+
+    @Test
+    fun `an event is not marshalled when its span is not recording`() {
+        val notSampled = Span.wrap(SpanContext.createFromRemoteParent("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331", TraceFlags.getDefault(), TraceState.getDefault()))
+
+        Context.root().with(notSampled).makeCurrent().use { events(MarshalledEvent()) }
     }
 }

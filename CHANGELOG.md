@@ -9,6 +9,7 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 
 ### v6.67.1.0-ee (uncut)
 - **http4k-ops-opentelemetry**: `ServerFilters.OpenTelemetrySseMetrics` and `PolyFilters.OpenTelemetryMetrics` added.
+- **http4k-ops-opentelemetry**: `AutoOpenTelemetryEvents` does not marshal an event that nothing would record.
 
 ### v6.67.0.0-ee
 - **http4k-***: Upgrade versions, including Kotlin Dataframe to v1.0.0
