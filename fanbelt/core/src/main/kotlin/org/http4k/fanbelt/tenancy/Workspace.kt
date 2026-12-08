@@ -31,6 +31,7 @@ import org.http4k.fanbelt.state.PresenceState
 import org.http4k.fanbelt.store.Directory
 import org.http4k.fanbelt.store.Identified
 import org.http4k.fanbelt.store.TableName
+import org.http4k.fanbelt.store.directory
 import org.http4k.lens.Path
 import org.http4k.lens.value
 import org.http4k.routing.bind
@@ -70,7 +71,7 @@ class Workspace(
     /**
      * Reads one of the app's tables keyed by tenant, across every tenant.
      */
-    fun <T : Identified<TenantId>, R> directory(name: TableName, type: KClass<T>, block: (Directory<T>) -> R): R = infra.read(name, type, block)
+    fun <T : Identified<TenantId>, R> directory(name: TableName, type: KClass<T>, block: (Directory<T>) -> R): R = infra.storage.directory(name, type, block)
 
     /**
      * The root of the request's tenant.
@@ -140,7 +141,9 @@ class Workspace(
 
     internal fun whileExists(scope: Scope, gone: () -> Unit): Subscription = Existence(scope, Existing.tenant, gone)
 
-    private fun known(request: Request) = lensOrNull { tenant(request) }?.let(infra::exists) == true
+    private fun known(request: Request) = lensOrNull { tenant(request) }?.let { tenant ->
+        infra.storage.read { it.globalTables().tenants().get(tenant) } != null
+    } == true
 
     private val knownTenant = Guard({ Response(NOT_FOUND) }) { it.takeIf(::known) }
 }
