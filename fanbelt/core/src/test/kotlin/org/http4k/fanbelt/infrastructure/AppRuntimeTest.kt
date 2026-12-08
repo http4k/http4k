@@ -18,6 +18,8 @@ import org.http4k.events.Event
 import org.http4k.events.MetadataEvent
 import org.http4k.filter.ZipkinTraces
 import org.junit.jupiter.api.Test
+import java.io.ByteArrayOutputStream
+import java.io.PrintStream
 import java.time.Duration
 
 class AppRuntimeTest {
@@ -42,6 +44,28 @@ class AppRuntimeTest {
         val trace = request.spanContext.traceId
         assertThat(recorded.map { ((it as MetadataEvent).metadata["traces"] as ZipkinTraces).traceId.value }, equalTo(listOf(trace)))
         assertThat(spans.finishedSpanItems.filter { it.kind == CLIENT }.map { it.traceId }, equalTo(listOf(trace)))
+    }
+
+    @Test
+    fun `by default, events go to stdout as JSON and onto the current span`() {
+        val spans = InMemorySpanExporter.create()
+        val openTelemetry = OpenTelemetrySdk.builder()
+            .setTracerProvider(SdkTracerProvider.builder().addSpanProcessor(SimpleSpanProcessor.create(spans)).build())
+            .build()
+        val stdout = ByteArrayOutputStream()
+        val original = System.out
+        System.setOut(PrintStream(stdout, true))
+        try {
+            val runtime = AppRuntime(openTelemetry = openTelemetry)
+            val request = openTelemetry.getTracer("test").spanBuilder("request").startSpan()
+            request.makeCurrent().use { runtime.events(Noted("hello")) }
+            request.end()
+        } finally {
+            System.setOut(original)
+        }
+
+        assertThat(spans.finishedSpanItems.single().events.map { it.name }, equalTo(listOf("Noted")))
+        assertThat(stdout.toString().contains(""""note":"hello""""), equalTo(true))
     }
 
     @Test
@@ -95,3 +119,5 @@ private object Thing : Event
 private object Marked : Event
 
 private object Remarked : Event
+
+data class Noted(val note: String) : Event

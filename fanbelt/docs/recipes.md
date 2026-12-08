@@ -248,6 +248,7 @@ val app = App(AppRuntime(openTelemetry = openTelemetrySdk)) { AppInfra(it, Redis
 
 - **Each request** has a server span, and is counted and timed in `http.server.request.count` and `http.server.request.latency`. A page stream is one span, from when the browser connects until the stream closes.
 - **Each event** carries the trace that is current when it is raised, and **each outbound call** through `runtime.http` has a client span and sends the trace on.
+- **Events go to stdout and to OpenTelemetry** by default, through `FanbeltEvents(openTelemetry)`: onto the current span as a span event, or as a log record when there is no span. To add a sink of your own, pass `events = FanbeltEvents(openTelemetry).and(yours)`.
 - **Build the infra from the same runtime,** so the events of operations and storage carry the trace too.
 - **Tests:** `TestRuntime` uses `OpenTelemetry.noop()`. To check spans, build an `AppRuntime` with an in-memory SDK and the test's scheduler, as the [sl4k example](../examples/sl4k)'s `ChatApp` does.
 - **Each job** runs in the trace of the request that named it, in a span `job <name>`, on whichever node runs it. Its events and outbound calls are in that span. A job named again before it runs takes the latest request's trace.

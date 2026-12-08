@@ -6,12 +6,11 @@ import org.http4k.client.JavaHttpClient
 import org.http4k.core.HttpHandler
 import org.http4k.core.then
 import org.http4k.events.AddOpenTelemetryTraces
-import org.http4k.events.AutoMarshallingEvents
 import org.http4k.events.EventFilters
 import org.http4k.events.Events
 import org.http4k.events.then
 import org.http4k.fanbelt.bus.Subscription
-import org.http4k.fanbelt.events.EventsJson
+import org.http4k.fanbelt.events.FanbeltEvents
 import org.http4k.filter.ClientFilters
 import org.http4k.filter.OpenTelemetryTracing
 import java.security.SecureRandom
@@ -41,10 +40,10 @@ interface AppRuntime : Lifecycle {
         operator fun invoke(
             clock: Clock = Clock.systemUTC(),
             random: Random = SecureRandom(),
-            events: Events = AutoMarshallingEvents(EventsJson),
+            openTelemetry: OpenTelemetry = GlobalOpenTelemetry.get(),
+            events: Events = FanbeltEvents(openTelemetry),
             scheduler: FanbeltScheduler = VirtualThreadScheduler(),
             http: HttpHandler = JavaHttpClient(),
-            openTelemetry: OpenTelemetry = GlobalOpenTelemetry.get(),
         ): AppRuntime = object : AppRuntime {
             override val clock = clock
             override val random = random
