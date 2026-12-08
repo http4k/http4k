@@ -26,7 +26,7 @@ class PostgresDatabase(
 
     override val beginsAtClaim get() = locking.beginsAtClaim
 
-    override fun lockThenBegin(connection: Connection, tenant: TenantId, key: LockKey, begin: () -> Unit) = locking.lockThenBegin(connection, tenant, key, begin)
+    override fun lockThenBegin(connection: Connection, tenant: TenantId, key: LockKey?, begin: () -> Unit) = locking.lockThenBegin(connection, tenant, key, begin)
 
     override fun retryable(sqlState: String?) = sqlState in setOf("40001", "40P01")
 

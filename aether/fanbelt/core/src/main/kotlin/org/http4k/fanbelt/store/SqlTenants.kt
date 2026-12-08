@@ -8,7 +8,7 @@ import java.sql.SQLException
 import kotlin.reflect.KClass
 
 /**
- * The tenants in one SQL transaction, for a SQL library's document storage: each table's queries come from [documents]. Each attempt at the transaction runs in [attempt].
+ * The tenants in one attempt at a SQL transaction, for a SQL library's document storage: each table's queries come from [documents]. Build one for each attempt, and run it with [attempt].
  */
 class SqlTenants(
     private val json: AutoMarshalling,
@@ -17,17 +17,15 @@ class SqlTenants(
     private val connection: () -> Connection,
     private val documents: (TableName) -> SqlDocuments,
 ) : Tenants {
-    private var claim = newClaim()
+    private val claim = if (access.readOnly) TenantClaim.AnyTenant else TenantClaim.OneTenant(::lock)
     private var begun = false
 
     /**
-     * Runs one attempt at the transaction, which begins now, or at its first claim when the database [begins there][SqlDatabase.beginsAtClaim].
+     * Runs the attempt, which begins now, or at its first claim when the database [begins there][SqlDatabase.beginsAtClaim].
      */
-    fun <R> attempt(work: () -> R): R {
-        claim = newClaim()
-        begun = false
+    fun <R> attempt(work: (Tenants) -> R): R {
         if (access.readOnly || !database.beginsAtClaim) begin()
-        return work()
+        return work(this)
     }
 
     override fun tablesFor(tenant: TenantId, key: LockKey?): Tables {
@@ -68,15 +66,9 @@ class SqlTenants(
             DocumentTable(json, documents(name), type, null, owner, database::missingTenant) { claim.claim(it, null) }
     }
 
-    private fun newClaim() = if (access.readOnly) TenantClaim.AnyTenant else TenantClaim.OneTenant(::lock)
-
     private fun lock(tenant: TenantId, key: LockKey?) = when {
-        key != null && !begun -> database.lockThenBegin(connection(), tenant, key, ::begin)
-
-        else -> {
-            begin()
-            database.lock(connection(), tenant, key)
-        }
+        begun -> database.lock(connection(), tenant, key)
+        else -> database.lockThenBegin(connection(), tenant, key, ::begin)
     }
 
     private fun begin() {

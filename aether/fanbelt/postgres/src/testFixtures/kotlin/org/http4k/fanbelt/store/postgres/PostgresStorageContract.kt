@@ -45,29 +45,11 @@ abstract class PostgresStorageContract {
     }
 
     @Test
-    fun `with key locks, concurrent writes to one key wait and retry, and none is lost or fails`() {
+    fun `with key locks, writes queued on one key each run once, and none is lost`() {
         keyed.write { it.tablesFor(acme)<RowId, Note>(notes).insert(Note(RowId.of("counter"), "count", null, 0)) }
         val writers = Executors.newFixedThreadPool(16)
 
-        val outcomes = (1..50).map {
-            writers.submit<Result<Unit>> {
-                runCatching {
-                    keyed.write { it.tablesFor(acme, random)<RowId, Note>(notes).update(RowId.of("counter")) { note -> note.copy(size = note.size + 1) } }
-                }
-            }
-        }.map { it.get(60, SECONDS) }
-        writers.shutdown()
-
-        assertThat(outcomes.count { it.isFailure }, equalTo(0))
-        assertThat(keyed.read { it.tablesFor(acme)<RowId, Note>(notes).get(RowId.of("counter")) }?.size, equalTo(50))
-    }
-
-    @Test
-    fun `with key locks, writes queued on one key each run once`() {
-        keyed.write { it.tablesFor(acme)<RowId, Note>(notes).insert(Note(RowId.of("counter"), "count", null, 0)) }
-        val writers = Executors.newFixedThreadPool(8)
-
-        val attempts = (1..32).map {
+        val attempts = (1..50).map {
             writers.submit<Int> {
                 var attempt = 0
                 keyed.write {
@@ -80,6 +62,7 @@ abstract class PostgresStorageContract {
         writers.shutdown()
 
         assertThat(attempts.filter { it > 1 }, equalTo(emptyList()))
+        assertThat(keyed.read { it.tablesFor(acme)<RowId, Note>(notes).get(RowId.of("counter")) }?.size, equalTo(50))
     }
 
     @Test

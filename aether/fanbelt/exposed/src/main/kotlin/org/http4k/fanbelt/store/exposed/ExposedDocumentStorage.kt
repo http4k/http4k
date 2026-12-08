@@ -75,8 +75,8 @@ fun ExposedDocumentStorage(
 private fun Database.jdbcConnection() = connector().connection.asJdbc()
 
 private class ExposedStorage(override val locks: Locks, private val writes: ExposedTransactor, private val reads: ExposedTransactor) : DocumentStorage {
-    override fun <R> write(work: (Tenants) -> R) = writes.perform { tenants -> tenants.bound { work(tenants) } }
-    override fun <R> read(work: (Tenants) -> R) = reads.perform { tenants -> tenants.bound { work(tenants) } }
+    override fun <R> write(work: (Tenants) -> R) = writes.perform { it.attempt(work) }
+    override fun <R> read(work: (Tenants) -> R) = reads.perform { it.attempt(work) }
 }
 
 private class ExposedTransactor(
@@ -86,18 +86,17 @@ private class ExposedTransactor(
     private val dialect: DocumentDialect,
     private val access: SqlAccess,
     private val events: Events,
-) : Transactor<JdbcTransaction, ExposedTenants>() {
+) : Transactor<JdbcTransaction, ExposedTransaction>() {
     // -1 is Exposed's "not set": it leaves the connection as the pool gave it, without looking up the data source's default; begin sets the transaction's own.
     override fun createResource() = db.transactionManager.newTransaction(-1, false, null)
     override fun configureResource(resource: JdbcTransaction) = Unit
     override fun destroyResource(resource: JdbcTransaction) = resource.bound { database.release(resource.jdbc(), events, resource::close) }
 
-    override fun createApi(resource: JdbcTransaction) = ExposedTenants(
-        resource,
-        SqlTenants(json, database, access, resource::jdbc) { ExposedDocuments(json, dialect, dialect.schema(it)) },
-    )
+    override fun createApi(resource: JdbcTransaction) = ExposedTransaction(resource) {
+        SqlTenants(json, database, access, resource::jdbc) { ExposedDocuments(json, dialect, dialect.schema(it)) }
+    }
 
-    // SqlTenants.attempt begins each attempt's transaction, so a keyed write can lock before it begins.
+    // SqlTenants.attempt begins each attempt.
     override fun startTransaction(resource: JdbcTransaction) = Unit
     override fun commitTransaction(resource: JdbcTransaction) = resource.commit()
     override fun rollbackTransaction(resource: JdbcTransaction) = resource.rollback()
@@ -105,8 +104,8 @@ private class ExposedTransactor(
     override fun retryBackoff(attempt: Int) = database.retryPolicy(attempt)
 }
 
-private class ExposedTenants(private val tx: JdbcTransaction, private val tenants: SqlTenants) : Tenants by tenants {
-    fun <R> bound(work: () -> R): R = tx.bound { tenants.attempt(work) }
+private class ExposedTransaction(private val tx: JdbcTransaction, private val tenants: () -> SqlTenants) {
+    fun <R> attempt(work: (Tenants) -> R): R = tx.bound { tenants().attempt(work) }
 }
 
 private class ExposedDocuments(private val json: AutoMarshalling, private val dialect: DocumentDialect, private val docs: DocumentSchema) : SqlDocuments {

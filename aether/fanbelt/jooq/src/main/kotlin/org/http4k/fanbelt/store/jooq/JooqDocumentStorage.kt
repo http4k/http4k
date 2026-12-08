@@ -48,8 +48,8 @@ fun JooqDocumentStorage(
 }
 
 private class JooqStorage(override val locks: Locks, private val writes: JooqTransactor, private val reads: JooqTransactor) : DocumentStorage {
-    override fun <R> write(work: (Tenants) -> R) = writes.perform { tenants -> tenants.held { work(tenants) } }
-    override fun <R> read(work: (Tenants) -> R) = reads.perform { tenants -> tenants.held { work(tenants) } }
+    override fun <R> write(work: (Tenants) -> R) = writes.perform { it.attempt(work) }
+    override fun <R> read(work: (Tenants) -> R) = reads.perform { it.attempt(work) }
 }
 
 private class JooqTransactor(
@@ -59,7 +59,7 @@ private class JooqTransactor(
     private val dialect: DocumentDialect,
     private val access: SqlAccess,
     private val events: Events,
-) : Transactor<Connection, JooqTenants>() {
+) : Transactor<Connection, JooqTransaction>() {
     override fun createResource(): Connection = dataSource.connection
 
     override fun configureResource(resource: Connection) {
@@ -68,12 +68,12 @@ private class JooqTransactor(
 
     override fun destroyResource(resource: Connection) = database.release(resource, events, resource::close)
 
-    override fun createApi(resource: Connection): JooqTenants {
+    override fun createApi(resource: Connection): JooqTransaction {
         val dsl = resource.dsl()
-        return JooqTenants(dataSource, resource, SqlTenants(json, database, access, { resource }) { JooqDocuments(dsl, json, dialect, Documents(it)) })
+        return JooqTransaction(dataSource, resource) { SqlTenants(json, database, access, { resource }) { JooqDocuments(dsl, json, dialect, Documents(it)) } }
     }
 
-    // SqlTenants.attempt begins each attempt's transaction, so a keyed write can lock before it begins.
+    // SqlTenants.attempt begins each attempt.
     override fun startTransaction(resource: Connection) = Unit
     override fun commitTransaction(resource: Connection) = resource.commit()
     override fun rollbackTransaction(resource: Connection) = resource.rollback()
@@ -95,8 +95,8 @@ private class Documents(name: TableName) {
     val doc = docColumn
 }
 
-private class JooqTenants(private val dataSource: DataSource, private val connection: Connection, private val tenants: SqlTenants) : Tenants by tenants {
-    fun <R> held(work: () -> R): R = HeldConnections.holding(dataSource, connection) { tenants.attempt(work) }
+private class JooqTransaction(private val dataSource: DataSource, private val connection: Connection, private val tenants: () -> SqlTenants) {
+    fun <R> attempt(work: (Tenants) -> R): R = HeldConnections.holding(dataSource, connection) { tenants().attempt(work) }
 }
 
 private class JooqDocuments(private val dsl: DSLContext, private val json: AutoMarshalling, private val dialect: DocumentDialect, private val docs: Documents) : SqlDocuments {

@@ -14,7 +14,7 @@ interface WriteLocking {
 
     val beginsAtClaim: Boolean get() = false
 
-    fun lockThenBegin(connection: Connection, tenant: TenantId, key: LockKey, begin: () -> Unit) {
+    fun lockThenBegin(connection: Connection, tenant: TenantId, key: LockKey?, begin: () -> Unit) {
         begin()
         lock(connection, tenant, key)
     }

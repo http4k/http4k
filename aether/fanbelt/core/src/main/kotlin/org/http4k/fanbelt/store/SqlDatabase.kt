@@ -47,9 +47,9 @@ interface SqlDatabase {
     val beginsAtClaim: Boolean get() = false
 
     /**
-     * Locks a keyed write that claims its tenant before it does anything else, and calls [begin] to begin its transaction.
+     * Locks a write that claims its tenant before it does anything else, and calls [begin] to begin its transaction.
      */
-    fun lockThenBegin(connection: Connection, tenant: TenantId, key: LockKey, begin: () -> Unit) {
+    fun lockThenBegin(connection: Connection, tenant: TenantId, key: LockKey?, begin: () -> Unit) {
         begin()
         lock(connection, tenant, key)
     }

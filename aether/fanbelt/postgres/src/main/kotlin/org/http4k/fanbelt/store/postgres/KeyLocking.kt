@@ -13,15 +13,25 @@ object KeyLocking : WriteLocking {
 
     override val beginsAtClaim = true
 
-    override fun lockThenBegin(connection: Connection, tenant: TenantId, key: LockKey, begin: () -> Unit) {
-        connection.statement("select pg_advisory_lock_shared(hashtext(?)); select pg_advisory_lock(hashtext(?), hashtext(?))", tenant.value, tenant.value, key.value)
-        val locked = runCatching {
-            connection.commit()
+    override fun lockThenBegin(connection: Connection, tenant: TenantId, key: LockKey?, begin: () -> Unit) {
+        if (key == null) return super.lockThenBegin(connection, tenant, null, begin)
+        connection.outsideTransaction { statement("select pg_advisory_lock_shared(hashtext(?)); select pg_advisory_lock(hashtext(?), hashtext(?))", tenant.value, tenant.value, key.value) }
+        try {
             begin()
-            lock(connection, tenant, key)
-        }.onFailure { runCatching(connection::rollback) }
-        runCatching { connection.unlockSession(tenant, key) }.onFailure { failure -> locked.exceptionOrNull()?.addSuppressed(failure) ?: throw failure }
-        locked.getOrThrow()
+            connection.statement(
+                "select pg_advisory_xact_lock_shared(hashtext(?)); select pg_advisory_xact_lock(hashtext(?), hashtext(?)); select pg_advisory_unlock(hashtext(?), hashtext(?)); select pg_advisory_unlock_shared(hashtext(?))",
+                tenant.value,
+                tenant.value,
+                key.value,
+                tenant.value,
+                key.value,
+                tenant.value,
+            )
+        } catch (e: Exception) {
+            runCatching(connection::rollback)
+            runCatching { connection.unlockSession(tenant, key) }.exceptionOrNull()?.let(e::addSuppressed)
+            throw e
+        }
     }
 
     override fun lock(connection: Connection, tenant: TenantId, key: LockKey?) = when (key) {
@@ -33,6 +43,15 @@ object KeyLocking : WriteLocking {
             tenant.value,
             key.value,
         )
+    }
+}
+
+private fun Connection.outsideTransaction(work: Connection.() -> Unit) {
+    autoCommit = true
+    try {
+        work()
+    } finally {
+        autoCommit = false
     }
 }
 
