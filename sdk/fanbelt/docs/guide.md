@@ -776,7 +776,7 @@ class BoxOfficeDomainTest : BoxOfficeContract {
 Each driver runs the contract at a different depth:
 
 - **The features:** a test tenant (step 10). No HTTP; fast, and catches a missing publish.
-- **The app:** the real `App` in memory, with an emulated browser. `browser(node, scheduler, cookie)`, from `testing`, runs `data-init`, follows `@post` and `@get`, holds the stream open and morphs in patches, and a `TestScheduler` drives every redraw: no server and no sleeps.
+- **The app:** the real `App` in memory, with an emulated browser. `node.handler.toHttpHandler().asFanbeltWebDriver(scheduler)`, from `testing`, runs `data-init`, follows `@post` and `@get`, holds the stream open and morphs in patches, and a `TestScheduler` drives every redraw: no server and no sleeps.
 - **A real browser:** the app served and driven by Playwright (`Http4kBrowser`, from `http4k-testing-playwright`), for what only a browser shows, such as morphing and disconnects.
 
 **A button the page hides is `Unavailable`.** Release on someone else's seat has no button, and a user can't tell a 403 from a 404 by looking, so the UI drivers return `Unavailable` and the contract asserts `refusedAs(Denied)`. The domain driver never answers `Unavailable`, so it must give the exact `Denied`: the rule, the security boundary, is proven there, and every route runs the same rule.

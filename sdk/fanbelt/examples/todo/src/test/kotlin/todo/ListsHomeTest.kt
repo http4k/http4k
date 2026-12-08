@@ -9,7 +9,7 @@ import org.http4k.core.Uri
 import org.http4k.core.body.form
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
-import org.http4k.fanbelt.testing.webdriver.toFanbeltBrowser
+import org.http4k.fanbelt.testing.webdriver.asFanbeltWebDriver
 import org.http4k.testing.toHttpHandler
 import org.junit.jupiter.api.Test
 import org.openqa.selenium.By
@@ -20,7 +20,7 @@ class ListsHomeTest {
         start()
         handler.http!!(Request(POST, "/lists").form("list", "demo"))
     }
-    private val browser = app.handler.toHttpHandler().toFanbeltBrowser(scheduler)
+    private val browser = app.handler.toHttpHandler().asFanbeltWebDriver(scheduler)
 
     private fun lists() = browser.findElements(By.cssSelector("#lists a")).map { it.text }
 

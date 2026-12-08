@@ -7,7 +7,7 @@ import org.http4k.core.Request
 import org.http4k.core.body.form
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
-import org.http4k.fanbelt.testing.webdriver.toFanbeltBrowser
+import org.http4k.fanbelt.testing.webdriver.asFanbeltWebDriver
 import org.http4k.testing.toHttpHandler
 import org.junit.jupiter.api.Test
 import org.openqa.selenium.By
@@ -15,7 +15,7 @@ import org.openqa.selenium.By
 class SpacesHomeTest {
     private val scheduler = TestScheduler()
     private val app = App(TestRuntime(scheduler)).apply { start() }
-    private val browser = app.handler.toHttpHandler().toFanbeltBrowser(scheduler)
+    private val browser = app.handler.toHttpHandler().asFanbeltWebDriver(scheduler)
 
     private fun spaces() = browser.findElements(By.cssSelector("#spaces a")).map { it.text }
 

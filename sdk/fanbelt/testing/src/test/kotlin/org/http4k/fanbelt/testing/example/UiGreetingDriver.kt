@@ -9,7 +9,7 @@ import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.fanbelt.testing.Verdict
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
-import org.http4k.fanbelt.testing.webdriver.toFanbeltBrowser
+import org.http4k.fanbelt.testing.webdriver.asFanbeltWebDriver
 import org.http4k.fanbelt.testing.webdriver.verdictAt
 import org.http4k.filter.ClientFilters
 import org.http4k.testing.RecordingEvents
@@ -28,7 +28,7 @@ class UiGreetingDriver(events: Events = RecordingEvents()) : GreetingDriver {
 
     override fun visitor(name: String): Visitor = object : Visitor {
         private val cookie = personCookie(PersonName.of(name))
-        private val browser = ClientFilters.SetCookie(cookie).then(node.handler.toHttpHandler()).toFanbeltBrowser(scheduler)
+        private val browser = ClientFilters.SetCookie(cookie).then(node.handler.toHttpHandler()).asFanbeltWebDriver(scheduler)
         private var visited = false
 
         override fun watches() = visit()

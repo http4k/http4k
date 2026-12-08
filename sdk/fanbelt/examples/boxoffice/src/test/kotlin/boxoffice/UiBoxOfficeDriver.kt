@@ -15,7 +15,7 @@ import org.http4k.fanbelt.testing.Verdict
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.fanbelt.testing.webdriver.textAs
-import org.http4k.fanbelt.testing.webdriver.toFanbeltBrowser
+import org.http4k.fanbelt.testing.webdriver.asFanbeltWebDriver
 import org.http4k.fanbelt.testing.webdriver.verdictAt
 import org.http4k.filter.ClientFilters
 import org.http4k.testing.RecordingEvents
@@ -53,7 +53,7 @@ class UiBoxOfficeDriver(
 
         private val browser =
             ClientFilters.SetCookie(viewerCookie(id)).then(node.handler.toHttpHandler())
-                .toFanbeltBrowser(scheduler)
+                .asFanbeltWebDriver(scheduler)
 
         private var on: String? = null
         private val paths = mutableMapOf<ShowTitle, String>()

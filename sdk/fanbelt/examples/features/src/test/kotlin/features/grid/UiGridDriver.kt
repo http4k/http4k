@@ -13,7 +13,7 @@ import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.fanbelt.testing.Verdict
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
-import org.http4k.fanbelt.testing.webdriver.toFanbeltBrowser
+import org.http4k.fanbelt.testing.webdriver.asFanbeltWebDriver
 import org.http4k.fanbelt.testing.webdriver.verdictAt
 import org.http4k.filter.ClientFilters
 import org.http4k.testing.toHttpHandler
@@ -35,7 +35,7 @@ class UiGridDriver : GridDriver {
 
         private val browser = ClientFilters.SetCookie(viewerCookie(id))
             .then(node.handler.toHttpHandler())
-            .toFanbeltBrowser(scheduler)
+            .asFanbeltWebDriver(scheduler)
         private var visited = false
         override val name = Viewer(id).name
 
