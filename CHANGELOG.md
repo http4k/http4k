@@ -7,6 +7,9 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 
 > **Distribution notice** - from 1 October 2026, Maven Central receives http4k releases approximately quarterly. [maven.http4k.org](https://maven.http4k.org) continues on the normal 1-2 week cadence. Both channels are supported. Background and current status: **[DISTRIBUTION.md](https://www.http4k.org/distribution/)**
 
+### v6.67.1.0-ee (uncut)
+- **http4k-ops-opentelemetry**: `ServerFilters.OpenTelemetrySseMetrics` and `PolyFilters.OpenTelemetryMetrics` added.
+
 ### v6.67.0.0-ee
 - **http4k-***: Upgrade versions, including Kotlin Dataframe to v1.0.0
 - **http4k-connect-amazon-kms**: [Break] `CustomerMasterKeySpec`, `SigningAlgorithm`, `KeyUsage` and `EncryptionAlgorithm` are now string value types, not enums to enable different unknown keys to be used.  Change imports of a constant to go through `Companion` to fix.
