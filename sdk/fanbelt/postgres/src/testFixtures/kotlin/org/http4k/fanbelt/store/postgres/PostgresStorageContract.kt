@@ -13,6 +13,7 @@ import org.http4k.fanbelt.store.invoke
 import org.http4k.fanbelt.store.notes
 import org.http4k.fanbelt.store.recordTenant
 import org.http4k.fanbelt.store.sql
+import org.http4k.fanbelt.store.tenantTable
 import org.http4k.fanbelt.tenancy.TenantId
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -79,7 +80,7 @@ abstract class PostgresStorageContract {
 
     @Test
     fun `with key locks, a keyed write that also writes its tenant's global rows still doesn't wait for another key`() {
-        assertThat(keyed.waits(holding = random, wanting = eng) { it.globalTables().tenants().update(acme) { tenant -> tenant.copy(created = Instant.EPOCH.plusSeconds(1)) } }, equalTo(false))
+        assertThat(keyed.waits(holding = random, wanting = eng) { it.tenantTable().update(acme) { tenant -> tenant.copy(created = Instant.EPOCH.plusSeconds(1)) } }, equalTo(false))
     }
 
     @Test

@@ -1,5 +1,6 @@
 package org.http4k.fanbelt.store
 
+import org.http4k.fanbelt.tenancy.Tenant
 import org.http4k.fanbelt.tenancy.TenantId
 
 /**
@@ -14,3 +15,8 @@ interface Tenants {
         val TABLE = TableName.of("fanbelt_tenants")
     }
 }
+
+/**
+ * The table of every tenant there is.
+ */
+fun Tenants.tenantTable(): Table<TenantId, Tenant> = globalTables().tenants()

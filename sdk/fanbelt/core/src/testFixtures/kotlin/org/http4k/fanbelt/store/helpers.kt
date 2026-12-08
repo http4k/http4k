@@ -65,7 +65,7 @@ val whispers = TableName.of("whispers")
 /**
  * Keeps the row for [tenant], so that it exists and its rows can be written.
  */
-fun DocumentStorage.recordTenant(tenant: TenantId) = write { it.globalTables().tenants().insert(Tenant(tenant, Instant.EPOCH)) }
+fun DocumentStorage.recordTenant(tenant: TenantId) = write { it.tenantTable().insert(Tenant(tenant, Instant.EPOCH)) }
 
 /**
  * A new tenant that exists.

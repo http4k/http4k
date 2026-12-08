@@ -126,25 +126,25 @@ abstract class DocumentStorageContract {
     fun `the tenants table has each tenant's row, read across tenants and written by that tenant's own write`() {
         val first = unrecorded()
         val second = unrecorded()
-        storage.write { it.globalTables().tenants().insert(Tenant(first, EPOCH)) }
-        storage.write { it.globalTables().tenants().insert(Tenant(second, EPOCH)) }
-        storage.write { it.globalTables().tenants().update(second) { tenant -> tenant.copy(created = EPOCH.plusSeconds(1)) } }
+        storage.write { it.tenantTable().insert(Tenant(first, EPOCH)) }
+        storage.write { it.tenantTable().insert(Tenant(second, EPOCH)) }
+        storage.write { it.tenantTable().update(second) { tenant -> tenant.copy(created = EPOCH.plusSeconds(1)) } }
 
         val mine = Tenant::id oneOf setOf(first, second)
-        assertThat(storage.read { it.globalTables().tenants().page(mine).items }, equalTo(listOf(Tenant(first, EPOCH), Tenant(second, EPOCH.plusSeconds(1)))))
-        assertThat(storage.read { it.globalTables().tenants().count(mine) }, equalTo(2))
-        assertThat(storage.read { it.globalTables().tenants().get(first) }, equalTo(Tenant(first, EPOCH)))
+        assertThat(storage.read { it.tenantTable().page(mine).items }, equalTo(listOf(Tenant(first, EPOCH), Tenant(second, EPOCH.plusSeconds(1)))))
+        assertThat(storage.read { it.tenantTable().count(mine) }, equalTo(2))
+        assertThat(storage.read { it.tenantTable().get(first) }, equalTo(Tenant(first, EPOCH)))
         assertThat(
             storage.read { it.tenantTables(first)<TenantId, Tenant>(Tenants.TABLE).get(first) },
             equalTo(Tenant(first, EPOCH))
         )
 
-        storage.write { it.globalTables().tenants().delete(first) }
-        assertThat(storage.read { it.globalTables().tenants().get(first) }, absent())
+        storage.write { it.tenantTable().delete(first) }
+        assertThat(storage.read { it.tenantTable().get(first) }, absent())
 
         val third = unrecorded()
-        assertThat({ storage.write { it.globalTables().tenants().insert(Tenant(third, EPOCH)); it.globalTables().tenants().insert(Tenant(unrecorded(), EPOCH)) } }, throws<Exception>())
-        assertThat(storage.read { it.globalTables().tenants().get(third) }, absent())
+        assertThat({ storage.write { it.tenantTable().insert(Tenant(third, EPOCH)); it.tenantTable().insert(Tenant(unrecorded(), EPOCH)) } }, throws<Exception>())
+        assertThat(storage.read { it.tenantTable().get(third) }, absent())
     }
 
     @Test
@@ -187,7 +187,7 @@ abstract class DocumentStorageContract {
             storage.write { it.globalTables().jobs().insert(JobRow(Topic.of("@charge/$tenant/42"))) }
         }
 
-        storage.write { it.globalTables().tenants().delete(gone) }
+        storage.write { it.tenantTable().delete(gone) }
 
         val rows = { tenant: TenantId ->
             storage.read { tenants ->
