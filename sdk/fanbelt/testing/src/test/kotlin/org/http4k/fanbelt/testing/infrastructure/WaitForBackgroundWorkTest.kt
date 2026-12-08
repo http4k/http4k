@@ -10,7 +10,7 @@ import org.http4k.core.Status.Companion.OK
 import org.http4k.core.then
 import org.junit.jupiter.api.Test
 
-class RunUntilIdleTest {
+class WaitForBackgroundWorkTest {
     private val scheduler = TestScheduler()
     private val done = mutableListOf<String>()
     private val app: HttpHandler = { request ->
@@ -20,7 +20,7 @@ class RunUntilIdleTest {
 
     @Test
     fun `the work a request starts has run by the time its response comes back`() {
-        RunUntilIdle(scheduler).then(app)(Request(POST, "/reserve"))
+        WaitForBackgroundWork(scheduler).then(app)(Request(POST, "/reserve"))
 
         assertThat(done, equalTo(listOf("/reserve")))
     }
