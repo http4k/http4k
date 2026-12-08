@@ -4,10 +4,10 @@ import com.microsoft.playwright.Page
 import com.microsoft.playwright.Playwright
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
+import org.http4k.fanbelt.acme
+import org.http4k.fanbelt.companies
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
-import org.http4k.fanbelt.tenancy.PlainTenancy
-import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.fanbelt.testing.Verdict
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
@@ -30,7 +30,7 @@ class PlaywrightGreetingDriver : GreetingDriver, AutoCloseable {
     private val server = GreetingApp(runtime) { infra }.asServer(Jetty(0)).start()
 
     init {
-        PlainTenancy.create(infra, TenantId.of("acme"))
+        companies(infra, acme)
     }
 
     private val playwright = Playwright.create()

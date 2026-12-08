@@ -10,10 +10,10 @@ import org.http4k.core.Status.Companion.FORBIDDEN
 import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Status.Companion.OK
 import org.http4k.events.Event
-import org.http4k.events.MetadataEvent
 import org.http4k.fanbelt.acmeWorkspace
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
+import org.http4k.fanbelt.recordingBareEvents
 import org.http4k.fanbelt.state.StateName
 import org.http4k.fanbelt.tenancy.read
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
@@ -40,7 +40,7 @@ class RuleBindingTest {
     }
 
     private val events = mutableListOf<Event>()
-    private val infra = AppInfra(AppRuntime(scheduler = TestScheduler(), events = { events += it })).apply { start() }
+    private val infra = AppInfra(AppRuntime(scheduler = TestScheduler(), events = recordingBareEvents(events))).apply { start() }
     private val workspace = acmeWorkspace(infra)
     private val id = Path.int().of("id")
     private val reader = Query.required("as")
@@ -74,7 +74,7 @@ class RuleBindingTest {
         app(Request(GET, "/notes/1?as=eve"))
 
         assertThat(
-            events.filterIsInstance<MetadataEvent>().map { it.event }.filterIsInstance<ReadRefused>(),
+            events.filterIsInstance<ReadRefused>(),
             equalTo(
                 listOf(
                     ReadRefused(StateName.of("yourNote"), "eve", 2, Denied),

@@ -12,7 +12,6 @@ import org.http4k.sse.Sse
 import org.http4k.sse.SseMessage
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.TimeUnit.SECONDS
 
 val acme: TenantId = TenantId.of("acme")
 
@@ -64,12 +63,4 @@ fun Page.connect(request: Request, dead: Boolean = false, gone: Boolean = false,
     val stream = RecordingSse(request, dead, sending, gone)
     sse(request).consumer(stream)
     return stream
-}
-
-fun eventually(check: () -> Boolean) {
-    val until = System.nanoTime() + SECONDS.toNanos(5)
-    while (!check()) {
-        check(System.nanoTime() < until) { "timed out" }
-        Thread.onSpinWait()
-    }
 }

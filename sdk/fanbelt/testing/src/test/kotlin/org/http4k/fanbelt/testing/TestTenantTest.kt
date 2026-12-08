@@ -5,7 +5,9 @@ import com.natpryce.hamkrest.equalTo
 import com.natpryce.hamkrest.throws
 import dev.forkhandles.values.StringValue
 import dev.forkhandles.values.StringValueFactory
+import org.http4k.fanbelt.acme
 import org.http4k.fanbelt.bus.Topic
+import org.http4k.fanbelt.companies
 import org.http4k.fanbelt.feature.Allowed
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Denied
@@ -303,9 +305,7 @@ class TestTenantTest {
     }
 }
 
-private val acme = TenantId.of("acme")
-
-private fun appWithAcme() = AppInfra(TestRuntime()).apply { start() }.apply { PlainTenancy.create(this, acme) }
+private fun appWithAcme() = companies(AppInfra(TestRuntime()).apply { start() }, acme)
 
 private class CoatId private constructor(value: String) : StringValue(value) {
     companion object : StringValueFactory<CoatId>(::CoatId)

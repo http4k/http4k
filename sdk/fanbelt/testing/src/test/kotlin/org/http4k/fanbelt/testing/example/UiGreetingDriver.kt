@@ -2,9 +2,9 @@ package org.http4k.fanbelt.testing.example
 
 import org.http4k.core.then
 import org.http4k.events.Events
+import org.http4k.fanbelt.acme
+import org.http4k.fanbelt.companies
 import org.http4k.fanbelt.infrastructure.AppInfra
-import org.http4k.fanbelt.tenancy.PlainTenancy
-import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.fanbelt.testing.Verdict
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
@@ -23,7 +23,7 @@ class UiGreetingDriver(events: Events = RecordingEvents()) : GreetingDriver {
     private val node = GreetingApp(runtime) { infra }.apply { start() }
 
     init {
-        PlainTenancy.create(infra, TenantId.of("acme"))
+        companies(infra, acme)
     }
 
     override fun visitor(name: String): Visitor = object : Visitor {

@@ -3,16 +3,19 @@ package org.http4k.fanbelt.page
 import com.natpryce.hamkrest.anyElement
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.containsSubstring
+import com.natpryce.hamkrest.equalTo
+import com.natpryce.hamkrest.isEmpty
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
+import org.http4k.fanbelt.RecordingSse
 import org.http4k.fanbelt.acmeWorkspace
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.connect
-import org.http4k.fanbelt.eventually
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.infrastructure.VirtualThreadScheduler
 import org.http4k.fanbelt.state.DerivedState
+import org.http4k.fanbelt.testing.eventually
 import org.http4k.template.ViewModel
 import org.junit.jupiter.api.Test
 import java.util.concurrent.CompletableFuture
@@ -72,11 +75,11 @@ class SlowRegionTest {
 
         try {
             val second = CompletableFuture.supplyAsync { connect() }.get(2, SECONDS)
-            eventually { second.received.isNotEmpty() }
+            eventually { assertThat(second.received, !isEmpty) }
             assertThat(second.received.last(), containsSubstring("v1"))
 
             released.countDown()
-            eventually { first.received.lastOrNull().orEmpty().contains("v2") && second.received.lastOrNull().orEmpty().contains("v2") }
+            eventuallyShows("v2", first, second)
         } finally {
             released.countDown()
         }
@@ -91,11 +94,11 @@ class SlowRegionTest {
 
         value.set("v2")
         workspace.scope(Request(GET, "/")).bus.publish(topic)
-        eventually { first.received.lastOrNull().orEmpty().contains("v2") }
+        eventuallyShows("v2", first)
         unstalled.countDown()
 
         val received = second.get(2, SECONDS)
-        eventually { first.received.lastOrNull().orEmpty().contains("v2") && received.received.lastOrNull().orEmpty().contains("v2") }
+        eventuallyShows("v2", first, received)
     }
 
     @Test
@@ -103,16 +106,19 @@ class SlowRegionTest {
         val stuck = CountDownLatch(1)
         val slow = connect { if (it.contains("v2")) stuck.await() }
         val fast = connect()
-        eventually { slow.received.size == 1 && fast.received.size == 1 }
+        eventually { assertThat(listOf(slow, fast).map { it.received.size }, equalTo(listOf(1, 1))) }
 
         change("v2")
-        eventually { fast.received.last().contains("v2") }
+        eventuallyShows("v2", fast)
         change("v3")
         change("v4")
-        eventually { fast.received.last().contains("v4") }
+        eventuallyShows("v4", fast)
 
         stuck.countDown()
-        eventually { slow.received.last().contains("v4") }
+        eventuallyShows("v4", slow)
         assertThat(slow.received, !anyElement(containsSubstring("v3")))
     }
+
+    private fun eventuallyShows(text: String, vararg viewers: RecordingSse) =
+        eventually { viewers.forEach { assertThat(it.received.lastOrNull().orEmpty(), containsSubstring(text)) } }
 }

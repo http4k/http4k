@@ -2,11 +2,11 @@ package org.http4k.fanbelt.job
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
+import com.natpryce.hamkrest.isEmpty
 import dev.forkhandles.values.StringValue
 import dev.forkhandles.values.StringValueFactory
 import org.http4k.events.Events
 import org.http4k.fanbelt.bus.memory.InMemoryBroker
-import org.http4k.fanbelt.eventually
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.infrastructure.AppInfra
@@ -18,6 +18,7 @@ import org.http4k.fanbelt.store.SqlDatabase
 import org.http4k.fanbelt.store.SqlTestDatabase
 import org.http4k.fanbelt.store.recordTenant
 import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.testing.eventually
 import org.http4k.fanbelt.withFanbeltMappings
 import org.http4k.format.AutoMarshallingJson
 import org.http4k.format.ConfigurableMoshi
@@ -73,7 +74,7 @@ abstract class SqlJobsContract(private val sql: SqlTestDatabase) {
         web.scope(acme).execute(orders.checkout, "42")
         web.scope(globex).execute(orders.checkout, "42")
 
-        eventually { orders.ran.size == 2 }
+        eventually { assertThat(orders.ran.size, equalTo(2)) }
         assertThat(settled().sorted(), equalTo(listOf("42 in $acme", "42 in $globex").sorted()))
     }
 
@@ -83,7 +84,7 @@ abstract class SqlJobsContract(private val sql: SqlTestDatabase) {
 
         runs(Jobs(node(), orders.charge))
 
-        eventually { orders.ran.isNotEmpty() }
+        eventually { assertThat(orders.ran, !isEmpty) }
         assertThat(settled(), equalTo(listOf("42 in $acme")))
     }
 
@@ -95,7 +96,7 @@ abstract class SqlJobsContract(private val sql: SqlTestDatabase) {
 
         web.scope(acme).execute(orders.checkout, "42")
 
-        eventually { orders.ran.isNotEmpty() }
+        eventually { assertThat(orders.ran, !isEmpty) }
         assertThat(settled(), equalTo(listOf("42 in $acme")))
     }
 

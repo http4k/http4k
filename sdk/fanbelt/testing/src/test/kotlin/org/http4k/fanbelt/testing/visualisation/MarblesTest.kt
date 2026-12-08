@@ -3,6 +3,7 @@ package org.http4k.fanbelt.testing.visualisation
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.http4k.events.Event
+import org.http4k.fanbelt.acme
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.events.Executed
 import org.http4k.fanbelt.events.Patched
@@ -27,7 +28,6 @@ import java.time.Duration
 
 @ExtendWith(ApprovalTest::class)
 class MarblesTest {
-    private val acme = TenantId.of("acme")
 
     @Test
     fun `each actor's operation, topic, region and actor's browser in a tenant gets a lane, and each trace a column, in the order they happened`() {

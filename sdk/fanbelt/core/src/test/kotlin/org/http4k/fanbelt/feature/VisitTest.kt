@@ -5,13 +5,13 @@ import com.natpryce.hamkrest.equalTo
 import dev.forkhandles.values.NonBlankStringValueFactory
 import dev.forkhandles.values.StringValue
 import org.http4k.events.Event
-import org.http4k.events.MetadataEvent
 import org.http4k.fanbelt.Who
 import org.http4k.fanbelt.acme
 import org.http4k.fanbelt.bus.Subscription
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.page.Admitted
+import org.http4k.fanbelt.recordingBareEvents
 import org.http4k.fanbelt.state.StateName
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.junit.jupiter.api.Test
@@ -54,8 +54,8 @@ class VisitTest {
 
     private val scheduler = TestScheduler()
     private val events = mutableListOf<Event>()
-    private val scope = AppInfra(AppRuntime(scheduler = scheduler, events = { events += it })).apply { start() }.scope(acme)
-    private val refusals get() = events.filterIsInstance<MetadataEvent>().map { it.event }.filterIsInstance<VisitRefused>()
+    private val scope = AppInfra(AppRuntime(scheduler = scheduler, events = recordingBareEvents(events))).apply { start() }.scope(acme)
+    private val refusals get() = events.filterIsInstance<VisitRefused>()
     private val alex = Who.of("alex")
     private val suite = Room.of("suite")
 

@@ -2,7 +2,6 @@ package org.http4k.fanbelt.store.postgres
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
-import org.http4k.fanbelt.eventually
 import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.LockKey
 import org.http4k.fanbelt.store.Note
@@ -15,6 +14,7 @@ import org.http4k.fanbelt.store.recordTenant
 import org.http4k.fanbelt.store.sql
 import org.http4k.fanbelt.store.tenantTable
 import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.testing.eventually
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.postgresql.ds.PGSimpleDataSource
@@ -159,7 +159,7 @@ abstract class PostgresStorageContract {
         }
         held.await(10, SECONDS)
         val second = writers.submit { write { it.tablesFor(acme, wanting); got.countDown() } }
-        eventually { got.count == 0L || blocked() }
+        eventually { assertThat(got.count == 0L || blocked(), equalTo(true)) }
         val waited = got.count != 0L
         release.countDown()
         first.get(10, SECONDS)

@@ -7,11 +7,11 @@ import dev.forkhandles.values.StringValueFactory
 import org.http4k.core.PolyHandler
 import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
+import org.http4k.fanbelt.acme
+import org.http4k.fanbelt.companies
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.infrastructure.Node
-import org.http4k.fanbelt.tenancy.PlainTenancy
-import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.invoke
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -38,8 +38,8 @@ class InMemoryClusterTest {
         val orders = Orders()
         val node = Node(PolyHandler({ Response(OK) }), infra, orders.charge)
             .apply { start() }
-        PlainTenancy.create(infra, TenantId.of("acme"))
-        infra.scope(TenantId.of("acme")).execute(orders.checkout, "42")
+        companies(infra, acme)
+        infra.scope(acme).execute(orders.checkout, "42")
         cluster.tick(Duration.ZERO)
 
         node.dies()

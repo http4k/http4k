@@ -13,7 +13,6 @@ import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Status.Companion.OK
 import org.http4k.core.Uri
 import org.http4k.events.Event
-import org.http4k.events.MetadataEvent
 import org.http4k.fanbelt.RecordingSse
 import org.http4k.fanbelt.acmeWorkspace
 import org.http4k.fanbelt.bus.Subscription
@@ -28,6 +27,7 @@ import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.input.FieldName
+import org.http4k.fanbelt.recordingBareEvents
 import org.http4k.fanbelt.state.DerivedState
 import org.http4k.fanbelt.state.StateName
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
@@ -45,7 +45,7 @@ class ViewerAccessTest {
 
     private val scheduler = TestScheduler(Instant.parse("2026-01-01T00:00:00Z"))
     private val events = mutableListOf<Event>()
-    private val infra = AppInfra(AppRuntime(scheduler = scheduler, events = { events += it })).apply { start() }
+    private val infra = AppInfra(AppRuntime(scheduler = scheduler, events = recordingBareEvents(events))).apply { start() }
     private val workspace = acmeWorkspace(infra)
     private val staff = Topic.of("staff")
     private val access = ConcurrentHashMap(
@@ -224,7 +224,7 @@ class ViewerAccessTest {
         page.http(Request(GET, "/?as=sam"))
 
         assertThat(
-            events.filterIsInstance<MetadataEvent>().map { it.event }.filterIsInstance<PageRefused>(),
+            events.filterIsInstance<PageRefused>(),
             equalTo(listOf(PageRefused(StateName.of("member"), "eve", null, Denied), PageRefused(StateName.of("member"), "ghost", null, Hidden)))
         )
     }

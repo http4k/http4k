@@ -2,9 +2,12 @@ package org.http4k.fanbelt.bus
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
-import org.http4k.fanbelt.eventually
+import com.natpryce.hamkrest.greaterThan
+import com.natpryce.hamkrest.hasElement
+import com.natpryce.hamkrest.isEmpty
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.testing.eventually
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import java.util.UUID
@@ -33,8 +36,7 @@ abstract class TransportContract {
         val sent = Topic.of("${topic.value}/${UUID.randomUUID()}")
         eventually {
             send(setOf(sent))
-            Thread.sleep(20)
-            sent in heard
+            assertThat(heard, hasElement(sent))
         }
     }
 
@@ -60,7 +62,7 @@ abstract class TransportContract {
 
         sender.send(together)
 
-        eventually { heard.containsAll(together) }
+        eventually { assertThat(together - heard.toSet(), isEmpty) }
     }
 
     @Test
@@ -84,7 +86,7 @@ abstract class TransportContract {
 
         dropConnections()
 
-        eventually { reconnects.get() > before }
+        eventually { assertThat(reconnects.get(), greaterThan(before)) }
         sender.reaches()
     }
 }

@@ -4,6 +4,8 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import dev.forkhandles.values.NonBlankStringValueFactory
 import dev.forkhandles.values.StringValue
+import org.http4k.fanbelt.acme
+import org.http4k.fanbelt.companies
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.store.Identified
@@ -13,7 +15,6 @@ import org.http4k.fanbelt.store.invoke
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.Tenancy
-import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.invoke
 import org.http4k.fanbelt.testing.infrastructure.InMemoryCluster
 import org.junit.jupiter.api.Test
@@ -41,7 +42,7 @@ class GivenStorageTest {
 
     private val storage = InMemoryDocumentStorage()
 
-    private fun pins() = storage.read { it.tablesFor(TenantId.of("acme"))<PinId, Pin>(PINS).page().items }
+    private fun pins() = storage.read { it.tablesFor(acme)<PinId, Pin>(PINS).page().items }
 
     @Test
     fun `a test tenant keeps its rows in the storage it's given`() {
@@ -64,9 +65,9 @@ class GivenStorageTest {
         val cluster = InMemoryCluster { storage }
 
         val infra = cluster.node()(cluster.runtime).apply { start() }
-        PlainTenancy.create(infra, TenantId.of("acme"))
+        companies(infra, acme)
 
-        infra.scope(TenantId.of("acme")).execute(Board.pin, "p1")
+        infra.scope(acme).execute(Board.pin, "p1")
 
         assertThat(pins(), equalTo(listOf(Pin(PinId.of("p1")))))
     }

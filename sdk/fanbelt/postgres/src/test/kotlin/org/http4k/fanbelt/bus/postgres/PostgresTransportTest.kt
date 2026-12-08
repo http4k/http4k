@@ -2,14 +2,15 @@ package org.http4k.fanbelt.bus.postgres
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
+import com.natpryce.hamkrest.hasElement
 import org.http4k.fanbelt.bus.ChannelName
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.bus.TransportContract
-import org.http4k.fanbelt.eventually
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.infrastructure.VirtualThreadScheduler
 import org.http4k.fanbelt.store.CountingDataSource
 import org.http4k.fanbelt.store.postgres.postgresUrl
+import org.http4k.fanbelt.testing.eventually
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.postgresql.ds.PGSimpleDataSource
@@ -56,8 +57,7 @@ class PostgresTransportTest : TransportContract() {
         try {
             eventually {
                 PostgresTransport(manual).use { it.send(setOf(sent)) }
-                Thread.sleep(20)
-                sent in heard
+                assertThat(heard, hasElement(sent))
             }
         } finally {
             listener.close()
