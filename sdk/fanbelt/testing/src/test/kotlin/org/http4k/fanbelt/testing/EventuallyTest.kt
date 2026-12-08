@@ -12,15 +12,6 @@ class EventuallyTest {
     private fun <T> quickly(check: () -> T) = eventually(within = ofSeconds(5), interval = ofMillis(1), check = check)
 
     @Test
-    fun `a list that hasn't filled yet is worth waiting for`() {
-        val reads = AtomicInteger()
-
-        val found = quickly { List(reads.getAndIncrement()) { "row" }.single() }
-
-        assertThat(found, equalTo("row"))
-    }
-
-    @Test
     fun `an assertion that doesn't hold yet is worth waiting for`() {
         val reads = AtomicInteger()
 
@@ -30,12 +21,12 @@ class EventuallyTest {
     }
 
     @Test
-    fun `any exception is worth waiting for`() {
+    fun `any exception is worth waiting for, and the value it finally gives is returned`() {
         val reads = AtomicInteger()
 
-        quickly { check(reads.incrementAndGet() == 3) { "broken" } }
+        val found = quickly { List(reads.getAndIncrement()) { "row" }.single() }
 
-        assertThat(reads.get(), equalTo(3))
+        assertThat(found to reads.get(), equalTo("row" to 2))
     }
 
     @Test

@@ -70,6 +70,15 @@ class ViewerAccessTest {
     private val page = Page(workspace, layout, Viewing(actor, member))
     private val toLobby = Page(workspace, layout, Viewing(actor, member, { Uri.of("/lobby") }))
 
+    private val checks = AtomicInteger()
+
+    private fun counted(beforeChecking: () -> Unit = {}) = DerivedState<ActorKey<String, Unit>, Access<String>>("counted") { ctx, (viewer, _) ->
+        ctx.watch(staff)
+        checks.incrementAndGet()
+        beforeChecking()
+        access.getValue(viewer)
+    }
+
     private fun revoke(from: Page): RecordingSse {
         val stream = from.connect(Request(GET, "/?as=sam"))
         scheduler.runUntilIdle()
@@ -81,13 +90,7 @@ class ViewerAccessTest {
 
     @Test
     fun `a stream whose first write fails stops checking its viewer's rule`() {
-        val checks = AtomicInteger()
-        val counted = DerivedState<ActorKey<String, Unit>, Access<String>>("counted") { ctx, (viewer, _) ->
-            ctx.watch(staff)
-            checks.incrementAndGet()
-            access.getValue(viewer)
-        }
-        val guarded = Page(workspace, layout, Viewing(actor, counted))
+        val guarded = Page(workspace, layout, Viewing(actor, counted()))
 
         val request = Request(GET, "/?as=sam")
         val stream = RecordingSse(request, refusing = true)
@@ -105,13 +108,7 @@ class ViewerAccessTest {
 
     @Test
     fun `a stream whose connect fails stops checking its viewer's rule`() {
-        val checks = AtomicInteger()
-        val counted = DerivedState<ActorKey<String, Unit>, Access<String>>("counted") { ctx, (viewer, _) ->
-            ctx.watch(staff)
-            checks.incrementAndGet()
-            access.getValue(viewer)
-        }
-        val failing = Page(workspace, layout, Viewing(actor, counted) { _, _ -> error("presence is down") })
+        val failing = Page(workspace, layout, Viewing(actor, counted()) { _, _ -> error("presence is down") })
 
         assertThat({ failing.connect(Request(GET, "/?as=sam")) }, throws<IllegalStateException>())
         val checksAfterFailing = checks.get()
@@ -124,13 +121,7 @@ class ViewerAccessTest {
 
     @Test
     fun `a stream the engine never opens doesn't check its viewer's rule`() {
-        val checks = AtomicInteger()
-        val counted = DerivedState<ActorKey<String, Unit>, Access<String>>("counted") { ctx, (viewer, _) ->
-            ctx.watch(staff)
-            checks.incrementAndGet()
-            access.getValue(viewer)
-        }
-        val guarded = Page(workspace, layout, Viewing(actor, counted))
+        val guarded = Page(workspace, layout, Viewing(actor, counted()))
 
         guarded.sse(Request(GET, "/?as=sam"))
         scheduler.runUntilIdle()
@@ -144,15 +135,8 @@ class ViewerAccessTest {
 
     @Test
     fun `a stream whose rule can't be read is refused and leaves nothing checking it`() {
-        val checks = AtomicInteger()
         val down = AtomicBoolean(true)
-        val counted = DerivedState<ActorKey<String, Unit>, Access<String>>("counted") { ctx, (viewer, _) ->
-            ctx.watch(staff)
-            checks.incrementAndGet()
-            check(!down.getAndSet(false)) { "database is down" }
-            access.getValue(viewer)
-        }
-        val guarded = Page(workspace, layout, Viewing(actor, counted))
+        val guarded = Page(workspace, layout, Viewing(actor, counted { check(!down.getAndSet(false)) { "database is down" } }))
 
         assertThat({ guarded.sse(Request(GET, "/?as=sam")) }, throws<IllegalStateException>())
         val checksAfterFailing = checks.get()
@@ -162,14 +146,6 @@ class ViewerAccessTest {
         scheduler.runUntilIdle()
 
         assertThat(checks.get(), equalTo(checksAfterFailing))
-    }
-
-    @Test
-    fun `a page whose rule has no key is given just the actor`() {
-        val byActor = Page(workspace, layout, Viewing(actor, member))
-
-        assertThat(byActor.http(Request(GET, "/?as=sam")).status, equalTo(OK))
-        assertThat(byActor.http(Request(GET, "/?as=eve")).status, equalTo(FORBIDDEN))
     }
 
     @Test
@@ -216,16 +192,21 @@ class ViewerAccessTest {
     }
 
     @Test
-    fun `a page shows to a viewer its rule allows, and answers 403 to one it denies and 404 to one it hides`() {
-        assertThat(page.http(Request(GET, "/?as=sam")).status, equalTo(OK))
-        assertThat(page.http(Request(GET, "/?as=eve")).status, equalTo(FORBIDDEN))
-        assertThat(page.http(Request(GET, "/?as=ghost")).status, equalTo(NOT_FOUND))
-    }
+    fun `a page and its stream show to a viewer the rule allows, and answer 403 to one it denies or rejects and 404 to one it hides`() {
+        val statuses = listOf("sam", "eve", "rex", "ghost").map { viewer ->
+            Request(GET, "/?as=$viewer").let { viewer to (page.http(it).status to page.sse(it).status) }
+        }
 
-    @Test
-    fun `a rule that rejects a viewer is a 403 to a page, as a denial is`() {
-        assertThat(page.http(Request(GET, "/?as=rex")).status, equalTo(FORBIDDEN))
-        assertThat(page.sse(Request(GET, "/?as=rex")).status, equalTo(FORBIDDEN))
+        assertThat(
+            statuses, equalTo(
+                listOf(
+                    "sam" to (OK to OK),
+                    "eve" to (FORBIDDEN to FORBIDDEN),
+                    "rex" to (FORBIDDEN to FORBIDDEN),
+                    "ghost" to (NOT_FOUND to NOT_FOUND)
+                )
+            )
+        )
     }
 
     @Test
@@ -234,12 +215,6 @@ class ViewerAccessTest {
 
         assertThat(refused, containsSubstring("""window.location.assign("/")"""))
         assertThat(refused, !containsSubstring("the board"))
-    }
-
-    @Test
-    fun `a viewer the rule refuses is refused a stream`() {
-        assertThat(page.sse(Request(GET, "/?as=eve")).status, equalTo(FORBIDDEN))
-        assertThat(page.sse(Request(GET, "/?as=ghost")).status, equalTo(NOT_FOUND))
     }
 
     @Test
@@ -255,19 +230,17 @@ class ViewerAccessTest {
     }
 
     @Test
-    fun `an open page sends its viewer home when the rule stops allowing them`() {
-        assertThat(revoke(page).received, anyElement(containsSubstring("""window.location.assign("/")""")))
+    fun `an open page sends its viewer home and ends the stream when the rule stops allowing them`() {
+        val stream = revoke(page)
+
+        assertThat(stream.received, anyElement(containsSubstring("""window.location.assign("/")""")))
+        assertThat(stream.closed, equalTo(true))
     }
 
     @Test
     fun `a page can send a refused viewer somewhere else, whether arriving or watching`() {
         assertThat(toLobby.http(Request(GET, "/?as=eve")).bodyString(), containsSubstring("""window.location.assign("/lobby")"""))
         assertThat(revoke(toLobby).received, anyElement(containsSubstring("""window.location.assign("/lobby")""")))
-    }
-
-    @Test
-    fun `a refused viewer's stream ends once they are sent away`() {
-        assertThat(revoke(page).closed, equalTo(true))
     }
 
     @Test

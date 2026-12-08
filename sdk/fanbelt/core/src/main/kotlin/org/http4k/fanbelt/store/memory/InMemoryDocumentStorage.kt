@@ -36,15 +36,13 @@ import kotlin.reflect.KClass
  */
 fun InMemoryDocumentStorage(
     retryPolicy: RetryPolicy = increasingBackoff(Duration.ofMillis(1)).withAdditiveJitter().maxAttempts(50),
-): DocumentStorage {
-    val seqs = AtomicLong()
-    return InMemoryStorage(InMemoryTransactor(emptyMap(), { tx -> tx }, retryPolicy), seqs)
-}
+): DocumentStorage = InMemoryStorage(InMemoryTransactor(emptyMap(), { tx -> tx }, retryPolicy))
 
-private class InMemoryStorage(private val transactor: Transactional<InMemoryTransaction<TenantRows>>, private val seqs: AtomicLong) : DocumentStorage {
+private class InMemoryStorage(private val transactor: Transactional<InMemoryTransaction<TenantRows>>) : DocumentStorage {
+    private val seqs = AtomicLong()
     override val locks = InProcessLocks()
-    override fun <R> write(work: (Tenants) -> R) = transactor.perform { work(InMemoryTenants(it, seqs, TenantClaim.OneTenant { _, _ -> }, writable = true)) }
-    override fun <R> read(work: (Tenants) -> R) = transactor.perform { work(InMemoryTenants(it, seqs, TenantClaim.AnyTenant, writable = false)) }
+    override fun <R> write(work: (Tenants) -> R) = transactor.perform { work(InMemoryTenants(it, seqs, writable = true)) }
+    override fun <R> read(work: (Tenants) -> R) = transactor.perform { work(InMemoryTenants(it, seqs, writable = false)) }
 }
 
 private class Stored(val seq: Long, val row: Identified<*>)
@@ -54,9 +52,10 @@ private typealias TenantRows = Map<TenantId, Map<TableName, List<Stored>>>
 private class InMemoryTenants(
     private val tx: InMemoryTransaction<TenantRows>,
     private val seqs: AtomicLong,
-    private val claim: TenantClaim,
     private val writable: Boolean,
 ) : Tenants {
+    private val claim = if (writable) TenantClaim.OneTenant { _, _ -> } else TenantClaim.AnyTenant
+
     override fun tablesFor(tenant: TenantId, key: LockKey?): Tables {
         claim.claim(tenant, key)
         return object : Tables {

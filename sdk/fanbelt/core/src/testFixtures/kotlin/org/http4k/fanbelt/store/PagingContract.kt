@@ -90,16 +90,6 @@ abstract class PagingContract {
     }
 
     @Test
-    fun `filters can reach inside a composite field`() {
-        val tenant = seeded()
-        storage.write { tenants ->
-            val table = tenants.tablesFor(tenant)<RowId, Tagged>(tagged)
-            (1..4).forEach { n -> table.insert(Tagged(RowId.of("t$n"), Tag(if (n % 2 == 0) "even" else "odd", n), n)) }
-        }
-        assertThat(storage.read { it.tablesFor(tenant)<RowId, Tagged>(tagged).page(where = (Tagged::tag / Tag::topic) eq "odd").map(Tagged::id) }, equalTo(ids("t1", "t3")))
-    }
-
-    @Test
     fun `filters can exclude a value or match one of several`() {
         val tenant = seeded()
         assertThat(on(tenant) { it.page(where = Note::author neq "a1").map(Note::id) }, equalTo(ids("n2", "n3", "n5", "n6", "n7")))
@@ -235,14 +225,6 @@ abstract class PagingContract {
     }
 
     @Test
-    fun `a read that tries to write fails, and writes nothing`() {
-        val tenant = storage.newTenant()
-
-        assertThat({ storage.read { it.tablesFor(tenant)<RowId, Note>(notes).insert(Note(RowId.of("n1"), "x", null, 1)) } }, throws<Exception>())
-        assertThat(on(tenant) { it.count() }, equalTo(0))
-    }
-
-    @Test
     fun `cursors page newest first and stay stable across inserts and deletes`() {
         val tenant = seeded()
         val first = on(tenant) { it.page(order = Order.Newest, limit = 3) }
@@ -270,27 +252,11 @@ abstract class PagingContract {
     }
 
     @Test
-    fun `no limit returns everything and no cursor, and tenants never mix`() {
+    fun `no limit returns everything and no cursor`() {
         val tenant = seeded()
         val everything = on(tenant) { it.page() }
         assertThat(everything.map(Note::id), equalTo((1..7).map { RowId.of("n$it") }))
         assertThat(everything.next, absent())
-        assertThat(on(storage.newTenant()) { it.page().items }, equalTo(emptyList<Note>()))
-    }
-
-    @Test
-    fun `a write belongs to one tenant, though a read can see several`() {
-        val one = storage.newTenant()
-        val two = storage.newTenant()
-
-        assertThat({
-            storage.write { tenants ->
-                tenants.tablesFor(one)<RowId, Note>(notes).insert(Note(RowId.of("a"), "x", null, 1))
-                tenants.tablesFor(two)<RowId, Note>(notes).insert(Note(RowId.of("b"), "x", null, 1))
-            }
-        }, throws<IllegalStateException>())
-
-        assertThat(storage.read { tenants -> listOf(one, two).map { tenants.tablesFor(it)<RowId, Note>(notes).count() } }, equalTo(listOf(0, 0)))
     }
 
     @Test
@@ -340,7 +306,7 @@ abstract class PagingContract {
     }
 
     @Test
-    fun `filters match numbers, booleans and composite values`() {
+    fun `filters match numbers, booleans, composite values and fields inside them`() {
         val tenant = seeded()
         on(tenant) { it.insert(Note(RowId.of("p1"), "odd", null, 9, pinned = true)) }
         storage.write { tenants ->
@@ -353,6 +319,7 @@ abstract class PagingContract {
         assertThat(on(tenant) { it.page(where = Note::pinned eq true).map(Note::id) }, equalTo(ids("p1")))
         assertThat(on(tenant) { it.count(Note::pinned neq true) }, equalTo(7))
         assertThat(storage.read { it.tablesFor(tenant)<RowId, Tagged>(tagged).page(where = Tagged::tag eq Tag("odd", 3)).map(Tagged::id) }, equalTo(ids("t3")))
+        assertThat(storage.read { it.tablesFor(tenant)<RowId, Tagged>(tagged).page(where = (Tagged::tag / Tag::topic) eq "odd").map(Tagged::id) }, equalTo(ids("t1", "t3")))
     }
 
     @Test

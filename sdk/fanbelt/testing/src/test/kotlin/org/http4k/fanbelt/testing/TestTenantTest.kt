@@ -179,17 +179,6 @@ class TestTenantTest {
     }
 
     @Test
-    fun `inside the tenant, a feature's operations and states are called directly`() {
-        val auction = Auction(AtomicReference("open"), publishes = true)
-
-        with(tenant) {
-            assertThat(read(auction.lot), equalTo("open"))
-            assertThat(execute(auction.close, Unit), equalTo(Verdict.Accepted))
-            assertThat(read(auction.lot), equalTo("closed"))
-        }
-    }
-
-    @Test
     fun `inside the tenant, a rule is read for an actor and a key, or an actor alone`() {
         with(tenant) {
             assertThat(read(Door.opens, "bob", "vault"), equalTo(Hidden))

@@ -1,0 +1,7 @@
+{
+  "visit": "enter",
+  "actor": "bob",
+  "key": "kitchen",
+  "rule": "enterable",
+  "refusal": "hidden"
+}

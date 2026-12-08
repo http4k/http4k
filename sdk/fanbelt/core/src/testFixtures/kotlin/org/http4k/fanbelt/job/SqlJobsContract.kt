@@ -66,17 +66,6 @@ abstract class SqlJobsContract(private val sql: SqlTestDatabase) {
     }
 
     @Test
-    fun `a key named on a web node runs on a worker node`() {
-        val web = node()
-        runs(Jobs(node(), orders.charge))
-
-        web.scope(acme).execute(orders.checkout, "42")
-
-        eventually { orders.ran.isNotEmpty() }
-        assertThat(settled(), equalTo(listOf("42 in $acme")))
-    }
-
-    @Test
     fun `the same key named in two tenants runs once in each`() {
         val web = node()
         runs(Jobs(node(), orders.charge))

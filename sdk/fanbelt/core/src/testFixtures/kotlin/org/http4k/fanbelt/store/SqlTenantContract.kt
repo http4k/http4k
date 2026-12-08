@@ -40,6 +40,15 @@ abstract class SqlTenantContract(private val sql: SqlTestDatabase) {
     }
 
     @Test
+    fun `a tenant's tables bind the tenant once, however many SQL blocks they run`() {
+        val database = Recording(sql.database)
+
+        storage(sql.dataSource(), database) {}.write { tenants -> tenants.tablesFor(acme).run { sql { }; sql { } } }
+
+        assertThat(database.calls, equalTo(listOf("bind ${acme.value}", "unbind")))
+    }
+
+    @Test
     fun `the tenant is cleared when the transaction rolls back`() {
         val database = Recording(sql.database)
 

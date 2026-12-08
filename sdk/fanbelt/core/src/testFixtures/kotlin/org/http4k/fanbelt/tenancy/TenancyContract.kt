@@ -100,11 +100,14 @@ abstract class TenancyContract {
     }
 
     @Test
-    fun `a tenant exists from the moment it's created`() {
+    fun `a plain tenancy creates a tenant that exists from that moment, and deletes it whenever asked`() {
         assertThat(PlainTenancy.create(infra, acme), equalTo(Changes.of(emptySet(), Tenant(acme, now))))
 
         assertThat(workspace.tenant(acme), equalTo(Tenant(acme, now)))
         assertThat(workspace.tenant(globex), absent())
+
+        assertThat(PlainTenancy.delete(infra, acme), equalTo(Changes.of(emptySet(), Unit)))
+        assertThat(workspace.tenant(acme), absent())
     }
 
     @Test
@@ -196,14 +199,6 @@ abstract class TenancyContract {
     @Test
     fun `deleting a tenant that doesn't exist is rejected`() {
         assertThat(tenancy.close(infra, acme, "owner"), equalTo(Rejected(FieldName.of("tenant"), "$acme doesn't exist")))
-    }
-
-    @Test
-    fun `a plain tenancy creates and deletes whenever asked`() {
-        PlainTenancy.create(infra, acme)
-
-        assertThat(PlainTenancy.delete(infra, acme), equalTo(Changes.of(emptySet(), Unit)))
-        assertThat(workspace.tenant(acme), absent())
     }
 }
 

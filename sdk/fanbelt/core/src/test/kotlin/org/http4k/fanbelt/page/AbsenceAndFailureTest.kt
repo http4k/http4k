@@ -141,7 +141,7 @@ class AbsenceAndFailureTest {
     }
 
     @Test
-    fun `a region whose first read fails reads again shortly, with no change and no reload`() {
+    fun `a region whose first read fails reads again shortly with no change and no reload, then still hears the next change`() {
         broken.set(true)
         val stream = connect("t1")
 
@@ -149,14 +149,6 @@ class AbsenceAndFailureTest {
         scheduler.tick(Duration.ofSeconds(5))
 
         assertThat(stream.received.last { it.contains("header") }, containsSubstring("Cannot log in"))
-    }
-
-    @Test
-    fun `a region that fails once it is live still hears the next change`() {
-        broken.set(true)
-        val stream = connect("t1")
-        broken.set(false)
-        scheduler.tick(Duration.ofSeconds(5))
 
         tickets["t1"] = "Still cannot log in"
         change()

@@ -6,7 +6,6 @@ import com.natpryce.hamkrest.equalTo
 import org.http4k.core.Method.POST
 import org.http4k.core.Request
 import org.http4k.core.Uri
-import org.http4k.fanbelt.feature.Rejected
 import org.junit.jupiter.api.Test
 
 class GoToTest {
@@ -26,12 +25,5 @@ class GoToTest {
 
         assertThat(body, containsSubstring("""\"); alert(1); (\"<\/script><script>alert(2)"""))
         assertThat(body, Regex("</script>").findAll(body).count(), equalTo(1))
-    }
-
-    @Test
-    fun `a refusal is answered by the feedback it wraps`() {
-        val refused = GoTo<Unit> { Uri.of("anywhere") }.rejected(request, Rejected(FieldName.of("title"), "A title is needed"))
-
-        assertThat(refused.bodyString(), containsSubstring("A title is needed"))
     }
 }

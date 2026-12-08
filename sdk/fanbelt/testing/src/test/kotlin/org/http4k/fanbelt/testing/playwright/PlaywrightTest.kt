@@ -6,13 +6,9 @@ import com.natpryce.hamkrest.equalTo
 import com.natpryce.hamkrest.throws
 import org.http4k.core.HttpHandler
 import org.http4k.core.Method.GET
-import org.http4k.core.Method.POST
 import org.http4k.core.PolyHandler
-import org.http4k.core.Request
 import org.http4k.core.Response
-import org.http4k.core.Status.Companion.FORBIDDEN
 import org.http4k.core.Status.Companion.OK
-import org.http4k.core.cookie.cookie
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.Node
 import org.http4k.fanbelt.testing.Colour
@@ -32,11 +28,8 @@ import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
 
 @TestInstance(PER_CLASS)
 class PlaywrightTest : PortBasedTest {
-    private fun Request.isBob() = cookie("viewer")?.value == "bob"
-
     private val app: HttpHandler = routes(
         "/" bind GET to { Response(OK).body(elementReadsPage) },
-        "/hidden" bind POST to { if (it.isBob()) Response(FORBIDDEN) else Response(OK) },
     )
     private val server = Node(PolyHandler(app), AppInfra(TestRuntime())).asServer(Jetty(0)).start()
     private val playwright = Playwright.create()

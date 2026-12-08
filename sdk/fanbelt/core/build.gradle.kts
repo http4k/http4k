@@ -25,6 +25,7 @@ dependencies {
     testImplementation(project(":http4k-server-jetty"))
     testImplementation(project(":http4k-fanbelt-testing"))
     testImplementation(testFixtures(project(":http4k-core")))
+    testImplementation(project(":http4k-testing-approval"))
     testImplementation(libs.opentelemetry.sdk.testing)
 }
 

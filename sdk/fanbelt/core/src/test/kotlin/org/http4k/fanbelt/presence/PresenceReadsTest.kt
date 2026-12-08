@@ -104,28 +104,18 @@ class PresenceReadsTest {
     }
 
     @Test
-    fun `a region remembers which presence it read, so later redraws read once`() {
+    fun `a region remembers which presence it read, so a later redraw reads once and fetches it inside its read transaction`() {
         val region = Region("viewers", { """<p id="viewers">$it</p>""" }, viewers) { names -> Names(names) }
         region.watch(scope, Request(GET, "/"), Unit) {}
         reads.set(0)
         askedWhileReading.set(0)
+        askedOutsideTransaction.set(0)
 
         scope.bus.publish(Topic.of("here"))
         scheduler.runUntilIdle()
 
         assertThat(reads.get(), equalTo(1))
         assertThat(askedWhileReading.get(), equalTo(0))
-    }
-
-    @Test
-    fun `a redraw fetches the presence it remembered inside its read transaction`() {
-        val region = Region("viewers", { """<p id="viewers">$it</p>""" }, viewers) { names -> Names(names) }
-        region.watch(scope, Request(GET, "/"), Unit) {}
-        askedOutsideTransaction.set(0)
-
-        scope.bus.publish(Topic.of("here"))
-        scheduler.runUntilIdle()
-
         assertThat(askedOutsideTransaction.get(), equalTo(0))
     }
 

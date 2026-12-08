@@ -36,7 +36,7 @@ class Jobs(private val infra: AppInfra, vararg jobs: Job<*>) : Lifecycle {
     }
 
     override fun start() {
-        listening = jobs.keys.map { name -> infra.bus.listen(JobTopic.interest(name), ::heard, ::scan) }
+        listening = jobs.keys.map { name -> infra.bus.listen(JobTopic.interest(name), ::wake, ::scan) }
         wakeRecorded()
     }
 
@@ -44,8 +44,6 @@ class Jobs(private val infra: AppInfra, vararg jobs: Job<*>) : Lifecycle {
         closed = true
         listening.forEach(Subscription::close)
     }
-
-    private fun heard(placed: Topic) = wake(placed)
 
     private fun scan() {
         if (scanning.compareAndSet(false, true)) reporting(::rescan)
@@ -66,16 +64,16 @@ class Jobs(private val infra: AppInfra, vararg jobs: Job<*>) : Lifecycle {
     private fun wake(placed: Topic) {
         val (tenant, topic) = JobTopic.placed(placed.value)
         val job = jobs[topic.job] ?: return
-        if (!closed && pending.add("$topic/$tenant")) infra.runtime.scheduler.execute { attempt(job, tenant, topic) }
+        val name = "$topic/$tenant"
+        if (!closed && pending.add(name)) infra.runtime.scheduler.execute { attempt(job, tenant, topic, name) }
     }
 
-    private fun attempt(job: Job<*>, tenant: TenantId, topic: JobTopic) {
+    private fun attempt(job: Job<*>, tenant: TenantId, topic: JobTopic, name: String) {
         if (closed) return
-        val name = "$topic/$tenant"
         var settled = true
         runCatching { infra.storage.locks(name) { settled = traced(job, tenant, topic) { runUntilDone(job, tenant, topic) } } }
             .onFailure { infra.runtime.events(SubscriberFailed(it)) }
-        if (settled) pending.remove(name) else infra.runtime.at(infra.runtime.clock.instant() + RETRY) { attempt(job, tenant, topic) }
+        if (settled) pending.remove(name) else infra.runtime.at(infra.runtime.clock.instant() + RETRY) { attempt(job, tenant, topic, name) }
     }
 
     private fun traced(job: Job<*>, tenant: TenantId, topic: JobTopic, attempt: () -> Boolean): Boolean {

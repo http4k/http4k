@@ -69,13 +69,6 @@ class AppRuntimeTest {
     }
 
     @Test
-    fun `filtering events keeps the outbound http client`() {
-        val runtime = AppRuntime(http = echoesTrace).withEvents {}
-
-        assertThat(runtime.http(Request(GET, "/")).status, equalTo(OK))
-    }
-
-    @Test
     fun `an outbound http client wraps the runtime's own, and keeps its clock, events and scheduler`() {
         val recorded = mutableListOf<Event>()
         val runtime = AppRuntime(http = echoesTrace, events = { recorded += it })

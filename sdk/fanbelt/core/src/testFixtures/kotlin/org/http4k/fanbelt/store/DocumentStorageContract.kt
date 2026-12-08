@@ -47,13 +47,12 @@ abstract class DocumentStorageContract {
     }
 
     @Test
-    fun `a write belongs to one tenant`() {
+    fun `a write belongs to one tenant, though a read can see several`() {
         val first = storage.newTenant()
         val second = storage.newTenant()
 
-        assertThat({ storage.write { tenants -> tenants.notes(first).insert(note("n1")); tenants.notes(second).insert(note("n2")) } }, throws<Exception>())
-        assertThat(reading(first) { it.count() }, equalTo(0))
-        assertThat(reading(second) { it.count() }, equalTo(0))
+        assertThat({ storage.write { tenants -> tenants.notes(first).insert(note("n1")); tenants.notes(second).insert(note("n2")) } }, throws<IllegalStateException>())
+        assertThat(storage.read { tenants -> listOf(first, second).map { tenants.notes(it).count() } }, equalTo(listOf(0, 0)))
     }
 
     @Test

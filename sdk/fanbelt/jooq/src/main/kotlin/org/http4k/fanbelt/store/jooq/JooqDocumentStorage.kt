@@ -171,10 +171,7 @@ private fun <T> Range<T>.toCondition(json: AutoMarshalling, dialect: DocumentDia
     return compared.and(dialect.text(path).isNotNull)
 }
 
-private fun <T> Containing<T>.toCondition(dialect: DocumentDialect): Condition {
-    val escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return DSL.lower(dialect.text(field.path)).like(DSL.lower(DSL.`val`("%$escaped%"))).escape('\\')
-}
+private fun <T> Containing<T>.toCondition(dialect: DocumentDialect): Condition = dialect.text(field.path).containsIgnoreCase(text)
 
 private fun <T> Among<T>.toCondition(json: AutoMarshalling, dialect: DocumentDialect): Condition {
     val missing = dialect.text(field.path).isNull

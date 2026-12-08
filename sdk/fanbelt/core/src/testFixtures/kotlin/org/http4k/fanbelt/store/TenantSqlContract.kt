@@ -26,6 +26,14 @@ abstract class TenantSqlContract {
 
     private fun <R> on(tenant: TenantId, block: (Tables) -> R) = storage.write { block(it.tablesFor(tenant)) }
 
+    private fun onlyTheirsTaggedUrgent() {
+        on(mine) { add(it, "n1", "mine") }
+        on(theirs) {
+            add(it, "n1", "theirs")
+            tag(it, "n1", "urgent")
+        }
+    }
+
     @BeforeEach
     fun provision() {
         on(mine) { tables ->
@@ -49,11 +57,7 @@ abstract class TenantSqlContract {
 
     @Test
     fun `joins are filtered on every side`() {
-        on(mine) { add(it, "n1", "mine") }
-        on(theirs) {
-            add(it, "n1", "theirs")
-            tag(it, "n1", "urgent")
-        }
+        onlyTheirsTaggedUrgent()
 
         assertThat(on(mine) { tagged(it, "urgent") }, equalTo(emptyList<String>()))
         assertThat(on(theirs) { tagged(it, "urgent") }, equalTo(listOf("theirs")))
@@ -61,11 +65,7 @@ abstract class TenantSqlContract {
 
     @Test
     fun `subqueries are filtered too`() {
-        on(mine) { add(it, "n1", "mine") }
-        on(theirs) {
-            add(it, "n1", "theirs")
-            tag(it, "n1", "urgent")
-        }
+        onlyTheirsTaggedUrgent()
 
         assertThat(on(mine) { taggedViaSubquery(it, "urgent") }, equalTo(emptyList<String>()))
         assertThat(on(theirs) { taggedViaSubquery(it, "urgent") }, equalTo(listOf("theirs")))
@@ -100,11 +100,7 @@ abstract class TenantSqlContract {
 
     @Test
     fun `an outer join keeps the tenant's unmatched rows and none of another tenant's matches`() {
-        on(mine) { add(it, "n1", "mine") }
-        on(theirs) {
-            add(it, "n1", "theirs")
-            tag(it, "n1", "urgent")
-        }
+        onlyTheirsTaggedUrgent()
 
         assertThat(on(mine) { withTags(it) }, equalTo(listOf<Pair<String, String?>>("mine" to null)))
     }
@@ -125,11 +121,7 @@ abstract class TenantSqlContract {
 
     @Test
     fun `a subquery inside an update is filtered too`() {
-        on(mine) { add(it, "n1", "mine") }
-        on(theirs) {
-            add(it, "n1", "theirs")
-            tag(it, "n1", "urgent")
-        }
+        onlyTheirsTaggedUrgent()
 
         assertThat(on(mine) { renameTagged(it, "urgent", "renamed") }, equalTo(0))
         assertThat(on(mine) { texts(it) }, equalTo(listOf("mine")))

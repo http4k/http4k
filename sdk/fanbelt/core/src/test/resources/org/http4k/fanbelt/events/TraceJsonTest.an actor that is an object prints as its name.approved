@@ -1,0 +1,11 @@
+{
+  "operation": "charge",
+  "actor": "Ci",
+  "outcome": {
+    "type": "changes",
+    "topics": [
+    ],
+    "result": {
+    }
+  }
+}

@@ -25,9 +25,10 @@ class SqlTenants(
             override fun <ID : Value<*>, T : Identified<ID>> invoke(name: TableName, type: KClass<T>): Table<ID, T> =
                 DocumentTable(json, documents(name), type, tenant, { tenant }, database::missingTenant) {}
 
+            private val bound by lazy { connection().also { database.bind(it, tenant) } }
+
             override fun <R> sql(block: (TenantConnection) -> R): R {
-                val held = connection()
-                database.bind(held, tenant)
+                val held = bound
                 return try {
                     block(TenantConnection(tenant, held))
                 } catch (e: Exception) {

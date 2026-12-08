@@ -12,6 +12,7 @@ import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.job.Job
 import org.http4k.fanbelt.job.Jobs
 import org.http4k.fanbelt.state.PresenceState
+import org.http4k.fanbelt.state.Snapshot
 import org.http4k.fanbelt.state.State
 import org.http4k.fanbelt.state.StateContext
 import org.http4k.fanbelt.state.reading
@@ -26,7 +27,6 @@ import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import java.time.Duration
-import java.time.Instant
 
 /**
  * Drives features for one tenant in a test, without HTTP, attached to the infra an app runs on.
@@ -37,11 +37,7 @@ class TestTenant(private val infra: AppInfra, tenant: TenantId = ACME) : Acts() 
     val runtime = infra.runtime
     private val scheduler = runtime.scheduler as? TestScheduler ?: error("A TestTenant runs its app's scheduler, so the app needs a TestScheduler")
 
-    private val seen = mutableMapOf<Pair<State<*, *>, Any>, Any?>()
-    private val announced = mutableSetOf<Pair<State<*, *>, Any>>()
-    private val listening = mutableMapOf<Pair<State<*, *>, Any>, Subscription>()
-    private val stale = mutableMapOf<Pair<State<*, *>, Any>, Instant?>()
-    private val rereads = mutableMapOf<Pair<State<*, *>, Any>, (StateContext<Unit>) -> Any?>()
+    private val watches = mutableMapOf<Pair<State<*, *>, Any>, Watch>()
 
     fun runs(vararg jobs: Job<*>) = Jobs(infra, *jobs).start()
 
@@ -114,8 +110,7 @@ class TestTenant(private val infra: AppInfra, tenant: TenantId = ACME) : Acts() 
     override fun <Key : Any, Model> read(state: State<Key, Model>, key: Key): Model {
         settle()
         val read = state to key
-        rereads[read] = { ctx -> ctx.read(state, key) }
-        return observe(read) as Model
+        return observe(read, watches.getOrPut(read) { Watch { ctx -> ctx.read(state, key) } }) as Model
     }
 
     override fun <Key : Any, Member : Value<Primitive>, Primitive : Any> join(presence: PresenceState<Key, Member, Primitive, *>, actor: Member, key: Key): Subscription =
@@ -140,7 +135,7 @@ class TestTenant(private val infra: AppInfra, tenant: TenantId = ACME) : Acts() 
 
     fun settle() {
         scheduler.runUntilIdle()
-        rereads.keys.toList().forEach(::observe)
+        watches.toList().forEach { (read, watch) -> observe(read, watch) }
     }
 
     fun tick(by: Duration) {
@@ -154,17 +149,33 @@ class TestTenant(private val infra: AppInfra, tenant: TenantId = ACME) : Acts() 
     private fun <Actor, Input, Result : Any> run(operation: Operation<Actor, Input, Result>, actor: Actor, input: Input) =
         scope.execute(operation, actor, input).also { settle() }
 
-    private fun observe(read: Pair<State<*, *>, Any>): Any? {
-        val snapshot = scope.reading(rereads.getValue(read))
-        val now = snapshot.value
-        val first = read !in seen
-        val before = seen.put(read, now)
-        val wentStale = stale.put(read, snapshot.staleAt)?.let { runtime.clock.instant() >= it } ?: false
-        val published = announced.remove(read)
-        listening.put(read, scope.bus.subscribe(snapshot.topics) { announced += read })?.close()
-        if (!first) check(before == now || published || wentStale) { "${read.first.name}(${read.second}) changed without being published:\n  before $before\n  after  $now" }
-        return now
+    private fun observe(read: Pair<State<*, *>, Any>, watch: Watch): Any? {
+        val snapshot = scope.reading(watch.reread)
+        val before = watch.last
+        val wentStale = before?.staleAt?.let { runtime.clock.instant() >= it } ?: false
+        val published = watch.published.also { watch.published = false }
+        val listened = watch.listening
+        watch.last = snapshot
+        watch.listening = scope.bus.subscribe(snapshot.topics) { watch.published = true }
+        listened?.close()
+        if (before != null) {
+            check(before.value == snapshot.value || published || wentStale) {
+                "${read.first.name}(${read.second}) changed without being published:\n  before ${before.value}\n  after  ${snapshot.value}"
+            }
+        }
+        return snapshot.value
     }
+}
+
+/**
+ * A read the test tenant keeps checking: what it last saw, and whether a topic it reads was published since.
+ */
+private class Watch(val reread: (StateContext<Unit>) -> Any?) {
+    var last: Snapshot<Any?>? = null
+    var listening: Subscription? = null
+
+    @Volatile
+    var published = false
 }
 
 /**

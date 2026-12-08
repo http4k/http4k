@@ -2,6 +2,7 @@ package org.http4k.fanbelt
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
+import org.http4k.core.ContentType.Companion.APPLICATION_JSON
 import org.http4k.fanbelt.bus.ChannelName
 import org.http4k.fanbelt.bus.Interest
 import org.http4k.fanbelt.bus.Topic
@@ -16,7 +17,11 @@ import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.format.ConfigurableMoshi
 import org.http4k.format.standardConfig
+import org.http4k.testing.Approver
+import org.http4k.testing.JsonApprovalTest
+import org.http4k.testing.assertApproved
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import java.util.UUID
 
 internal data class EveryValue(
@@ -34,16 +39,15 @@ internal data class EveryValue(
     val limit: RedrawLimit = RedrawLimit.of(4),
 )
 
+@ExtendWith(JsonApprovalTest::class)
 class FanbeltMappingsTest {
     private val json = ConfigurableMoshi(standardConfig().withFanbeltMappings().done())
 
     @Test
-    fun `every value type in the library writes as its bare value and reads back`() {
+    fun `every value type in the library writes as its bare value and reads back`(approver: Approver) {
         val written = json.asFormatString(EveryValue())
 
-        assertThat(written, equalTo("""{"region":"region","topic":"topic","tenant":"tenant","field":"field","state":"state","channel":"channel",""" +
-            """"interest":"interest",""" +
-            """"connection":"00000000-0000-0000-0000-000000000002","member":"member","cursor":3,"table":"table","limit":4}"""))
+        approver.assertApproved(written, APPLICATION_JSON)
         assertThat(json.asA<EveryValue>(written), equalTo(EveryValue()))
     }
 }

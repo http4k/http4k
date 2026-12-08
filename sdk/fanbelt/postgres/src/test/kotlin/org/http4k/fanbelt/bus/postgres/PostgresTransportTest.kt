@@ -33,20 +33,10 @@ class PostgresTransportTest : TransportContract() {
     override fun transport() = PostgresTransport(postgres("transport"), ChannelName.default, Duration.ofMillis(50))
 
     @Test
-    fun `topics sent together share one connection`() {
-        val connects = CountingDataSource(postgres())
-        val transport = PostgresTransport(connects)
-
-        transport.send((1..5).map { Topic.of("acme/t$it") }.toSet())
-
-        assertThat(connects.opened, equalTo(1))
-    }
-
-    @Test
-    fun `publishes share one connection`() {
+    fun `publishes, and the topics sent together in each, share one connection`() {
         val connects = CountingDataSource(postgres())
         PostgresTransport(connects).use { transport ->
-            transport.send(setOf(Topic.of("acme/first")))
+            transport.send((1..5).map { Topic.of("acme/t$it") }.toSet())
             transport.send(setOf(Topic.of("acme/second")))
         }
 

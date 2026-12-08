@@ -13,12 +13,11 @@ import org.http4k.fanbelt.infrastructure.Node
 import org.http4k.fanbelt.tenancy.PlainTenancy
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.invoke
-import org.http4k.util.PortBasedTest
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicInteger
 
-class InMemoryClusterTest : PortBasedTest {
+class InMemoryClusterTest {
     class OrderId private constructor(value: String) : StringValue(value) {
         companion object : StringValueFactory<OrderId>(::OrderId)
     }

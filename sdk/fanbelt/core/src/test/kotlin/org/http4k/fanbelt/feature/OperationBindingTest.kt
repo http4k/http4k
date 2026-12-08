@@ -20,9 +20,14 @@ import org.http4k.lens.Path
 import org.http4k.lens.int
 import org.http4k.routing.bind
 import org.http4k.routing.routes
+import org.http4k.testing.ApprovalTest
+import org.http4k.testing.Approver
+import org.http4k.testing.assertApproved
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import java.util.concurrent.CopyOnWriteArrayList
 
+@ExtendWith(ApprovalTest::class)
 class OperationBindingTest {
     private data class Signals(val note: String = "")
 
@@ -97,12 +102,10 @@ class OperationBindingTest {
     }
 
     @Test
-    fun `an accepted operation puts the signals it resets back to their defaults, and clears the errors shown`() {
+    fun `an accepted operation puts the signals it resets back to their defaults, and clears the errors shown`(approver: Approver) {
         val app = routes("/add" bind POST to workspace.execute(Counter.add, reset = setOf(Signals::note)) { signals: Signals -> signals.note.length })
 
-        val body = app(Request(POST, "/add").body("""{"note":"abc","errors":{"n":"Count up"}}""")).bodyString()
-
-        assertThat(body, containsSubstring("""{"note":"","errors":{"n":""}}"""))
+        approver.assertApproved(app(Request(POST, "/add").body("""{"note":"abc","errors":{"n":"Count up"}}""")).bodyString())
     }
 
     @Test

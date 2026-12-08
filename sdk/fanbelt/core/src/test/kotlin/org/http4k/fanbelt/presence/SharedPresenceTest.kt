@@ -46,7 +46,9 @@ class SharedPresenceTest {
 
     private val bus = InMemoryBus(scheduler) {}
 
-    private fun started() = SharedPresence(backend, bus, scheduler, Clock.fixed(Instant.EPOCH, UTC), Random(0), { events += it }, ttl = Duration.ofSeconds(30), heartbeat = heartbeat).apply { start() }
+    private fun presence() = SharedPresence(backend, bus, scheduler, Clock.fixed(Instant.EPOCH, UTC), Random(0), { events += it }, ttl = Duration.ofSeconds(30), heartbeat = heartbeat)
+
+    private fun started() = presence().apply { start() }
 
     private fun beats(count: Int) = repeat(count) { scheduler.tick(heartbeat) }
 
@@ -126,8 +128,6 @@ class SharedPresenceTest {
 
     @Test
     fun `joining presence that was never started fails, naming the fix`() {
-        val presence = SharedPresence(backend, InMemoryBus(scheduler) {}, scheduler, Clock.fixed(Instant.EPOCH, UTC), Random(0), { events += it }, Duration.ofSeconds(30), Duration.ofSeconds(10))
-
-        assertThat({ presence.join(good, PresenceMember.of("alex")) }, throws<IllegalStateException>(has(Throwable::message, equalTo("SharedPresence isn't started: add it to the App's Node"))))
+        assertThat({ presence().join(good, PresenceMember.of("alex")) }, throws<IllegalStateException>(has(Throwable::message, equalTo("SharedPresence isn't started: add it to the App's Node"))))
     }
 }

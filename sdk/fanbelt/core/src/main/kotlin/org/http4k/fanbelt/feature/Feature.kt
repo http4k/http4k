@@ -113,11 +113,8 @@ abstract class Feature<Domain, Actor : Any>(internal val domain: (Tables) -> Dom
             val ruleKey = key(input)
             when (val access = scope.read(rule, actor, ruleKey)) {
                 is Allowed -> arrive(scope, actor, input, access.found)
-
-                else -> {
-                    if (access is Refusal) scope.events(VisitRefused(VisitName.of(name), actor, ruleKey.reported(), rule.name, access))
-                    Subscription { }
-                }
+                is Rejected -> Subscription { }
+                is Refusal -> Subscription { }.also { scope.events(VisitRefused(VisitName.of(name), actor, ruleKey.reported(), rule.name, access)) }
             }
         }
     }

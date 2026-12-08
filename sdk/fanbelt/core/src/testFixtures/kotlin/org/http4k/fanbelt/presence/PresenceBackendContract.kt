@@ -30,23 +30,18 @@ abstract class PresenceBackendContract {
     fun close() = backend.close()
 
     @Test
-    fun `several topics can be read at once`() {
+    fun `several topics can be read at once, and one nobody is in reads as empty`() {
+        val empty = Topic.of("empty-${UUID.randomUUID()}")
         backend.join(connection(room, "alex"))
         backend.join(connection(hall, "sam"))
         backend.set(hall, PresenceMember.of("sam"), "door", now)
 
-        val present = backend.present(setOf(room, hall), now)
+        val present = backend.present(setOf(room, hall, empty), now)
 
-        assertThat(present, equalTo(mapOf(room to mapOf(PresenceMember.of("alex") to null), hall to mapOf(PresenceMember.of("sam") to "door"))))
-    }
-
-    @Test
-    fun `a topic nobody is in reads as empty among several`() {
-        backend.join(connection(room, "alex"))
-
-        val present = backend.present(setOf(room, hall), now)
-
-        assertThat(present, equalTo(mapOf(room to mapOf(PresenceMember.of("alex") to null), hall to emptyMap())))
+        assertThat(
+            present,
+            equalTo(mapOf(room to mapOf(PresenceMember.of("alex") to null), hall to mapOf(PresenceMember.of("sam") to "door"), empty to emptyMap()))
+        )
     }
 
     @Test
@@ -140,14 +135,6 @@ abstract class PresenceBackendContract {
     }
 
     @Test
-    fun `a value for someone who isn't here is ignored`() {
-        backend.set(room, PresenceMember.of("ghost"), "B5", now)
-        backend.join(connection(room, "ghost"))
-
-        assertThat(valuesIn(room), equalTo(mapOf("ghost" to null)))
-    }
-
-    @Test
     fun `a value for someone here says it was stored`() {
         val alex = connection(room, "alex")
         backend.join(alex)
@@ -156,7 +143,11 @@ abstract class PresenceBackendContract {
     }
 
     @Test
-    fun `a value for someone who isn't here says it was refused`() {
+    fun `a value for someone who isn't here says it was refused, and is ignored`() {
         assertThat(backend.set(room, PresenceMember.of("ghost"), "B5", now), equalTo(false))
+
+        backend.join(connection(room, "ghost"))
+
+        assertThat(valuesIn(room), equalTo(mapOf("ghost" to null)))
     }
 }

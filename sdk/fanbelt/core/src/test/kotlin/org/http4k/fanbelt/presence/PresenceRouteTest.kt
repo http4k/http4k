@@ -107,23 +107,15 @@ class PresenceRouteTest {
     }
 
     @Test
-    fun `someone carrying a value where they aren't present is refused, changes nothing, and is on the record`() {
+    fun `someone carrying a value where they aren't present is refused, changes nothing, wakes no one, and is on the record`() {
         val route = workspace.carry(Sheet.cursor, { alex }) { cell(it) }
 
         val response = route(Request(POST, "/cursor").query("cell", "B2"))
 
         assertThat(response.status, equalTo(NOT_FOUND))
         assertThat(scope.read(Sheet.cursor), equalTo(emptyMap()))
-        assertThat(events.filterIsInstance<CarryRefused>(), equalTo(listOf(CarryRefused(StateName.of("cursor"), alex, null))))
-    }
-
-    @Test
-    fun `a refused value wakes no one`() {
-        val route = workspace.carry(Sheet.cursor, { alex }) { cell(it) }
-
-        route(Request(POST, "/cursor").query("cell", "B2"))
-
         assertThat(published, equalTo(emptyList()))
+        assertThat(events.filterIsInstance<CarryRefused>(), equalTo(listOf(CarryRefused(StateName.of("cursor"), alex, null))))
     }
 
     @Test

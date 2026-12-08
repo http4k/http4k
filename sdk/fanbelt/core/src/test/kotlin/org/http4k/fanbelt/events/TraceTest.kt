@@ -114,10 +114,10 @@ class TraceTest {
         Page(acmeWorkspace(infra), layout).connect(Request(GET, "/"))
         scheduler.runUntilIdle()
 
-        val patched = traced<Patched>().map { (tenant, trace) -> trace.also { assertThat(tenant, equalTo(acme)) } }
-        assertThat(patched.map { it.sent }, equalTo(listOf(true, true, false, true)))
-        assertThat(patched.map { it.actor }, equalTo(listOf("ann", "bob", "ann", null)))
-        assertThat(patched.map { it.region }.toSet(), equalTo(setOf(RegionId.of("seats"))))
+        assertThat(
+            traced<Patched>(),
+            equalTo(listOf("ann" to true, "bob" to true, "ann" to false, null to true).map { (actor, sent) -> acme to Patched(RegionId.of("seats"), actor, sent) })
+        )
     }
 
     private inline fun <reified T : Event> traced() =

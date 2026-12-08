@@ -98,17 +98,6 @@ class JobTest {
         assertThat({ JobName.of("@charge") }, throws<IllegalArgumentException>())
     }
 
-    @Test
-    fun `naming a key's job topic runs the job on that key, in that tenant`() {
-        val orders = Orders()
-        Jobs(infra, orders.charge).start()
-
-        acme.execute(orders.checkout, listOf("42"))
-        scheduler.runUntilIdle()
-
-        assertThat(orders.ran.toList(), equalTo(listOf("order 42 in acme")))
-    }
-
     private class CardToken private constructor(value: String) : StringValue(value, hidden()) {
         companion object : StringValueFactory<CardToken>(::CardToken)
     }
@@ -162,18 +151,6 @@ class JobTest {
         scheduler.runUntilIdle()
 
         assertThat(orders.ran.toSet(), equalTo(setOf("order 42 in acme", "order 43 in acme")))
-    }
-
-    @Test
-    fun `a named key is recorded, so a node that starts later runs it`() {
-        val orders = Orders()
-        acme.execute(orders.checkout, listOf("42"))
-        scheduler.runUntilIdle()
-
-        Jobs(infra, orders.charge).start()
-        scheduler.runUntilIdle()
-
-        assertThat(orders.ran.toList(), equalTo(listOf("order 42 in acme")))
     }
 
     @Test

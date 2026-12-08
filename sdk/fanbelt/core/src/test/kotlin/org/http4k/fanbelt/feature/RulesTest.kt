@@ -128,25 +128,13 @@ class RulesTest {
     private fun rooms(vararg rooms: Room) = rooms.forEach { scope.execute(Rooms.create, "ann", it) }
 
     @Test
-    fun `an operation runs with what its rule found`() {
-        rooms(Room(RowId.of("kitchen"), setOf("ann")))
+    fun `an operation runs with what its rule found, or ends in the rule's refusal`() {
+        rooms(Room(RowId.of("kitchen"), setOf("ann")), Room(RowId.of("cellar"), setOf("ann"), locked = true))
 
         assertThat((scope.execute(Rooms.knock, "ann", "kitchen") as Changes).result, equalTo("ann knocked on kitchen"))
-    }
-
-    @Test
-    fun `something you can't know about is hidden, whether it's missing or not yours`() {
-        rooms(Room(RowId.of("kitchen"), setOf("ann")))
-
         assertThat(scope.execute(Rooms.knock, "bob", "kitchen"), equalTo(Hidden))
         assertThat(scope.execute(Rooms.knock, "bob", "nowhere"), equalTo(Hidden))
-    }
-
-    @Test
-    fun `something you can see but can't do is denied`() {
-        rooms(Room(RowId.of("kitchen"), setOf("ann"), locked = true))
-
-        assertThat(scope.execute(Rooms.knock, "ann", "kitchen"), equalTo(Denied))
+        assertThat(scope.execute(Rooms.knock, "ann", "cellar"), equalTo(Denied))
     }
 
     @Test
@@ -249,7 +237,7 @@ class RulesTest {
     @Test
     fun `over http, hidden is a 404 and denied is a 403`() {
         rooms(Room(RowId.of("kitchen"), setOf("ann"), locked = true))
-        val knock = Workspace(companies(infra, TenantId.of("acme")), "/{team}").execute(Rooms.knock, { request: Request -> request.header("who")!! }) { "kitchen" }
+        val knock = Workspace(infra, "/{team}").execute(Rooms.knock, { request: Request -> request.header("who")!! }) { "kitchen" }
         val app = routes("/{team}" bind POST to knock)
 
         assertThat(app(Request(POST, "/acme").header("who", "bob")).status, equalTo(NOT_FOUND))

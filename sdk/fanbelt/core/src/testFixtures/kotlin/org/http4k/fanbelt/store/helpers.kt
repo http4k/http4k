@@ -70,6 +70,6 @@ fun DocumentStorage.recordTenant(tenant: TenantId) = write { it.tenantTable().in
 /**
  * A new tenant that exists.
  */
-fun DocumentStorage.newTenant(name: String = "t") = TenantId.of("$name-${System.nanoTime()}").also(::recordTenant)
+fun DocumentStorage.newTenant() = TenantId.of("t-${System.nanoTime()}").also(::recordTenant)
 
 object PagingJson : ConfigurableMoshi(standardConfig().value(Stamp).value(Moment).value(Hushed).value(RowId).value(TenantId).value(Topic).done())

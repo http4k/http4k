@@ -19,8 +19,9 @@ import org.http4k.fanbelt.feature.Operation
 import org.http4k.fanbelt.feature.Outcome
 import org.http4k.fanbelt.feature.ReadRefused
 import org.http4k.fanbelt.feature.Refusal
+import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.feature.Rule
-import org.http4k.fanbelt.feature.refusal
+import org.http4k.fanbelt.feature.status
 import org.http4k.fanbelt.http.Guard
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.input.Feedback
@@ -103,11 +104,8 @@ class Workspace(
                 val scope = scope(request)
                 when (val access = scope.read(rule, parsed)) {
                     is Allowed -> respond(access.found, parsed.actor, parsed.key)
-
-                    else -> {
-                        if (access is Refusal) scope.events(ReadRefused(rule.name, parsed.actor, parsed.key.reported(), access))
-                        Response(access.refusal() ?: FORBIDDEN)
-                    }
+                    is Rejected -> Response(FORBIDDEN)
+                    is Refusal -> Response(access.status).also { scope.events(ReadRefused(rule.name, parsed.actor, parsed.key.reported(), access)) }
                 }
             }
         }

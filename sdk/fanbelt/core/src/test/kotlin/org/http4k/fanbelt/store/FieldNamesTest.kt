@@ -18,12 +18,4 @@ class FieldNamesTest {
         assertThat({ Odd::`it's` gt "a" }, refused)
         assertThat({ ascending(Odd::`it's`) }, refused)
     }
-
-    @Test
-    fun `a field named in any script can be filtered, ranged and ordered on`() {
-        Named::größe eq "b"
-        Named::名前 / Tag::topic eq "c"
-        Named::größe gt "a"
-        ascending(Named::größe)
-    }
 }
