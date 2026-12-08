@@ -18,10 +18,10 @@ import org.http4k.fanbelt.feature.Allowed
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.infrastructure.FanbeltSettings.FANBELT_REDRAW_LIMIT
+import org.http4k.fanbelt.infrastructure.RedrawLimit
 import org.http4k.fanbelt.infrastructure.VirtualThreadScheduler
 import org.http4k.fanbelt.state.DerivedState
 import org.http4k.fanbelt.state.StateName
-import org.http4k.fanbelt.tenancy.RedrawLimit
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.template.ViewModel
 import org.junit.jupiter.api.Test

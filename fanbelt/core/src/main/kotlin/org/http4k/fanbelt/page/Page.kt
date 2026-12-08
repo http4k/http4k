@@ -19,6 +19,7 @@ import org.http4k.fanbelt.input.PAINTED
 import org.http4k.fanbelt.input.SignalsJson
 import org.http4k.fanbelt.input.SignalsJson.datastarModel
 import org.http4k.fanbelt.state.reading
+import org.http4k.fanbelt.tenancy.Existing
 import org.http4k.fanbelt.tenancy.Scope
 import org.http4k.fanbelt.tenancy.Workspace
 import org.http4k.format.asDatastarSignal
@@ -88,7 +89,7 @@ private class LivePage<Actor, Key, Found>(
         )
         val leave = { outbox.leave(admission.leaving) }
         connection.own(admission.open(leave))
-        connection.own(workspace.whileExists(scope, leave))
+        connection.own(Existence(scope, Existing.tenant, leave))
         sse.send(SseMessage.Retry(Duration.ofMillis(500L + runtime.random.nextInt(4500))))
         if (painted.isNotEmpty()) sse.sendPatchSignals(SignalsJson.asDatastarSignal(mapOf(PAINTED to null)))
         layout.regions.forEach { region ->

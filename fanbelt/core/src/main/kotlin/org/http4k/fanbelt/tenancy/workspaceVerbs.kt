@@ -4,11 +4,16 @@ import dev.forkhandles.values.Value
 import org.http4k.core.HttpHandler
 import org.http4k.core.Request
 import org.http4k.core.Response
+import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Operation
+import org.http4k.fanbelt.feature.Outcome
+import org.http4k.fanbelt.feature.Refusal
+import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.feature.Rule
-import org.http4k.fanbelt.feature.resets
+import org.http4k.fanbelt.feature.status
 import org.http4k.fanbelt.input.ErrorSignals
 import org.http4k.fanbelt.input.Feedback
+import org.http4k.fanbelt.input.SignalsJson
 import org.http4k.fanbelt.input.SignalsJson.datastarModel
 import org.http4k.fanbelt.state.PresenceState
 import org.http4k.fanbelt.store.Directory
@@ -137,3 +142,16 @@ fun <Member : Value<Primitive>, Primitive : Any, Carried : Value<*>> Workspace.c
     actor: (Request) -> Member,
     value: (Request) -> Carried,
 ): HttpHandler = carry(presence, actor, { }, value)
+
+@PublishedApi
+internal inline fun <reified Signals : Any> resets(reset: Set<KProperty1<Signals, *>>): Map<String, Any?> {
+    val defaults = SignalsJson.asA<Signals>("{}")
+    return reset.associate { it.name to it.get(defaults) }
+}
+
+@PublishedApi
+internal fun <Result : Any> Outcome<Result>.respond(request: Request, feedback: Feedback<Result>, reset: Map<String, Any?>): Response = when (this) {
+    is Changes -> feedback.accepted(request, result, reset)
+    is Rejected -> feedback.rejected(request, this)
+    is Refusal -> Response(status)
+}

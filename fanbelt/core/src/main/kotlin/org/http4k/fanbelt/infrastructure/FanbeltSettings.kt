@@ -1,7 +1,6 @@
 package org.http4k.fanbelt.infrastructure
 
 import org.http4k.config.EnvironmentKey
-import org.http4k.fanbelt.tenancy.RedrawLimit
 import org.http4k.lens.duration
 import org.http4k.lens.of
 import org.http4k.lens.value

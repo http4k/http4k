@@ -5,6 +5,7 @@ import com.natpryce.hamkrest.equalTo
 import org.http4k.fanbelt.bus.ChannelName
 import org.http4k.fanbelt.bus.Interest
 import org.http4k.fanbelt.bus.Topic
+import org.http4k.fanbelt.infrastructure.RedrawLimit
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.page.RegionId
 import org.http4k.fanbelt.presence.ConnectionId
@@ -12,7 +13,6 @@ import org.http4k.fanbelt.presence.PresenceMember
 import org.http4k.fanbelt.state.StateName
 import org.http4k.fanbelt.store.Cursor
 import org.http4k.fanbelt.store.TableName
-import org.http4k.fanbelt.tenancy.RedrawLimit
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.format.ConfigurableMoshi
 import org.http4k.format.standardConfig

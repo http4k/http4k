@@ -3,19 +3,9 @@ package org.http4k.fanbelt.state
 import dev.forkhandles.values.Value
 import dev.forkhandles.values.ValueFactory
 import dev.forkhandles.values.parseOrNull
-import org.http4k.core.HttpHandler
-import org.http4k.core.Request
-import org.http4k.core.Response
-import org.http4k.core.Status.Companion.BAD_REQUEST
-import org.http4k.core.Status.Companion.NOT_FOUND
-import org.http4k.core.Status.Companion.NO_CONTENT
 import org.http4k.fanbelt.bus.Subscription
-import org.http4k.fanbelt.events.reported
-import org.http4k.fanbelt.input.lensOrNull
-import org.http4k.fanbelt.presence.CarryRefused
 import org.http4k.fanbelt.presence.PresenceMember
 import org.http4k.fanbelt.tenancy.Scope
-import org.http4k.fanbelt.tenancy.Workspace
 
 /**
  * Who's present, with the value each carries.
@@ -40,28 +30,6 @@ class PresenceState<Key : Any, Member : Value<Primitive>, Primitive : Any, Carri
 
     internal fun carry(scope: Scope, actor: Member, key: Key, value: Carried) =
         scope.presence.set(topic(key), member(actor), checkNotNull(carrying).show(value))
-
-    internal fun carry(
-        workspace: Workspace,
-        actor: (Request) -> Member,
-        key: (Request) -> Key,
-        value: (Request) -> Carried
-    ): HttpHandler = { request ->
-        when (val parsed = lensOrNull { Triple(actor(request), key(request), value(request)) }) {
-            null -> Response(BAD_REQUEST)
-
-            else -> {
-                val (actor, key, value) = parsed
-                val scope = workspace.scope(request)
-                if (carry(scope, actor, key, value)) {
-                    Response(NO_CONTENT)
-                } else {
-                    scope.events(CarryRefused(name, actor, key.reported()))
-                    Response(NOT_FOUND)
-                }
-            }
-        }
-    }
 
     private fun topic(key: Key) = topic(name, show(key))
 

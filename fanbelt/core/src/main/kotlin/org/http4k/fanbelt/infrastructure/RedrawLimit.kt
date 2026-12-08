@@ -1,4 +1,4 @@
-package org.http4k.fanbelt.tenancy
+package org.http4k.fanbelt.infrastructure
 
 import dev.forkhandles.values.IntValue
 import dev.forkhandles.values.IntValueFactory

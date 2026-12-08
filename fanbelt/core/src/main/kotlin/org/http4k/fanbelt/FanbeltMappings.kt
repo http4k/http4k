@@ -9,6 +9,7 @@ import org.http4k.fanbelt.feature.Hidden
 import org.http4k.fanbelt.feature.OperationName
 import org.http4k.fanbelt.feature.Refusal
 import org.http4k.fanbelt.feature.VisitName
+import org.http4k.fanbelt.infrastructure.RedrawLimit
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.job.JobName
 import org.http4k.fanbelt.page.RegionId
@@ -17,7 +18,6 @@ import org.http4k.fanbelt.presence.PresenceMember
 import org.http4k.fanbelt.state.StateName
 import org.http4k.fanbelt.store.Cursor
 import org.http4k.fanbelt.store.TableName
-import org.http4k.fanbelt.tenancy.RedrawLimit
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.format.AutoMappingConfiguration
 import org.http4k.format.ObjectsByNameAdapter

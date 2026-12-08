@@ -1,13 +1,8 @@
 package org.http4k.fanbelt.feature
 
-import org.http4k.core.Request
-import org.http4k.core.Response
 import org.http4k.fanbelt.events.reported
-import org.http4k.fanbelt.input.Feedback
-import org.http4k.fanbelt.input.SignalsJson
 import org.http4k.fanbelt.state.StateName
 import org.http4k.fanbelt.state.Tracker
-import kotlin.reflect.KProperty1
 
 /**
  * An action declared on a feature, run in one write transaction.
@@ -17,19 +12,6 @@ class Operation<Actor, Input, Result : Any> internal constructor(
     internal val key: (Input) -> Any?,
     internal val decide: (Tracker, Actor, Input) -> Outcome<Result>,
 )
-
-@PublishedApi
-internal inline fun <reified Signals : Any> resets(reset: Set<KProperty1<Signals, *>>): Map<String, Any?> {
-    val defaults = SignalsJson.asA<Signals>("{}")
-    return reset.associate { it.name to it.get(defaults) }
-}
-
-@PublishedApi
-internal fun <Result : Any> Outcome<Result>.respond(request: Request, feedback: Feedback<Result>, reset: Map<String, Any?>): Response = when (this) {
-    is Changes -> feedback.accepted(request, result, reset)
-    is Rejected -> feedback.rejected(request, this)
-    is Refusal -> Response(status)
-}
 
 internal fun <Actor : Any, Key : Any, Found> Rule<Actor, Key, Found>.found(tracker: Tracker, actorKey: ActorKey<Actor, Key>): Found =
     when (val access = read(tracker, actorKey)) {
