@@ -71,6 +71,8 @@ private class Decorated(private val base: AppRuntime, override val events: Event
     override fun close() = base.close()
 }
 
+internal const val INSTRUMENTATION_NAME = "org.http4k.fanbelt"
+
 internal fun AppRuntime.at(at: Instant, task: () -> Unit): Subscription {
     val now = clock.instant()
     return scheduler.schedule(Duration.between(now, maxOf(at, now)), task)

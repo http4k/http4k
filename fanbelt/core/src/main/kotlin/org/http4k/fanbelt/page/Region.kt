@@ -1,10 +1,13 @@
 package org.http4k.fanbelt.page
 
+import io.opentelemetry.api.common.AttributeKey.stringKey
+import io.opentelemetry.api.common.Attributes
 import org.http4k.core.Request
 import org.http4k.events.Events
 import org.http4k.fanbelt.bus.Subscription
 import org.http4k.fanbelt.events.Redrawn
 import org.http4k.fanbelt.events.reported
+import org.http4k.fanbelt.infrastructure.INSTRUMENTATION_NAME
 import org.http4k.fanbelt.input.lensOrNull
 import org.http4k.fanbelt.state.State
 import org.http4k.fanbelt.state.StateContext
@@ -14,6 +17,8 @@ import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.security.Sha256
 import org.http4k.template.TemplateRenderer
 import org.http4k.template.ViewModel
+import java.time.Duration
+import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -94,21 +99,32 @@ class Region<in Actor, Key : Any, Model>(
 
         val viewers: Viewers<@UnsafeVariance Actor, Model> = Viewers()
 
+        private val clock = scope.runtime.clock
+
+        private val redraws = scope.runtime.openTelemetry.meterProvider.get(INSTRUMENTATION_NAME)
+            .histogramBuilder("fanbelt.redraw.duration").setDescription("Duration of region redraws.").setUnit("s").build()
+
         val trace = Trace(scope, { presence -> scope.redraw({ events(RedrawWaited(id, it)) }) { scope.snapshot(presence) { ctx -> ctx.read(state, key) } } }, ::refresh)
 
         fun refresh(): Unit = lock.withLock {
             if (!viewers.watched) return
+            val start = clock.instant()
             runCatching { trace.read() }
                 .onFailure { failure ->
                     events(RedrawFailed(id, failure))
                     viewers.unavailable(unavailable)
+                    timed(start, "failed")
                 }
                 .onSuccess { current ->
                     val changed = viewers.differs(current)
                     events(Redrawn(id, key.reported(), changed))
                     if (changed) viewers.show(current, ::present)
+                    timed(start, if (changed) "changed" else "unchanged")
                 }
         }
+
+        private fun timed(start: Instant, redraw: String) =
+            redraws.record(Duration.between(start, clock.instant()).toNanos() / 1e9, Attributes.of(REGION, id.value, REDRAW, redraw))
 
         fun present(current: Model): (Actor) -> Rendered {
             val rendered = mutableMapOf<ViewModel, Result<Rendered>>()
@@ -136,3 +152,6 @@ internal class Rendered(val html: String) {
 internal fun digest(html: String): String = Sha256.hash(html).take(16)
 
 internal class FirstPaint(val absent: Boolean, val html: () -> String)
+
+private val REGION = stringKey("fanbelt.region")
+private val REDRAW = stringKey("fanbelt.redraw")

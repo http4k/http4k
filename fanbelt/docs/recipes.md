@@ -251,6 +251,7 @@ val app = App(AppRuntime(openTelemetry = openTelemetrySdk)) { AppInfra(it, Redis
 - **Build the infra from the same runtime,** so the events of operations and storage carry the trace too.
 - **Tests:** `TestRuntime` uses `OpenTelemetry.noop()`. To check spans, build an `AppRuntime` with an in-memory SDK and the test's scheduler, as the [sl4k example](../examples/sl4k)'s `ChatApp` does.
 - **Each job** runs in the trace of the request that named it, in a span `job <name>`, on whichever node runs it. Its events and outbound calls are in that span. A job named again before it runs takes the latest request's trace.
+- **Each redraw** is timed in `fanbelt.redraw.duration`, by `fanbelt.region` and by `fanbelt.redraw`: `changed`, `unchanged` or `failed`. The time includes any wait for a redraw slot.
 - **Gotcha:** redraws run on the scheduler, so their events carry no trace.
 
 ## Browser-only UI state

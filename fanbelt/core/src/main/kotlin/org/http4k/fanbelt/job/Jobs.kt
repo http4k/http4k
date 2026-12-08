@@ -7,6 +7,7 @@ import org.http4k.fanbelt.bus.SubscriberFailed
 import org.http4k.fanbelt.bus.Subscription
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.infrastructure.AppInfra
+import org.http4k.fanbelt.infrastructure.INSTRUMENTATION_NAME
 import org.http4k.fanbelt.infrastructure.Lifecycle
 import org.http4k.fanbelt.infrastructure.at
 import org.http4k.fanbelt.store.TableName
@@ -107,7 +108,5 @@ class Jobs(private val infra: AppInfra, vararg jobs: Job<*>) : Lifecycle {
 }
 
 private val RETRY = Duration.ofSeconds(1)
-
-private const val INSTRUMENTATION_NAME = "org.http4k.fanbelt"
 
 private fun Tenants.jobTables() = JobTables(globalTables().jobs())
