@@ -3,8 +3,11 @@ package org.http4k.fanbelt
 import dev.forkhandles.values.NonBlankStringValueFactory
 import dev.forkhandles.values.StringValue
 import io.opentelemetry.api.trace.Span
+import io.opentelemetry.api.trace.SpanId
+import io.opentelemetry.api.trace.TraceId
 import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
+import io.opentelemetry.sdk.trace.IdGenerator
 import io.opentelemetry.sdk.trace.SdkTracerProvider
 import io.opentelemetry.sdk.trace.data.SpanData
 import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor
@@ -14,6 +17,7 @@ import org.http4k.events.MetadataEvent
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.bus.Transport
 import org.http4k.fanbelt.infrastructure.AppRuntime
+import java.util.Random
 import java.util.concurrent.CopyOnWriteArrayList
 
 class Who private constructor(value: String) : StringValue(value) {
@@ -30,13 +34,18 @@ class Cell private constructor(value: String) : StringValue(value) {
 fun recordingBareEvents(into: MutableList<Event>): Events = { into += if (it is MetadataEvent) it.event else it }
 
 /**
- * An OpenTelemetry that keeps every finished span.
+ * An OpenTelemetry that keeps every finished span. Its ids come from a seeded random, so they are the same on every run.
  */
-class Tracing {
+class Tracing(random: Random = Random(0)) {
     private val exporter = InMemorySpanExporter.create()
 
+    private val ids = object : IdGenerator {
+        override fun generateSpanId() = SpanId.fromLong(random.nextLong())
+        override fun generateTraceId() = TraceId.fromLongs(random.nextLong(), random.nextLong())
+    }
+
     val openTelemetry: OpenTelemetrySdk = OpenTelemetrySdk.builder()
-        .setTracerProvider(SdkTracerProvider.builder().addSpanProcessor(SimpleSpanProcessor.create(exporter)).build())
+        .setTracerProvider(SdkTracerProvider.builder().setIdGenerator(ids).addSpanProcessor(SimpleSpanProcessor.create(exporter)).build())
         .build()
 
     val finished: List<SpanData> get() = exporter.finishedSpanItems

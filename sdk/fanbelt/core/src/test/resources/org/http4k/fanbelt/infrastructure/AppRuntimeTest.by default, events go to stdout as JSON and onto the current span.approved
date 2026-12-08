@@ -1,0 +1,14 @@
+{
+  "event": {
+    "note": "hello"
+  },
+  "metadata": {
+    "timestamp": "1970-01-01T00:00:00Z",
+    "name": "Noted",
+    "traces": {
+      "traceId": "3d93cb799b3970bea32dc9f64f1df03a",
+      "spanId": "bb20b45fd4d95138",
+      "samplingDecision": "1"
+    }
+  }
+}

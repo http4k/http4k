@@ -11,12 +11,16 @@ import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.state.DerivedState
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
-import org.http4k.sse.SseMessage
 import org.http4k.template.ViewModel
+import org.http4k.testing.ApprovalTest
+import org.http4k.testing.Approver
+import org.http4k.testing.assertApproved
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 
+@ExtendWith(ApprovalTest::class)
 class FirstConnectTest {
     private data class Shown(val id: String, val value: String) : ViewModel
     private data class Shell(val signals: String) : ViewModel
@@ -36,37 +40,27 @@ class FirstConnectTest {
 
     private fun paintedSignals() = page.http(Request(GET, "/")).bodyString()
 
-    private fun connect(signals: String?): List<SseMessage.Event> {
+    private fun connect(signals: String?): String {
         val stream = page.connect(if (signals == null) Request(GET, "/") else Request(GET, "/").query("datastar", signals))
         scheduler.runUntilIdle()
-        return stream.events
+        return stream.received.joinToString("")
     }
 
-    private fun List<SseMessage.Event>.patched() = filter { it.event == "datastar-patch-elements" }.map { it.data.substringAfter("elements ").trim() }
-
-    private fun List<SseMessage.Event>.cleared() = any { it.event == "datastar-patch-signals" && it.data.contains("\"fanbeltPainted\":null") }
-
     @Test
-    fun `a first connect after the page sends only what changed since it was painted, and clears what the page knew`() {
+    fun `a first connect after the page sends only what changed since it was painted, and clears what the page knew`(approver: Approver) {
         val signals = paintedSignals()
         values["b"] = "b2"
 
-        val received = connect(signals)
-
-        assertThat(received.patched(), equalTo(listOf("""<p id="b">b2</p>""")))
-        assertThat(received.cleared(), equalTo(true))
+        approver.assertApproved(connect(signals))
     }
 
     @Test
-    fun `a connect without the page's digests, such as a reconnect, gets every region`() {
-        val received = connect(null)
-
-        assertThat(received.patched(), equalTo(listOf("""<p id="a">a1</p>""", """<p id="b">b1</p>""")))
-        assertThat(received.cleared(), equalTo(false))
+    fun `a connect without the page's digests, such as a reconnect, gets every region`(approver: Approver) {
+        approver.assertApproved(connect(null))
     }
 
     @Test
     fun `digests that don't parse are ignored`() {
-        assertThat(connect("not json").patched().size, equalTo(2))
+        assertThat(connect("not json"), equalTo(connect(null)))
     }
 }

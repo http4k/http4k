@@ -3,6 +3,7 @@ package org.http4k.fanbelt.infrastructure
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import io.opentelemetry.api.trace.SpanKind.CLIENT
+import org.http4k.core.ContentType.Companion.APPLICATION_JSON
 import org.http4k.core.Filter
 import org.http4k.core.HttpHandler
 import org.http4k.core.Method.GET
@@ -14,11 +15,19 @@ import org.http4k.events.Event
 import org.http4k.events.MetadataEvent
 import org.http4k.fanbelt.Tracing
 import org.http4k.filter.ZipkinTraces
+import org.http4k.testing.Approver
+import org.http4k.testing.JsonApprovalTest
+import org.http4k.testing.assertApproved
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
+import java.time.Clock
 import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset.UTC
 
+@ExtendWith(JsonApprovalTest::class)
 class AppRuntimeTest {
     private val echoesTrace: HttpHandler = { Response(OK).body(it.header("trace").orEmpty()) }
 
@@ -39,20 +48,20 @@ class AppRuntimeTest {
     }
 
     @Test
-    fun `by default, events go to stdout as JSON and onto the current span`() {
+    fun `by default, events go to stdout as JSON and onto the current span`(approver: Approver) {
         val tracing = Tracing()
         val stdout = ByteArrayOutputStream()
         val original = System.out
         System.setOut(PrintStream(stdout, true))
         try {
-            val runtime = AppRuntime(openTelemetry = tracing.openTelemetry)
+            val runtime = AppRuntime(clock = Clock.fixed(Instant.EPOCH, UTC), openTelemetry = tracing.openTelemetry)
             tracing.inRequest { runtime.events(Noted("hello")) }
         } finally {
             System.setOut(original)
         }
 
         assertThat(tracing.finished.single().events.map { it.name }, equalTo(listOf("Noted")))
-        assertThat(stdout.toString().contains(""""note":"hello""""), equalTo(true))
+        approver.assertApproved(stdout.toString(), APPLICATION_JSON)
     }
 
     @Test
