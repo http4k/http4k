@@ -6,6 +6,7 @@ import com.natpryce.hamkrest.throws
 import dev.forkhandles.values.Maskers.hidden
 import dev.forkhandles.values.StringValue
 import dev.forkhandles.values.StringValueFactory
+import dev.forkhandles.values.Value
 import org.http4k.events.Event
 import org.http4k.events.MetadataEvent
 import org.http4k.fanbelt.bus.SubscriberFailed
@@ -20,8 +21,10 @@ import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.store.Cursor
 import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.GlobalTables
+import org.http4k.fanbelt.store.Identified
 import org.http4k.fanbelt.store.Order
 import org.http4k.fanbelt.store.Table
+import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.store.Where
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
@@ -34,6 +37,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.reflect.KClass
 
 class JobTest {
     class OrderId private constructor(value: String) : StringValue(value) {
@@ -323,12 +327,17 @@ class JobTest {
                 work(object : Tenants by tenants {
                     override fun globalTables(): GlobalTables = tenants.globalTables().let { global ->
                         object : GlobalTables by global {
-                            override fun jobs() = global.jobs().let { rows ->
-                                object : Table<Topic, JobRow> by rows {
-                                    override fun page(where: Where<JobRow>, order: Order<JobRow>, after: Cursor?, limit: Int?) =
-                                        rows.page(where, order, after, limit).also { searched.incrementAndGet() }
+                            override fun <ID : Value<*>, T : Identified<ID>> invoke(name: TableName, type: KClass<T>, owner: (ID) -> TenantId) =
+                                global(name, type, owner).let { rows ->
+                                    if (name != Jobs.TABLE) {
+                                        rows
+                                    } else {
+                                        object : Table<ID, T> by rows {
+                                            override fun page(where: Where<T>, order: Order<T>, after: Cursor?, limit: Int?) =
+                                                rows.page(where, order, after, limit).also { searched.incrementAndGet() }
+                                        }
+                                    }
                                 }
-                            }
                         }
                     }
                 })

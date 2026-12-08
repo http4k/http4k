@@ -2,12 +2,20 @@ package org.http4k.fanbelt.job
 
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.store.Cursor
+import org.http4k.fanbelt.store.GlobalTables
 import org.http4k.fanbelt.store.Identified
 import org.http4k.fanbelt.store.Rows
 import org.http4k.fanbelt.store.Table
 import org.http4k.fanbelt.tenancy.TenantId
 
 data class JobRow(override val id: Topic, val named: Int = 1, val trace: JobTrace? = null) : Identified<Topic>
+
+/**
+ * The rows of every tenant's owed job keys, in `fanbelt_jobs`.
+ */
+fun GlobalTables.jobs(): Table<Topic, JobRow> = this(Jobs.TABLE, JobRow::class) { JobTopic.placed(it.value).first }
+
+internal fun GlobalTables.jobLedger() = JobLedger(jobs())
 
 /**
  * The job keys every tenant still owes. Each row is keyed by its topic placed in its tenant, `@job/tenant/key`, so the topic names the tenant.

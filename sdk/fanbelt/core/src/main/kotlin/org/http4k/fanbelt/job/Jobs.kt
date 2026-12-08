@@ -102,4 +102,4 @@ class Jobs(private val infra: AppInfra, vararg jobs: Job<*>) : Lifecycle {
 
 private val RETRY = Duration.ofSeconds(1)
 
-private fun Tenants.jobLedger() = JobLedger(globalTables().jobs())
+private fun Tenants.jobLedger() = globalTables().jobLedger()

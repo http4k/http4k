@@ -8,6 +8,7 @@ import com.natpryce.hamkrest.throws
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.job.JobRow
 import org.http4k.fanbelt.job.JobTrace
+import org.http4k.fanbelt.job.jobs
 import org.http4k.fanbelt.tenancy.Tenant
 import org.http4k.fanbelt.tenancy.TenantId
 import org.junit.jupiter.api.Test
