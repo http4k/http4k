@@ -171,5 +171,5 @@ internal fun Tables.tenants() = this(Tenants.TABLE, Tenant::class)
  * The tenant's row, read inside it: null once the tenant is deleted.
  */
 internal object Existing : Feature<Table<TenantId, Tenant>, Unit>(Tables::tenants) {
-    val tenant by state { tenants -> tenants.first() }
+    val tenant by state { it.first() }
 }
