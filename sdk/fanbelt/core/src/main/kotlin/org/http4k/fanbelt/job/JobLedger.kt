@@ -12,7 +12,7 @@ data class JobRow(override val id: Topic, val named: Int = 1, val trace: JobTrac
 /**
  * The job keys every tenant still owes. Each row is keyed by its topic placed in its tenant, `@job/tenant/key`, so the topic names the tenant.
  */
-internal class JobTables(private val rows: Table<Topic, JobRow>) {
+internal class JobLedger(private val rows: Table<Topic, JobRow>) {
     fun record(tenant: TenantId, topics: Set<Topic>, trace: JobTrace?) = topics
         .filterIsInstance<JobTopic>()
         .map(tenant::invoke)

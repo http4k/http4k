@@ -61,7 +61,7 @@ class Jobs(private val infra: AppInfra, vararg jobs: Job<*>) : Lifecycle {
         infra.runtime.scheduler.execute { runCatching(block).onFailure { infra.runtime.events(SubscriberFailed(it)) } }
 
     private fun wakeRecorded() =
-        generateSequence(infra.storage.read { it.jobTables().recorded(null) }) { page -> page.next?.let { next -> infra.storage.read { it.jobTables().recorded(next) } } }
+        generateSequence(infra.storage.read { it.jobLedger().recorded(null) }) { page -> page.next?.let { next -> infra.storage.read { it.jobLedger().recorded(next) } } }
             .forEach { it.items.forEach(::wake) }
 
     private fun wake(placed: Topic) {
@@ -80,7 +80,7 @@ class Jobs(private val infra: AppInfra, vararg jobs: Job<*>) : Lifecycle {
     }
 
     private fun traced(job: Job<*>, tenant: TenantId, topic: JobTopic, attempt: () -> Boolean): Boolean {
-        val trace = infra.storage.read { it.jobTables().trace(tenant(topic)) }
+        val trace = infra.storage.read { it.jobLedger().trace(tenant(topic)) }
         return infra.runtime.span(
             "job ${job.name}",
             trace?.parent() ?: Context.root(),
@@ -92,9 +92,9 @@ class Jobs(private val infra: AppInfra, vararg jobs: Job<*>) : Lifecycle {
 
     private fun runUntilDone(job: Job<*>, tenant: TenantId, topic: JobTopic): Boolean {
         while (!closed) {
-            val named = infra.storage.read { it.jobTables().named(tenant(topic)) } ?: return true
+            val named = infra.storage.read { it.jobLedger().named(tenant(topic)) } ?: return true
             if (!job.runIn(infra.scope(tenant), topic)) return false
-            if (infra.storage.write { it.jobTables().done(tenant(topic), named) }) return true
+            if (infra.storage.write { it.jobLedger().done(tenant(topic), named) }) return true
         }
         return true
     }
@@ -102,4 +102,4 @@ class Jobs(private val infra: AppInfra, vararg jobs: Job<*>) : Lifecycle {
 
 private val RETRY = Duration.ofSeconds(1)
 
-private fun Tenants.jobTables() = JobTables(globalTables().jobs())
+private fun Tenants.jobLedger() = JobLedger(globalTables().jobs())
