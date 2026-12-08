@@ -7,9 +7,9 @@ import org.http4k.fanbelt.bus.SubscriberFailed
 import org.http4k.fanbelt.bus.Subscription
 import org.http4k.fanbelt.bus.Topic
 import org.http4k.fanbelt.infrastructure.AppInfra
-import org.http4k.fanbelt.infrastructure.INSTRUMENTATION_NAME
 import org.http4k.fanbelt.infrastructure.Lifecycle
 import org.http4k.fanbelt.infrastructure.at
+import org.http4k.fanbelt.infrastructure.span
 import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.tenancy.TenantId
@@ -81,20 +81,13 @@ class Jobs(private val infra: AppInfra, vararg jobs: Job<*>) : Lifecycle {
 
     private fun traced(job: Job<*>, tenant: TenantId, topic: JobTopic, attempt: () -> Boolean): Boolean {
         val trace = infra.storage.read { it.jobTables().trace(tenant(topic)) }
-        val span = infra.runtime.openTelemetry.getTracer(INSTRUMENTATION_NAME).spanBuilder("job ${job.name}")
-            .setParent(trace?.parent() ?: Context.root())
-            .setAttribute("fanbelt.tenant", tenant.value)
-            .setAttribute("fanbelt.job", job.name.value)
-            .setAttribute("fanbelt.topic", topic.value)
-            .startSpan()
-        return try {
-            span.makeCurrent().use { attempt() }.also { settled -> span.setStatus(if (settled) OK else ERROR) }
-        } catch (failure: Throwable) {
-            span.recordException(failure).setStatus(ERROR)
-            throw failure
-        } finally {
-            span.end()
-        }
+        return infra.runtime.span(
+            "job ${job.name}",
+            trace?.parent() ?: Context.root(),
+            "fanbelt.tenant" to tenant.value,
+            "fanbelt.job" to job.name.value,
+            "fanbelt.topic" to topic.value,
+        ) { span -> attempt().also { settled -> span.setStatus(if (settled) OK else ERROR) } }
     }
 
     private fun runUntilDone(job: Job<*>, tenant: TenantId, topic: JobTopic): Boolean {
