@@ -719,7 +719,7 @@ bob #seats @nyc              ---------------------●------------------</code></
       POST /charge                                    ████████████
       operation paid  changes                                     ████</code></pre>
   <ul class="points">
-    <li>Each request is a span, counted and timed. Each operation and read in it is a span of its own.</li>
+    <li>Each request is a span, counted and timed. Each operation, read and presence call in it is a span of its own.</li>
     <li>A job runs in the trace of the operation that named it, on whichever node takes it, even after a restart.</li>
     <li>Events go to stdout as JSON and onto the span they were raised in.</li>
     <li>Each redraw is timed by region, and by whether it changed anything.</li>

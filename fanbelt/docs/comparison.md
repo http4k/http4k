@@ -59,7 +59,7 @@ Documents are Fanbelt's weakest fit for existing company data. They're filtered 
 | Background work | `jobs()`: an outbox, claims, backoff, a dead letter | a `job` per key, recorded by the operation that names it, locked to one node and retried every second; giving up is the app's |
 | Webhooks, idempotency | `webhook(…)`, `idem.once(…)` | a recipe: input from another system |
 | Flags, circuit breakers | built in | not in the library: http4k's resilience filters, or a state |
-| Observability | tracing, a canonical log line, health checks, a live admin dashboard | OpenTelemetry by default: spans for each request, operation, read and job, request and redraw metrics, and events on their span; typed failure and recovery events, and marble diagrams of each change; health checks are the app's |
+| Observability | tracing, a canonical log line, health checks, a live admin dashboard | OpenTelemetry by default: spans for each request, operation, read, presence call and job, request and redraw metrics, and events on their span; typed failure and recovery events, and marble diagrams of each change; health checks are the app's |
 | Dev experience | live reload, an error overlay, a region highlighter | none; tests are the feedback loop |
 | Scaffolding | `orion new`, generators, a linter | none; the examples share one layout to copy |
 | UI patterns | toasts, modals, comboboxes, inline editing, presence avatars | none; each example writes its own |

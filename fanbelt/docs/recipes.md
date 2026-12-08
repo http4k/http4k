@@ -253,7 +253,8 @@ val app = App(AppRuntime(openTelemetry = openTelemetrySdk)) { AppInfra(it, Redis
 - **Tests:** `TestRuntime` uses `OpenTelemetry.noop()`. To check spans, build an `AppRuntime` with an in-memory SDK and the test's scheduler, as the [sl4k example](../examples/sl4k)'s `ChatApp` does.
 - **Each operation** runs in a span `operation <name>`, inside the request or job that runs it, with `fanbelt.tenant`, `fanbelt.operation` and `fanbelt.outcome`: `changes`, `rejected`, `denied` or `hidden`. Its events are in that span.
 - **Each read** runs in a span: `read <state>` for `scope.read`, with `fanbelt.tenant` and `fanbelt.state`, and `read` for a page's first paint or a `reading` block, which reads all its states in one span. A rule's read adds `fanbelt.access`: `allowed`, `rejected`, `denied` or `hidden`.
-- **Fanbelt makes its own spans only inside a span:** an operation or read with no current span runs untraced, so the scheduler's redraws add no traces.
+- **Each presence join and carry** runs in a span `presence join <name>` or `presence carry <name>`, with `fanbelt.tenant` and `fanbelt.presence`. A carry adds `fanbelt.present`, which is `false` when the member wasn't there to carry it.
+- **Fanbelt makes its own spans only inside a span:** an operation, read or presence call with no current span runs untraced, so the scheduler's redraws add no traces.
 - **Each job** runs in a span `job <name>`, under the operation that named it, on whichever node runs it. Its events, reads, operations and outbound calls are in that span. A job named again before it runs takes the latest operation's trace.
 - **Each redraw** is timed in `fanbelt.redraw.duration`, by `fanbelt.region` and by `fanbelt.redraw`: `changed`, `unchanged` or `failed`. The time includes any wait for a redraw slot.
 - **Gotcha:** redraws run on the scheduler, so their events carry no trace.

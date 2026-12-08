@@ -3,7 +3,9 @@ package org.http4k.fanbelt.state
 import dev.forkhandles.values.Value
 import dev.forkhandles.values.ValueFactory
 import dev.forkhandles.values.parseOrNull
+import io.opentelemetry.api.trace.Span
 import org.http4k.fanbelt.bus.Subscription
+import org.http4k.fanbelt.infrastructure.childSpan
 import org.http4k.fanbelt.presence.PresenceMember
 import org.http4k.fanbelt.tenancy.Scope
 
@@ -25,11 +27,16 @@ class PresenceState<Key : Any, Member : Value<Primitive>, Primitive : Any, Carri
         }.toMap()
     }
 
-    internal fun join(scope: Scope, actor: Member, key: Key): Subscription =
+    internal fun join(scope: Scope, actor: Member, key: Key): Subscription = traced(scope, "join") {
         scope.presence.join(topic(key), member(actor))
+    }
 
-    internal fun carry(scope: Scope, actor: Member, key: Key, value: Carried) =
-        scope.presence.set(topic(key), member(actor), checkNotNull(carrying).show(value))
+    internal fun carry(scope: Scope, actor: Member, key: Key, value: Carried) = traced(scope, "carry") { span ->
+        scope.presence.set(topic(key), member(actor), checkNotNull(carrying).show(value)).also { span.setAttribute("fanbelt.present", it) }
+    }
+
+    private fun <T> traced(scope: Scope, verb: String, block: (Span) -> T) =
+        scope.runtime.childSpan("presence $verb $name", "fanbelt.tenant" to scope.tenant.value, "fanbelt.presence" to name.value, block = block)
 
     private fun topic(key: Key) = topic(name, show(key))
 

@@ -406,7 +406,7 @@ Mix and match the parts. For storage in SQL, pick the backend for the library yo
 - **`main` picks the technology and the starting data;** `App` creates none, so tests start empty.
 - **Gotcha:** every part with background work (the infra, your workers) goes in the `Node`, which starts and stops them. A part left out fails on first use.
 - **Jobs run in the `Node`:** `Node(app, infra, Jobs(infra, orders.charge))`. See [Jobs](#jobs).
-- **The `Node` traces and meters each request** with `runtime.openTelemetry`, outside every filter of the app's. Inside a request or a job, each operation and each read is a span of its own. See [OpenTelemetry](recipes.md#opentelemetry).
+- **The `Node` traces and meters each request** with `runtime.openTelemetry`, outside every filter of the app's. Inside a request or a job, each operation, read and presence call is a span of its own. See [OpenTelemetry](recipes.md#opentelemetry).
 
 ## Testing
 

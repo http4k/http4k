@@ -2,6 +2,8 @@ package org.http4k.fanbelt.state
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
+import dev.forkhandles.values.NonBlankStringValueFactory
+import dev.forkhandles.values.StringValue
 import io.opentelemetry.api.common.AttributeKey.stringKey
 import io.opentelemetry.api.trace.Span
 import io.opentelemetry.sdk.OpenTelemetrySdk
@@ -21,8 +23,13 @@ import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.junit.jupiter.api.Test
 
 class ReadTracingTest {
+    private class Who private constructor(value: String) : StringValue(value) {
+        companion object : NonBlankStringValueFactory<Who>(::Who)
+    }
+
     private object Notes : Feature<Unit, String>({}) {
         val count by state { _ -> 3 }
+        val here by presence(Who)
         val pinboard by rule { _, reader -> if (reader == "sam") Allowed("pinned") else Denied }
     }
 
@@ -56,6 +63,16 @@ class ReadTracingTest {
             spans.finishedSpanItems.filter { it.name == "read pinboard" }.map { it.attributes.get(stringKey("fanbelt.access")) },
             equalTo(listOf("allowed", "denied"))
         )
+    }
+
+    @Test
+    fun `reading a presence runs in a span named for it`() {
+        acme.join(Notes.here, Who.of("ann"))
+
+        inRequest { acme.read(Notes.here) }
+
+        val read = spans.finishedSpanItems.single { it.name == "read here" }
+        assertThat(read.attributes.get(stringKey("fanbelt.state")), equalTo("here"))
     }
 
     @Test
