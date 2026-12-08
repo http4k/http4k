@@ -3,9 +3,6 @@ package org.http4k.fanbelt.feature
 import org.http4k.core.Request
 import org.http4k.core.Response
 import org.http4k.fanbelt.events.reported
-import org.http4k.fanbelt.feature.Denied
-import org.http4k.fanbelt.feature.Hidden
-import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.input.Feedback
 import org.http4k.fanbelt.input.SignalsJson
 import org.http4k.fanbelt.state.StateName

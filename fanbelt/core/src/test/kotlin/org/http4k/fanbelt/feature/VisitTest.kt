@@ -7,8 +7,6 @@ import dev.forkhandles.values.StringValue
 import org.http4k.events.Event
 import org.http4k.events.MetadataEvent
 import org.http4k.fanbelt.bus.Subscription
-import org.http4k.fanbelt.feature.Denied
-import org.http4k.fanbelt.feature.Hidden
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.page.Admitted
@@ -16,7 +14,6 @@ import org.http4k.fanbelt.state.StateName
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.junit.jupiter.api.Test
-import java.time.Instant
 
 class VisitTest {
     private class Who private constructor(value: String) : StringValue(value) {

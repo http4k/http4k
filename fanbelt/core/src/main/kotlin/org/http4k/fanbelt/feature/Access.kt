@@ -2,12 +2,7 @@ package org.http4k.fanbelt.feature
 
 import org.http4k.core.Status
 import org.http4k.core.Status.Companion.FORBIDDEN
-import org.http4k.fanbelt.feature.Denied
-import org.http4k.fanbelt.feature.Hidden
-import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.state.State
-
-data class ActorKey<Actor : Any, Key : Any>(val actor: Actor, val key: Key)
 
 /**
  * A rule's answer: Allowed with what it found, or a refusal.
