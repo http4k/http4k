@@ -9,6 +9,7 @@ import org.http4k.core.Response
 import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Status.Companion.OK
 import org.http4k.core.Uri
+import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
@@ -70,5 +71,16 @@ class WorkspaceTest {
     @Test
     fun `a request's tenant root is built from the template too`() {
         assertThat(http(Request(GET, "/lists/acme/home")).bodyString(), equalTo("/lists/acme/"))
+    }
+
+    @Test
+    fun `the workspace creates and deletes tenants on its infra, and lists them across every tenant`() {
+        val globex = TenantId.of("globex")
+
+        assertThat(workspace.create(PlainTenancy.create, globex) is Changes<*>, equalTo(true))
+        assertThat(workspace.directory { it.page().items.map(Tenant::id) }, equalTo(listOf(TenantId.of("acme"), globex)))
+
+        assertThat(workspace.delete(PlainTenancy.delete, globex), equalTo(Changes.of(emptySet(), Unit)))
+        assertThat(workspace.directory { it.page().items.map(Tenant::id) }, equalTo(listOf(TenantId.of("acme"))))
     }
 }

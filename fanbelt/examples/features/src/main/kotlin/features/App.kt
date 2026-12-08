@@ -61,7 +61,7 @@ fun App(
 
     val machines = workspace.routes(poly(BuildsWebhook(workspace, builds, ciToken)))
 
-    val home = poly(EnsureViewer(runtime.random).then(HomeRoutes(infra, workspace, renderer)))
+    val home = poly(EnsureViewer(runtime.random).then(HomeRoutes(workspace, renderer)))
 
     val app = PolyFilters.Compression(ContentEncoding.Brotli())
         .then(PolyFilters.ReportTransaction(runtime.events))

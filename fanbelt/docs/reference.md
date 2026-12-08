@@ -35,7 +35,7 @@ Every call follows one rule, so a call you haven't seen can be guessed.
 | `ctx` | a derived state's or rule's block | `read` |
 | `scope` | a job, a visit, `onConnect`, a webhook | `read`, `execute`, `join`, `carry`, `open` |
 | `workspace` | a route: returns an `HttpHandler` | `read` (a rule), `execute` (an operation), `carry` (a presence) |
-| `infra` | `main`, or a route that lists tenants | `read` (across every tenant) |
+| `workspace` | inside a route that creates or lists tenants | `create`, `delete` (a tenancy's creation or deletion), `directory` (across every tenant) |
 | `tenant` | a test | `read`, `execute`, `given`, `join`, `carry`, `open` |
 
 - **The actor comes before the key,** in calls, declarations and lambdas alike: `scope.join(watching, fan, show)`, `presence(Members, Keys)`, `rule { ctx, actor, key -> }`, a region's view `{ model, actor, key -> }`.
@@ -345,6 +345,7 @@ val theatres = Theatres(boxOffice)
 theatres.open(infra, demo, Actor.System, Opening(mapOf(title to layout)))
 theatres.close(infra, demo, Actor.System)
 val workspace = Workspace(infra, "/theatres/{theatre}")
+workspace.create(theatres.open, id, Actor.System, opening)   // in a route
 ```
 
 - **A tenant exists while its `Tenant` row does.** Fanbelt keeps the row, with the tenant's id and when it was created, in the `fanbelt_tenants` table. Every row of the tenant's belongs to it: in SQL, each document table and `fanbelt_jobs` refer to it (see [Schema](#schema)).
@@ -353,7 +354,8 @@ val workspace = Workspace(infra, "/theatres/{theatre}")
 - **`by creating { domain, actor, input -> … }` creates the tenant, then runs the block in it, as the actor,** to write the tenant's first rows. The block answers as an operation does, so it can name topics and jobs, which run in the new tenant. `theatres.open(infra, tenant, actor, input)` gives the new `Tenant`. If the block or its rule refuses, the tenant isn't created. A tenant that exists already is `Rejected` on the field `tenant`.
 - **`by deleting { domain, actor -> … }` runs the block in the tenant, as the actor,** and answers `Allowed(Unit)` or refuses. If it allows, Fanbelt deletes the tenant's row in the same transaction, and with it every row and recorded job the tenant has. It names no topics or jobs. `theatres.close(infra, tenant, actor)` gives `Unit`. A tenant that doesn't exist is `Rejected` on the field `tenant`. Presence expires on its own.
 - **`PlainTenancy` creates and deletes whenever asked:** `PlainTenancy.create(infra, id)` and `PlainTenancy.delete(infra, id)`.
-- **`infra.read { tenants -> … }`** pages through the tenants that exist, across every tenant: `infra.read { it.page(after = after, limit = 20) }` gives them oldest first. See [Listing tenants](#listing-tenants) for the app's own facts.
+- **A route creates and deletes through the workspace,** which runs them on its infra: `workspace.create(theatres.open, id, actor, input)` and `workspace.delete(theatres.close, id, actor)`, with the same forms for no actor or input. `main` holds the infra, so it calls the tenancy directly.
+- **`workspace.directory { tenants -> … }`** pages through the tenants that exist, across every tenant: `workspace.directory { it.page(after = after, limit = 20) }` gives them oldest first. See [Listing tenants](#listing-tenants) for the app's own facts.
 - **The tenant is the template's one path variable.** For subdomain or token tenancy, pass both functions: `Workspace(infra, template, tenant = { request -> … }, root = { tenant -> Uri })`.
 - **`workspace.routes(…)` answers 404** for a tenant that doesn't exist, for pages, routes and streams alike. It reads the tenant's row on every request.
 - **An operation that writes in a tenant that doesn't exist is `Hidden`,** and writes nothing. That is what a request gets when a delete wins the race with it.
@@ -375,12 +377,12 @@ tables.theatre.insert(Theatre(tables.tenant, opening.name, opening.city))
 tables.theatre.update(tables.tenant) { it.copy(name = name) }
 
 // across every tenant
-infra.read(THEATRES, Theatre::class) { it.page(Theatre::city eq london, after = after, limit = 20) }
+workspace.directory(THEATRES, Theatre::class) { it.page(Theatre::city eq london, after = after, limit = 20) }
 ```
 
-- **`infra.read(name, type) { directory -> … }` reads a table keyed by `TenantId`,** so each tenant has at most one row in it.
+- **`workspace.directory(name, type) { directory -> … }` reads a table keyed by `TenantId`,** so each tenant has at most one row in it.
 - **A directory only pages,** with the same `where`, order and cursor as a table. A change goes through an operation in its tenant, so open pages show it.
-- **A tenant with no row isn't listed.** `infra.read { … }` lists every tenant.
+- **A tenant with no row isn't listed.** `workspace.directory { … }` lists every tenant.
 - **`directory.sql { connection -> … }`** gives the read's JDBC connection, on SQL storage only, for a query a page can't express. It is bound to no tenant, so a query sees every tenant's rows. The read is read-only.
 
 ## Wiring: `App`

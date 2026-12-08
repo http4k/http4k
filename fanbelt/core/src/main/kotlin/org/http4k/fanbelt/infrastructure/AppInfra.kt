@@ -52,12 +52,12 @@ class AppInfra(
     /**
      * Reads the tenants, across every tenant.
      */
-    fun <R> read(block: (Directory<Tenant>) -> R): R = read(Tenants.TABLE, Tenant::class, block)
+    internal fun <R> read(block: (Directory<Tenant>) -> R): R = read(Tenants.TABLE, Tenant::class, block)
 
     /**
      * Reads one of the app's tables keyed by tenant, across every tenant.
      */
-    fun <T : Identified<TenantId>, R> read(name: TableName, type: KClass<T>, block: (Directory<T>) -> R): R =
+    internal fun <T : Identified<TenantId>, R> read(name: TableName, type: KClass<T>, block: (Directory<T>) -> R): R =
         storage.read { tenants -> tenants.globalTables().let { global -> block(Directory(global(name, type) { it }, global)) } }
 
     internal fun exists(tenant: TenantId) = storage.read { it.globalTables().tenants().get(tenant) } != null

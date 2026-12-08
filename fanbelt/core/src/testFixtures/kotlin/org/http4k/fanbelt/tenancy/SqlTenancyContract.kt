@@ -7,7 +7,6 @@ import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.feature.Hidden
 import org.http4k.fanbelt.feature.Rejected
-import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.input.FieldName
 import org.http4k.fanbelt.store.Note
 import org.http4k.fanbelt.store.RowId
@@ -29,7 +28,7 @@ abstract class SqlTenancyContract : TenancyContract() {
 
         PlainTenancy.create(infra, acme)
         assertThat(infra.scope(acme).execute(Ledger.enter, Unit, "first"), equalTo(Changes.of(emptySet(), Unit)))
-        assertThat(infra.entries(acme), equalTo(listOf("first")))
+        assertThat(workspace.entries(acme), equalTo(listOf("first")))
     }
 
     @Test
@@ -39,7 +38,7 @@ abstract class SqlTenancyContract : TenancyContract() {
         assertThat(infra.scope(acme).execute(Ledger.refused, Unit, "refused"), equalTo(Rejected(FieldName.of("entry"), "Not today")))
         assertThat({ infra.scope(acme).execute(Ledger.failing, Unit, "failed") }, throws<IllegalStateException>())
 
-        assertThat(infra.entries(acme), equalTo(emptyList()))
+        assertThat(workspace.entries(acme), equalTo(emptyList()))
         assertThat(infra.scope(acme).read(boxOffice.shows), equalTo(emptyList()))
     }
 
@@ -50,8 +49,8 @@ abstract class SqlTenancyContract : TenancyContract() {
 
         PlainTenancy.delete(infra, acme)
 
-        assertThat(infra.entries(acme), equalTo(emptyList()))
-        assertThat(infra.entries(globex), equalTo(listOf("kept")))
+        assertThat(workspace.entries(acme), equalTo(emptyList()))
+        assertThat(workspace.entries(globex), equalTo(listOf("kept")))
     }
 
     @Test
@@ -59,7 +58,7 @@ abstract class SqlTenancyContract : TenancyContract() {
         tenancy.open(infra, acme, "ann", Opening("Midnight Owls", "London"))
         tenancy.open(infra, globex, "ann", Opening("Hamlet", "Paris"))
 
-        val counted = infra.read(theatres, Theatre::class) { directory ->
+        val counted = workspace.directory(theatres, Theatre::class) { directory ->
             directory.sql { connection ->
                 connection.prepareStatement("SELECT COUNT(*) FROM theatres WHERE tenant IN (?, ?)").use { query ->
                     query.setString(1, acme.value)
@@ -71,7 +70,7 @@ abstract class SqlTenancyContract : TenancyContract() {
         assertThat(counted, equalTo(2))
 
         assertThat({
-            infra.read(theatres, Theatre::class) { directory ->
+            workspace.directory(theatres, Theatre::class) { directory ->
                 directory.sql { connection ->
                     connection.prepareStatement("DELETE FROM theatres WHERE tenant = ?").use { it.setString(1, acme.value); it.executeUpdate() }
                 }
@@ -110,7 +109,7 @@ private object Ledger : Feature<Tables, Unit>({ it }) {
     }
 }
 
-private fun AppInfra.entries(tenant: TenantId) = read { directory ->
+private fun Workspace.entries(tenant: TenantId) = directory { directory ->
     directory.sql { connection ->
         connection.prepareStatement("SELECT entry FROM ledger WHERE tenant = ?").use { query ->
             query.setString(1, tenant.value)

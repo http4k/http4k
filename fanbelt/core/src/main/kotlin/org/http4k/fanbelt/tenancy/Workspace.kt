@@ -16,6 +16,7 @@ import org.http4k.fanbelt.events.reported
 import org.http4k.fanbelt.feature.ActorKey
 import org.http4k.fanbelt.feature.Allowed
 import org.http4k.fanbelt.feature.Operation
+import org.http4k.fanbelt.feature.Outcome
 import org.http4k.fanbelt.feature.ReadRefused
 import org.http4k.fanbelt.feature.Refusal
 import org.http4k.fanbelt.feature.Rule
@@ -29,10 +30,14 @@ import org.http4k.fanbelt.input.SignalsJson.datastarModel
 import org.http4k.fanbelt.input.lensOrNull
 import org.http4k.fanbelt.page.Existence
 import org.http4k.fanbelt.state.PresenceState
+import org.http4k.fanbelt.store.Directory
+import org.http4k.fanbelt.store.Identified
+import org.http4k.fanbelt.store.TableName
 import org.http4k.lens.Path
 import org.http4k.lens.value
 import org.http4k.routing.bind
 import org.http4k.routing.poly
+import kotlin.reflect.KClass
 import kotlin.reflect.KProperty1
 
 /**
@@ -57,6 +62,42 @@ class Workspace(
     fun routes(tenantRoutes: PolyHandler) = poly(template bind knownTenant.then(tenantRoutes))
 
     internal fun scope(request: Request) = infra.scope(tenant(request))
+
+    /**
+     * Creates a tenant on the workspace's infra, with a creation the app's tenancy declares, as the actor.
+     */
+    fun <Actor, Input> create(creation: Creating<Actor, Input>, tenant: TenantId, actor: Actor, input: Input): Outcome<Tenant> =
+        creation(infra, tenant, actor, input)
+
+    /**
+     * Creates a tenant with a creation that has no actor.
+     */
+    fun <Input> create(creation: Creating<Unit, Input>, tenant: TenantId, input: Input) = create(creation, tenant, Unit, input)
+
+    /**
+     * Creates a tenant with a creation that has no actor or input.
+     */
+    fun create(creation: Creating<Unit, Unit>, tenant: TenantId) = create(creation, tenant, Unit, Unit)
+
+    /**
+     * Deletes a tenant on the workspace's infra, with a deletion the app's tenancy declares, as the actor.
+     */
+    fun <Actor> delete(deletion: Deleting<Actor>, tenant: TenantId, actor: Actor): Outcome<Unit> = deletion(infra, tenant, actor)
+
+    /**
+     * Deletes a tenant with a deletion that has no actor.
+     */
+    fun delete(deletion: Deleting<Unit>, tenant: TenantId) = delete(deletion, tenant, Unit)
+
+    /**
+     * Reads the tenants, across every tenant.
+     */
+    fun <R> directory(block: (Directory<Tenant>) -> R): R = infra.read(block)
+
+    /**
+     * Reads one of the app's tables keyed by tenant, across every tenant.
+     */
+    fun <T : Identified<TenantId>, R> directory(name: TableName, type: KClass<T>, block: (Directory<T>) -> R): R = infra.read(name, type, block)
 
     /**
      * The root of the request's tenant.

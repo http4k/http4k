@@ -39,7 +39,7 @@ fun App(runtime: AppRuntime = AppRuntime(), todos: (Tables, Random) -> Todos = :
         "/" bind TodoPage(workspace, todo, renderer),
     )
 
-    val home = poly(HomeRoutes(infra, TodoLists(todo), workspace, renderer))
+    val home = poly(HomeRoutes(workspace, TodoLists(todo), renderer))
 
     val app = PolyFilters.Compression(ContentEncoding.Brotli())
         .then(PolyFilters.ReportTransaction(runtime.events))
