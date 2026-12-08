@@ -8,6 +8,7 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 > **Distribution notice** - from 1 October 2026, Maven Central receives http4k releases approximately quarterly. [maven.http4k.org](https://maven.http4k.org) continues on the normal 1-2 week cadence. Both channels are supported. Background and current status: **[DISTRIBUTION.md](https://www.http4k.org/distribution/)**
 
 ### v6.68.0.0-ee (uncut)
+- **http4k-***: Upgrade versions
 - **http4k-wiretap**, **http4k-ai-a2a-sdk**: [Break] `Intercept.a2a` is in `http4k-wiretap`, in the same package. `http4k-ai-a2a-sdk` does not depend on `http4k-wiretap`. `http4k-wiretap` uses the A2A modules as `implementation` dependencies, so add `http4k-ai-a2a-sdk` or `http4k-ai-a2a-client` to use their types.
 - **http4k-fanbelt**: [New modules!] is a library for creating live, testable multi-user web apps on http4k + Datastar. Support for Redis, Postgres, MySql, JOOQ and Exposed.
 - **http4k-ops-opentelemetry**: `ServerFilters.OpenTelemetrySseMetrics` and `PolyFilters.OpenTelemetryMetrics` added.
