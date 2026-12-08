@@ -7,6 +7,9 @@ import org.http4k.core.Request
 import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
 import org.http4k.fanbelt.tenancy.Workspace
+import org.http4k.fanbelt.tenancy.carry
+import org.http4k.fanbelt.tenancy.execute
+import org.http4k.fanbelt.tenancy.read
 import org.http4k.routing.RoutingHttpHandler
 import org.http4k.routing.bind
 import org.http4k.routing.routes

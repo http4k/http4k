@@ -15,6 +15,7 @@ import org.http4k.fanbelt.acmeWorkspace
 import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.state.StateName
+import org.http4k.fanbelt.tenancy.read
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.lens.Path
 import org.http4k.lens.Query

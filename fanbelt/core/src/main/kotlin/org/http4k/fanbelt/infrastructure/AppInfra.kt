@@ -35,9 +35,6 @@ class AppInfra(
     env: Environment = Environment.EMPTY,
     storage: (AppRuntime) -> DocumentStorage = { InMemoryDocumentStorage() },
 ) : Lifecycle {
-    /**
-     * Built from this runtime, so it reports to the app's events with whatever the app added to them.
-     */
     val storage: DocumentStorage = storage(runtime)
 
     internal val bus = Backplane(transport, runtime, FANBELT_BACKPLANE_HEAL(env))
@@ -49,14 +46,6 @@ class AppInfra(
 
     fun scope(tenant: TenantId) = Scope(tenant, storage, bus, presence, redrawing, runtime)
 
-    /**
-     * Reads the tenants, across every tenant.
-     */
-    internal fun <R> read(block: (Directory<Tenant>) -> R): R = read(Tenants.TABLE, Tenant::class, block)
-
-    /**
-     * Reads one of the app's tables keyed by tenant, across every tenant.
-     */
     internal fun <T : Identified<TenantId>, R> read(name: TableName, type: KClass<T>, block: (Directory<T>) -> R): R =
         storage.read { tenants -> tenants.globalTables().let { global -> block(Directory(global(name, type) { it }, global)) } }
 

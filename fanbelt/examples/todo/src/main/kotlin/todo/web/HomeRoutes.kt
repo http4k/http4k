@@ -18,6 +18,8 @@ import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.store.Cursor
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.Workspace
+import org.http4k.fanbelt.tenancy.create
+import org.http4k.fanbelt.tenancy.directory
 import org.http4k.lens.location
 import org.http4k.routing.RoutingHttpHandler
 import org.http4k.routing.bind

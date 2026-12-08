@@ -66,7 +66,13 @@ fun App(
     val app = PolyFilters.Compression(ContentEncoding.Brotli())
         .then(PolyFilters.ReportTransaction(runtime.events))
         .then(ReportFailures(runtime.events))
-        .then(poly(home, machines, workspace.routes(identified.then(oneSpace))))
+        .then(
+            poly(
+                home,
+                machines,
+                workspace.routes(identified.then(oneSpace))
+            )
+        )
 
     return Node(app, runtime, infra, Jobs(infra, announcements.opened))
 }

@@ -21,6 +21,7 @@ import org.http4k.fanbelt.infrastructure.AppRuntime
 import org.http4k.fanbelt.presence.memory.InMemoryPresenceBackend
 import org.http4k.fanbelt.state.StateName
 import org.http4k.fanbelt.tenancy.TenantId
+import org.http4k.fanbelt.tenancy.carry
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.lens.Query
 import org.http4k.lens.value

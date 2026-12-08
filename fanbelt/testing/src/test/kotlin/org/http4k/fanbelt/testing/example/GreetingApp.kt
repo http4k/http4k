@@ -19,6 +19,8 @@ import org.http4k.fanbelt.page.Region
 import org.http4k.fanbelt.page.Viewing
 import org.http4k.fanbelt.page.bind
 import org.http4k.fanbelt.tenancy.Workspace
+import org.http4k.fanbelt.tenancy.execute
+import org.http4k.fanbelt.tenancy.read
 import org.http4k.lens.Cookies
 import org.http4k.routing.bind
 import org.http4k.routing.poly

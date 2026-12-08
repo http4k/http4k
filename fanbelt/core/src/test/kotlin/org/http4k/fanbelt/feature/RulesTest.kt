@@ -26,6 +26,7 @@ import org.http4k.fanbelt.store.TableName
 import org.http4k.fanbelt.store.invoke
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.tenancy.Workspace
+import org.http4k.fanbelt.tenancy.execute
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.routing.bind
 import org.http4k.routing.routes

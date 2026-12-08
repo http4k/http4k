@@ -21,12 +21,10 @@ import org.http4k.fanbelt.feature.ReadRefused
 import org.http4k.fanbelt.feature.Refusal
 import org.http4k.fanbelt.feature.Rule
 import org.http4k.fanbelt.feature.refusal
-import org.http4k.fanbelt.feature.resets
+import org.http4k.fanbelt.feature.respond
 import org.http4k.fanbelt.http.Guard
 import org.http4k.fanbelt.infrastructure.AppInfra
-import org.http4k.fanbelt.input.ErrorSignals
 import org.http4k.fanbelt.input.Feedback
-import org.http4k.fanbelt.input.SignalsJson.datastarModel
 import org.http4k.fanbelt.input.lensOrNull
 import org.http4k.fanbelt.page.Existence
 import org.http4k.fanbelt.state.PresenceState
@@ -38,7 +36,6 @@ import org.http4k.lens.value
 import org.http4k.routing.bind
 import org.http4k.routing.poly
 import kotlin.reflect.KClass
-import kotlin.reflect.KProperty1
 
 /**
  * Routes each request to its tenant's Scope.
@@ -59,10 +56,6 @@ class Workspace(
         { tenant -> Uri.of(variable.replace(template, tenant.value)).appendToPath("/") },
     )
 
-    fun routes(tenantRoutes: PolyHandler) = poly(template bind knownTenant.then(tenantRoutes))
-
-    internal fun scope(request: Request) = infra.scope(tenant(request))
-
     /**
      * Creates a tenant on the workspace's infra, with a creation the app's tenancy declares, as the actor.
      */
@@ -70,29 +63,9 @@ class Workspace(
         creation(infra, tenant, actor, input)
 
     /**
-     * Creates a tenant with a creation that has no actor.
-     */
-    fun <Input> create(creation: Creating<Unit, Input>, tenant: TenantId, input: Input) = create(creation, tenant, Unit, input)
-
-    /**
-     * Creates a tenant with a creation that has no actor or input.
-     */
-    fun create(creation: Creating<Unit, Unit>, tenant: TenantId) = create(creation, tenant, Unit, Unit)
-
-    /**
      * Deletes a tenant on the workspace's infra, with a deletion the app's tenancy declares, as the actor.
      */
     fun <Actor> delete(deletion: Deleting<Actor>, tenant: TenantId, actor: Actor): Outcome<Unit> = deletion(infra, tenant, actor)
-
-    /**
-     * Deletes a tenant with a deletion that has no actor.
-     */
-    fun delete(deletion: Deleting<Unit>, tenant: TenantId) = delete(deletion, tenant, Unit)
-
-    /**
-     * Reads the tenants, across every tenant.
-     */
-    fun <R> directory(block: (Directory<Tenant>) -> R): R = infra.read(block)
 
     /**
      * Reads one of the app's tables keyed by tenant, across every tenant.
@@ -108,6 +81,10 @@ class Workspace(
      * The root of a tenant.
      */
     fun uri(tenant: TenantId): Uri = root(tenant)
+
+    fun routes(tenantRoutes: PolyHandler) = poly(template bind knownTenant.then(tenantRoutes))
+
+    internal fun scope(request: Request) = infra.scope(tenant(request))
 
     /**
      * For a handler that needs what the rule found, the actor and the key.
@@ -136,98 +113,20 @@ class Workspace(
     }
 
     /**
-     * For a handler that needs what the rule found and the key.
+     * The one handler that runs an operation for a request: every `execute` route builds on it.
      */
-    fun <Actor : Any, Key : Any, Found> read(
-        rule: Rule<Actor, Key, Found>,
-        actor: (Request) -> Actor,
-        key: (Request) -> Key,
-        respond: (Found, Key) -> Response,
-    ): HttpHandler = read(rule, actor, key) { found, _: Actor, key -> respond(found, key) }
-
-    /**
-     * For a rule with no key, and a handler that needs what it found and the actor.
-     */
-    fun <Actor : Any, Found> read(
-        rule: Rule<Actor, Unit, Found>,
-        actor: (Request) -> Actor,
-        respond: (Found, Actor) -> Response,
-    ): HttpHandler = read(rule, actor, { }) { found, actor: Actor, _ -> respond(found, actor) }
-
-    /**
-     * For a rule with no key, and a handler that needs only what it found.
-     */
-    fun <Actor : Any, Found> read(
-        rule: Rule<Actor, Unit, Found>,
-        actor: (Request) -> Actor,
-        respond: (Found) -> Response,
-    ): HttpHandler = read(rule, actor, { }) { found, _: Actor, _ -> respond(found) }
-
-    /**
-     * Input from the request's signals and the key the request gives.
-     */
-    inline fun <Actor, reified Signals : Any, Key, Input, Result : Any> execute(
+    @PublishedApi
+    internal fun <Actor, Input, Result : Any> handle(
         operation: Operation<Actor, Input, Result>,
-        noinline actor: (Request) -> Actor,
-        noinline key: (Request) -> Key,
-        reset: Set<KProperty1<Signals, *>> = emptySet(),
-        feedback: Feedback<Result> = ErrorSignals(),
-        crossinline input: (Signals, Key) -> Input,
-    ): HttpHandler = operation.handler(this, feedback, resets(reset)) { request -> actor(request) to input(request.datastarModel<Signals>(), key(request)) }
-
-    /**
-     * Input from the request's signals alone.
-     */
-    inline fun <Actor, reified Signals : Any, Input, Result : Any> execute(
-        operation: Operation<Actor, Input, Result>,
-        noinline actor: (Request) -> Actor,
-        reset: Set<KProperty1<Signals, *>> = emptySet(),
-        feedback: Feedback<Result> = ErrorSignals(),
-        crossinline input: (Signals) -> Input,
-    ): HttpHandler = operation.handler(this, feedback, resets(reset)) { request -> actor(request) to input(request.datastarModel<Signals>()) }
-
-    /**
-     * Input from the request.
-     */
-    fun <Actor, Input, Result : Any> execute(
-        operation: Operation<Actor, Input, Result>,
-        actor: (Request) -> Actor,
-        feedback: Feedback<Result> = ErrorSignals(),
-        input: (Request) -> Input,
-    ): HttpHandler = operation.handler(this, feedback, emptyMap()) { request -> actor(request) to input(request) }
-
-    /**
-     * With no actor; input from the request's signals and the key the request gives.
-     */
-    @JvmName("executeWithNoActor")
-    inline fun <reified Signals : Any, Key, Input, Result : Any> execute(
-        operation: Operation<Unit, Input, Result>,
-        noinline key: (Request) -> Key,
-        reset: Set<KProperty1<Signals, *>> = emptySet(),
-        feedback: Feedback<Result> = ErrorSignals(),
-        crossinline input: (Signals, Key) -> Input,
-    ): HttpHandler = execute(operation, { _: Request -> }, key, reset, feedback, input)
-
-    /**
-     * With no actor; input from the request's signals alone.
-     */
-    @JvmName("executeWithNoActorOrKey")
-    inline fun <reified Signals : Any, Input, Result : Any> execute(
-        operation: Operation<Unit, Input, Result>,
-        reset: Set<KProperty1<Signals, *>> = emptySet(),
-        feedback: Feedback<Result> = ErrorSignals(),
-        crossinline input: (Signals) -> Input,
-    ): HttpHandler = execute(operation, { _: Request -> }, reset, feedback, input)
-
-    /**
-     * With no actor; input from the request.
-     */
-    @JvmName("executeWithNoActorFromRequest")
-    fun <Input, Result : Any> execute(
-        operation: Operation<Unit, Input, Result>,
-        feedback: Feedback<Result> = ErrorSignals(),
-        input: (Request) -> Input,
-    ): HttpHandler = execute(operation, { _: Request -> }, feedback, input)
+        feedback: Feedback<Result>,
+        resets: Map<String, Any?>,
+        parse: (Request) -> Pair<Actor, Input>,
+    ): HttpHandler = { request ->
+        when (val parsed = lensOrNull { parse(request) }) {
+            null -> Response(BAD_REQUEST)
+            else -> scope(request).execute(operation, parsed.first, parsed.second).respond(request, feedback, resets)
+        }
+    }
 
     /**
      * Carries a value in a presence under the key.
@@ -238,15 +137,6 @@ class Workspace(
         key: (Request) -> Key,
         value: (Request) -> Carried,
     ): HttpHandler = presence.carry(this, actor, key, value)
-
-    /**
-     * Carries a value in a presence with no key.
-     */
-    fun <Member : Value<Primitive>, Primitive : Any, Carried : Value<*>> carry(
-        presence: PresenceState<Unit, Member, Primitive, Carried>,
-        actor: (Request) -> Member,
-        value: (Request) -> Carried,
-    ): HttpHandler = carry(presence, actor, { }, value)
 
     internal fun whileExists(scope: Scope, gone: () -> Unit): Subscription = Existence(scope, Existing.tenant, gone)
 

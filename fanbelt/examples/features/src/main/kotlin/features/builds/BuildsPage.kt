@@ -9,6 +9,7 @@ import org.http4k.fanbelt.page.Page
 import org.http4k.fanbelt.page.PageShell
 import org.http4k.fanbelt.page.Region
 import org.http4k.fanbelt.tenancy.Workspace
+import org.http4k.fanbelt.tenancy.execute
 import org.http4k.filter.ServerFilters
 import org.http4k.filter.ServerFilters.CatchLensFailure
 import org.http4k.routing.bind

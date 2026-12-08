@@ -1,19 +1,15 @@
 package org.http4k.fanbelt.feature
 
-import org.http4k.core.HttpHandler
 import org.http4k.core.Request
 import org.http4k.core.Response
-import org.http4k.core.Status.Companion.BAD_REQUEST
 import org.http4k.fanbelt.events.reported
 import org.http4k.fanbelt.feature.Denied
 import org.http4k.fanbelt.feature.Hidden
 import org.http4k.fanbelt.feature.Rejected
 import org.http4k.fanbelt.input.Feedback
 import org.http4k.fanbelt.input.SignalsJson
-import org.http4k.fanbelt.input.lensOrNull
 import org.http4k.fanbelt.state.StateName
 import org.http4k.fanbelt.state.Tracker
-import org.http4k.fanbelt.tenancy.Workspace
 import kotlin.reflect.KProperty1
 
 /**
@@ -23,16 +19,7 @@ class Operation<Actor, Input, Result : Any> internal constructor(
     internal val name: OperationName,
     internal val key: (Input) -> Any?,
     internal val decide: (Tracker, Actor, Input) -> Outcome<Result>,
-) {
-
-    @PublishedApi
-    internal fun handler(workspace: Workspace, feedback: Feedback<Result>, resets: Map<String, Any?>, parse: (Request) -> Pair<Actor, Input>): HttpHandler = { request ->
-        when (val parsed = lensOrNull { parse(request) }) {
-            null -> Response(BAD_REQUEST)
-            else -> workspace.scope(request).execute(this, parsed.first, parsed.second).respond(request, feedback, resets)
-        }
-    }
-}
+)
 
 @PublishedApi
 internal inline fun <reified Signals : Any> resets(reset: Set<KProperty1<Signals, *>>): Map<String, Any?> {
