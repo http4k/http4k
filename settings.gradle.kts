@@ -22,7 +22,7 @@ rootDir.walkTopDown()
             .replace(File.separatorChar, '/')
             .removePrefix("core/") // remove core ecosystem modules as they have no prefix to add
             .removePrefix("pro/") // remove pro ecosystem modules as they have no prefix to add
-            .removePrefix("sdk/") // remove sdk ecosystem modules as they have no prefix to add
+            .removePrefix("product/") // remove product ecosystem modules as they have no prefix to add
             .replace('/', '-')
         val moduleName = module.takeIf { it.contains("connect") }?.removeSuffix("-client")
             ?: module.takeIf { it.contains("fanbelt") }?.removeSuffix("-core")
