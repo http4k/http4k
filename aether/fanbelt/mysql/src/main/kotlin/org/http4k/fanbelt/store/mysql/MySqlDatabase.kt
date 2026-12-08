@@ -1,5 +1,6 @@
 package org.http4k.fanbelt.store.mysql
 
+import dev.forkhandles.tx.RetryPolicy
 import org.http4k.events.Events
 import org.http4k.fanbelt.store.Isolation.ReadCommitted
 import org.http4k.fanbelt.store.Isolation.RepeatableRead
@@ -10,9 +11,9 @@ import java.sql.Connection
 import java.sql.SQLException
 
 /**
- * MySQL, with each tenant's writes run one at a time. Create its tables with [MySqlSchema], including [MySqlSchema.locks].
+ * MySQL, with each tenant's writes run one at a time, and a refused transaction run again as [retryPolicy] allows. Create its tables with [MySqlSchema], including [MySqlSchema.locks].
  */
-class MySqlDatabase : SqlDatabase {
+class MySqlDatabase(override val retryPolicy: RetryPolicy = SqlDatabase.RETRY) : SqlDatabase {
     override val writeIsolation = ReadCommitted
     override val readIsolation = RepeatableRead
     override val documents = MySqlDocumentSql

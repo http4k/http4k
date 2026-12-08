@@ -1,6 +1,5 @@
 package org.http4k.fanbelt.store.exposed
 
-import dev.forkhandles.tx.RetryPolicy
 import dev.forkhandles.tx.Transactor
 import org.http4k.events.Events
 import org.http4k.fanbelt.store.Among
@@ -64,13 +63,12 @@ fun ExposedDocumentStorage(
     json: AutoMarshallingJson<*>,
     database: SqlDatabase,
     events: Events,
-    retryPolicy: RetryPolicy = SqlDatabase.RETRY,
 ): DocumentStorage {
     val dialect = DocumentDialect(database.documents)
     return ExposedStorage(
         locks = database.locks({ db.jdbcConnection() }, events),
-        writes = ExposedTransactor(db, json, retryPolicy, database, dialect, SqlAccess.Write, events),
-        reads = ExposedTransactor(db, json, retryPolicy, database, dialect, SqlAccess.Read, events),
+        writes = ExposedTransactor(db, json, database, dialect, SqlAccess.Write, events),
+        reads = ExposedTransactor(db, json, database, dialect, SqlAccess.Read, events),
     )
 }
 
@@ -84,7 +82,6 @@ private class ExposedStorage(override val locks: Locks, private val writes: Expo
 private class ExposedTransactor(
     private val db: Database,
     private val json: AutoMarshalling,
-    private val retryPolicy: RetryPolicy,
     private val database: SqlDatabase,
     private val dialect: DocumentDialect,
     private val access: SqlAccess,
@@ -105,7 +102,7 @@ private class ExposedTransactor(
     override fun commitTransaction(resource: JdbcTransaction) = resource.commit()
     override fun rollbackTransaction(resource: JdbcTransaction) = resource.rollback()
     override fun canRetry(e: Exception) = e is SQLException && database.retryable(e.sqlState)
-    override fun retryBackoff(attempt: Int) = retryPolicy(attempt)
+    override fun retryBackoff(attempt: Int) = database.retryPolicy(attempt)
 }
 
 private class ExposedTenants(private val tx: JdbcTransaction, private val tenants: SqlTenants) : Tenants by tenants {

@@ -15,9 +15,6 @@ import java.time.Duration
  */
 interface SqlDatabase {
     companion object {
-        /**
-         * How SQL storage retries a transaction the database refused, unless it's given another policy.
-         */
         val RETRY: RetryPolicy = increasingBackoff(Duration.ofMillis(50)).withAdditiveJitter().maxAttempts(5)
     }
 
@@ -61,6 +58,11 @@ interface SqlDatabase {
      * Whether a transaction that failed with this SQL state can run again.
      */
     fun retryable(sqlState: String?): Boolean
+
+    /**
+     * When a transaction that failed with a [retryable] state runs again, and when it gives up.
+     */
+    val retryPolicy: RetryPolicy get() = RETRY
 
     /**
      * Whether an insert failed because its row's tenant doesn't exist.

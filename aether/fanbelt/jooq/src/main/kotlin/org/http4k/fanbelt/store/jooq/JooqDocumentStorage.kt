@@ -1,6 +1,5 @@
 package org.http4k.fanbelt.store.jooq
 
-import dev.forkhandles.tx.RetryPolicy
 import dev.forkhandles.tx.Transactor
 import org.http4k.events.Events
 import org.http4k.fanbelt.store.Among
@@ -39,13 +38,12 @@ fun JooqDocumentStorage(
     json: AutoMarshallingJson<*>,
     database: SqlDatabase,
     events: Events,
-    retryPolicy: RetryPolicy = SqlDatabase.RETRY,
 ): DocumentStorage {
     val dialect = DocumentDialect(database.documents)
     return JooqStorage(
         locks = database.locks(dataSource::getConnection, events),
-        writes = JooqTransactor(dataSource, json, retryPolicy, database, dialect, SqlAccess.Write, events),
-        reads = JooqTransactor(dataSource, json, retryPolicy, database, dialect, SqlAccess.Read, events),
+        writes = JooqTransactor(dataSource, json, database, dialect, SqlAccess.Write, events),
+        reads = JooqTransactor(dataSource, json, database, dialect, SqlAccess.Read, events),
     )
 }
 
@@ -57,7 +55,6 @@ private class JooqStorage(override val locks: Locks, private val writes: JooqTra
 private class JooqTransactor(
     private val dataSource: DataSource,
     private val json: AutoMarshalling,
-    private val retryPolicy: RetryPolicy,
     private val database: SqlDatabase,
     private val dialect: DocumentDialect,
     private val access: SqlAccess,
@@ -87,7 +84,7 @@ private class JooqTransactor(
         else -> false
     }
 
-    override fun retryBackoff(attempt: Int) = retryPolicy(attempt)
+    override fun retryBackoff(attempt: Int) = database.retryPolicy(attempt)
 }
 
 private class Documents(name: TableName) {

@@ -2,11 +2,13 @@ package org.http4k.fanbelt.store
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
+import dev.forkhandles.tx.RetryPolicy
 import org.http4k.fanbelt.tenancy.TenantId
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.sql.Connection
 import java.sql.SQLException
+import java.time.Duration
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit.SECONDS
@@ -66,6 +68,24 @@ abstract class SqlWritesContract(private val sql: SqlTestDatabase) {
         }
 
         assertThat(locked, equalTo(listOf(acme, acme)))
+    }
+
+    @Test
+    fun `a write retries as often as its database's retry policy allows`() {
+        val threeAttempts = object : SqlDatabase by sql.database {
+            override val retryPolicy: RetryPolicy = { attempt -> Duration.ZERO.takeIf { attempt < 3 } }
+        }
+        var attempts = 0
+
+        runCatching {
+            storage(sql.dataSource(), threeAttempts).write {
+                attempts++
+                it.tablesFor(acme)
+                throw SQLException("conflict", "40001")
+            }
+        }
+
+        assertThat(attempts, equalTo(3))
     }
 
     @Test

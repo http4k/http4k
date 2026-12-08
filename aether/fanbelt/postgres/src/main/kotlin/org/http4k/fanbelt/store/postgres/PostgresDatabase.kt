@@ -1,5 +1,6 @@
 package org.http4k.fanbelt.store.postgres
 
+import dev.forkhandles.tx.RetryPolicy
 import org.http4k.events.Events
 import org.http4k.fanbelt.store.Isolation.RepeatableRead
 import org.http4k.fanbelt.store.LockKey
@@ -9,9 +10,12 @@ import java.sql.Connection
 import java.sql.SQLException
 
 /**
- * Postgres, with writes locked by [locking]. Create its tables with [PostgresSchema].
+ * Postgres, with writes locked by [locking], and a refused transaction run again as [retryPolicy] allows. Create its tables with [PostgresSchema].
  */
-class PostgresDatabase(private val locking: WriteLocking = TenantLocking) : SqlDatabase {
+class PostgresDatabase(
+    private val locking: WriteLocking = TenantLocking,
+    override val retryPolicy: RetryPolicy = SqlDatabase.RETRY,
+) : SqlDatabase {
     override val writeIsolation = locking.isolation
     override val readIsolation = RepeatableRead
     override val documents = PostgresDocumentSql
