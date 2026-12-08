@@ -13,10 +13,12 @@ import org.http4k.core.Response
 import org.http4k.core.Status.Companion.FORBIDDEN
 import org.http4k.core.Status.Companion.OK
 import org.http4k.core.cookie.cookie
+import org.http4k.fanbelt.infrastructure.AppInfra
 import org.http4k.fanbelt.infrastructure.Node
 import org.http4k.fanbelt.testing.Colour
 import org.http4k.fanbelt.testing.Shade
 import org.http4k.fanbelt.testing.elementReadsPage
+import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.http4k.playwright.Http4kBrowser
 import org.http4k.routing.bind
 import org.http4k.routing.routes
@@ -36,7 +38,7 @@ class PlaywrightTest : PortBasedTest {
         "/" bind GET to { Response(OK).body(elementReadsPage) },
         "/hidden" bind POST to { if (it.isBob()) Response(FORBIDDEN) else Response(OK) },
     )
-    private val server = Node(PolyHandler(app)).asServer(Jetty(0)).start()
+    private val server = Node(PolyHandler(app), AppInfra(TestRuntime())).asServer(Jetty(0)).start()
     private val playwright = Playwright.create()
     private val browser = Http4kBrowser(playwright.chromium().launch(), server.uri())
 

@@ -47,7 +47,7 @@ fun GreetingApp(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime)
         "/shared" bind GET to workspace.read(GreetingFeature.shareable, person) { greeting -> Response(OK).body(shared(greeting)) },
     )
 
-    return Node(workspace.routes(poly(listOf(actions), "/" bind page)), runtime, infra)
+    return Node(workspace.routes(poly(listOf(actions), "/" bind page)), infra)
 }
 
 fun personCookie(name: PersonName) = Cookie("person", name.value, path = "/")

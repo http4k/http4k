@@ -8,9 +8,11 @@ import org.http4k.core.Request
 import org.http4k.core.cookie.Cookie
 import org.http4k.core.cookie.cookie
 import org.http4k.fanbelt.infrastructure.AppInfra
+import org.http4k.fanbelt.infrastructure.AppRuntime
+import org.http4k.testing.RecordingEvents
+import java.util.Random
 import org.http4k.fanbelt.tenancy.TenantId
 import org.http4k.fanbelt.testing.TestTenant
-import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.testing.toHttpHandler
 import sl4k.domain.ChannelName
@@ -34,13 +36,21 @@ fun TestTenant.bookmarkNamed(title: String) = chat { tables -> tables.bookmarks.
 
 class ChatApp(sites: HttpHandler = fakeSites, openTelemetry: OpenTelemetry = OpenTelemetry.noop()) {
     val scheduler = TestScheduler()
-    private val recording = TestRuntime(scheduler, http = sites)
-    private val infra = AppInfra(recording.traced(openTelemetry))
-    val node = App(recording, openTelemetry) { infra }.apply { start() }
-    val events get() = recording.events.toList()
+    private val recorded = RecordingEvents()
+    private val runtime = AppRuntime(
+        clock = scheduler.clock,
+        random = Random(0),
+        events = recorded,
+        scheduler = scheduler,
+        http = sites,
+        openTelemetry = openTelemetry,
+    )
+    private val infra = AppInfra(runtime)
+    val node = App(runtime) { infra }.apply { start() }
+    val events get() = recorded.toList()
     val http = node.handler.toHttpHandler()
 
-    val tenant = TestTenant(infra, acme).apply { given(Teams(recording).create, Founding(listOf(ChannelName.of("general")))) }
+    val tenant = TestTenant(infra, acme).apply { given(Teams(runtime).create, Founding(listOf(ChannelName.of("general")))) }
 
     fun post(path: String, cookie: Cookie, body: String) = http(datastarPost(path, cookie, body))
 

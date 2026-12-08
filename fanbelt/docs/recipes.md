@@ -238,37 +238,18 @@ Add `AddActingUser` in `runtime.withEvents(…)`, and put `RememberActingUser` o
 
 - **Gotcha:** it only reaches events raised on the request's thread. Redraws, background work and the bus don't carry it.
 
-## Tracing with OpenTelemetry
+## OpenTelemetry
 
-Mark each event with the current trace, and trace each outbound call, in the runtime. Then trace each request at the edge. `App` builds the infra from the traced runtime, so `main` creates tenants through the app's own endpoint. This is from the [sl4k example](../examples/sl4k):
+Every app traces and meters with its runtime's OpenTelemetry. `AppRuntime()` uses `GlobalOpenTelemetry` by default, so an app under the OpenTelemetry Java agent, or one that registers an SDK, needs no wiring. To pass your own:
 
 ```kotlin
-fun AppRuntime.traced(openTelemetry: OpenTelemetry): AppRuntime =
-    withEvents(EventFilters.AddOpenTelemetryTraces().then(events))
-        .withHttp(ClientFilters.OpenTelemetryTracing(openTelemetry).then(http))
-
-fun App(
-    runtime: AppRuntime = AppRuntime(),
-    openTelemetry: OpenTelemetry = GlobalOpenTelemetry.get(),
-    infrastructure: (AppRuntime) -> AppInfra = ::AppInfra,
-): Node {
-    val runtime = runtime.traced(openTelemetry)
-    val infra = infrastructure(runtime)
-    …
-    val app = PolyFilters.OpenTelemetryTracing(openTelemetry)
-        .then(PolyFilters.ReportTransaction(runtime.events))
-        .then(…)
-    return Node(app, runtime, infra, jobs)
-}
-
-// main
-val app = App(AppRuntime()) { AppInfra(it, RedisTransport(redis), RedisPresenceBackend(redis), ENV) }
-app.handler.http!!(foundTeam(TenantId.of("demo"), GENERAL, ChannelName.of("random")))
+val app = App(AppRuntime(openTelemetry = openTelemetrySdk)) { AppInfra(it, RedisTransport(redis), RedisPresenceBackend(redis), ENV) }
 ```
 
-- **Build the infra from the traced runtime,** so the events of operations, redraws and storage are marked too. A test that builds its own infra, to attach a `TestTenant`, traces its runtime first: `App(runtime) { infra }` with `infra = AppInfra(runtime.traced(openTelemetry))`.
-- **Put the tracing filter outermost,** so the request's own event, and every event it raises, is in its trace.
-- **A page stream is one span,** from when the browser connects until the stream closes.
+- **Each request** has a server span, and is counted and timed in `http.server.request.count` and `http.server.request.latency`. A page stream is one span, from when the browser connects until the stream closes.
+- **Each event** carries the trace that is current when it is raised, and **each outbound call** through `runtime.http` has a client span and sends the trace on.
+- **Build the infra from the same runtime,** so the events of operations and storage carry the trace too.
+- **Tests:** `TestRuntime` uses `OpenTelemetry.noop()`. To check spans, build an `AppRuntime` with an in-memory SDK and the test's scheduler, as the [sl4k example](../examples/sl4k)'s `ChatApp` does.
 - **Gotcha:** only events raised on the request's thread carry its trace. Redraws and jobs run on the scheduler, so their events carry none, and a job's outbound call starts a trace of its own.
 
 ## Browser-only UI state

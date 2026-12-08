@@ -2,6 +2,11 @@ package org.http4k.fanbelt.infrastructure
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
+import io.opentelemetry.api.trace.SpanKind.CLIENT
+import io.opentelemetry.sdk.OpenTelemetrySdk
+import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
+import io.opentelemetry.sdk.trace.SdkTracerProvider
+import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor
 import org.http4k.core.Filter
 import org.http4k.core.HttpHandler
 import org.http4k.core.Method.GET
@@ -10,11 +15,34 @@ import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
 import org.http4k.core.then
 import org.http4k.events.Event
+import org.http4k.events.MetadataEvent
+import org.http4k.filter.ZipkinTraces
 import org.junit.jupiter.api.Test
 import java.time.Duration
 
 class AppRuntimeTest {
     private val echoesTrace: HttpHandler = { Response(OK).body(it.header("trace").orEmpty()) }
+
+    @Test
+    fun `events carry the current trace, and each outbound call is traced in it`() {
+        val spans = InMemorySpanExporter.create()
+        val openTelemetry = OpenTelemetrySdk.builder()
+            .setTracerProvider(SdkTracerProvider.builder().addSpanProcessor(SimpleSpanProcessor.create(spans)).build())
+            .build()
+        val recorded = mutableListOf<Event>()
+        val runtime = AppRuntime(http = { Response(OK) }, events = { recorded += it }, openTelemetry = openTelemetry)
+
+        val request = openTelemetry.getTracer("test").spanBuilder("request").startSpan()
+        request.makeCurrent().use {
+            runtime.events(Thing)
+            runtime.http(Request(GET, "/"))
+        }
+        request.end()
+
+        val trace = request.spanContext.traceId
+        assertThat(recorded.map { ((it as MetadataEvent).metadata["traces"] as ZipkinTraces).traceId.value }, equalTo(listOf(trace)))
+        assertThat(spans.finishedSpanItems.filter { it.kind == CLIENT }.map { it.traceId }, equalTo(listOf(trace)))
+    }
 
     @Test
     fun `filtering events keeps the outbound http client`() {

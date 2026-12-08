@@ -46,6 +46,6 @@ fun App(runtime: AppRuntime = AppRuntime(), todos: (Tables, Random) -> Todos = :
         .then(ReportFailures(runtime.events))
         .then(poly(home, workspace.routes(oneList)))
 
-    return Node(app, runtime, infra)
+    return Node(app, infra)
 }
 

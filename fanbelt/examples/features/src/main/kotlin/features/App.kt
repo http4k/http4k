@@ -74,5 +74,5 @@ fun App(
             )
         )
 
-    return Node(app, runtime, infra, Jobs(infra, announcements.opened))
+    return Node(app, infra, Jobs(infra, announcements.opened))
 }

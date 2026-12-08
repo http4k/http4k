@@ -389,7 +389,7 @@ workspace.directory(THEATRES, Theatre::class) { it.page(Theatre::city eq london,
 
 `fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppInfra = ::AppInfra): Node`, as in [guide step 18](guide.md#step-18-the-app).
 
-- **`AppRuntime(clock, random, events, scheduler, http)`** is everything with side effects. `http` is the outbound client every adapter wraps. `withEvents` replaces the events, and `withHttp` replaces the outbound client. Decorate the runtime before you build `AppInfra` from it, so the infra reports through the same events. `scheduler` is a `FanbeltScheduler`: by default `VirtualThreadScheduler()`, which runs each task on a virtual thread of its own, so a task that blocks doesn't hold up the others. Tests pass a `TestRuntime`, whose `TestScheduler` runs work only on `runUntilIdle()` and moves time only on `tick(by)`.
+- **`AppRuntime(clock, random, events, scheduler, http, openTelemetry)`** is everything with side effects. `http` is the outbound client every adapter wraps. `openTelemetry` is `GlobalOpenTelemetry` by default: each event carries the current trace, and each outbound call is traced. See [OpenTelemetry](recipes.md#opentelemetry). `withEvents` replaces the events, and `withHttp` replaces the outbound client. Decorate the runtime before you build `AppInfra` from it, so the infra reports through the same events. `scheduler` is a `FanbeltScheduler`: by default `VirtualThreadScheduler()`, which runs each task on a virtual thread of its own, so a task that blocks doesn't hold up the others. Tests pass a `TestRuntime`, whose `TestScheduler` runs work only on `runUntilIdle()` and moves time only on `tick(by)`.
 - **`AppInfra(runtime, transport, presenceBackend, env) { runtime -> storage }`**, each defaulting to one node in memory. The last argument builds storage from the runtime:
 
 | Part | Choices |
@@ -405,7 +405,8 @@ Mix and match the parts. For storage in SQL, pick the backend for the library yo
 
 - **`main` picks the technology and the starting data;** `App` creates none, so tests start empty.
 - **Gotcha:** every part with background work (the infra, your workers) goes in the `Node`, which starts and stops them. A part left out fails on first use.
-- **Jobs run in the `Node`:** `Node(app, runtime, infra, Jobs(infra, orders.charge))`. See [Jobs](#jobs).
+- **Jobs run in the `Node`:** `Node(app, infra, Jobs(infra, orders.charge))`. See [Jobs](#jobs).
+- **The `Node` traces and meters each request** with `runtime.openTelemetry`, outside every filter of the app's.
 
 ## Testing
 

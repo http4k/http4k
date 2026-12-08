@@ -2,8 +2,20 @@ package org.http4k.fanbelt.infrastructure
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
+import io.opentelemetry.api.trace.SpanKind.SERVER
+import io.opentelemetry.sdk.OpenTelemetrySdk
+import io.opentelemetry.sdk.metrics.SdkMeterProvider
+import io.opentelemetry.sdk.testing.exporter.InMemoryMetricReader
+import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
+import io.opentelemetry.sdk.trace.SdkTracerProvider
+import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor
 import org.http4k.core.HttpHandler
+import org.http4k.core.Method.GET
 import org.http4k.core.PolyHandler
+import org.http4k.core.Request
+import org.http4k.core.Response
+import org.http4k.core.Status.Companion.OK
+import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.http4k.server.Http4kServer
 import org.http4k.server.PolyServerConfig
 import org.http4k.sse.SseHandler
@@ -34,7 +46,7 @@ class NodeTest : PortBasedTest {
 
     @Test
     fun `parts start in order before the server, and close in reverse after it stops`() {
-        val running = Node(PolyHandler(), AutoCloseable { log += "close scheduler" }, part("bus"), part("presence"), part("jobs"))
+        val running = Node(PolyHandler(), AppInfra(TestRuntime()), AutoCloseable { log += "close scheduler" }, part("bus"), part("presence"), part("jobs"))
             .asServer(server)
             .start()
 
@@ -48,8 +60,27 @@ class NodeTest : PortBasedTest {
 
     @Test
     fun `one part failing to close doesn't stop the rest closing`() {
-        Node(PolyHandler(), part("first"), AutoCloseable { error("boom") }, part("last")).close()
+        Node(PolyHandler(), AppInfra(TestRuntime()), part("first"), AutoCloseable { error("boom") }, part("last")).close()
 
         assertThat(log, equalTo(listOf("close last", "close first")))
+    }
+
+    @Test
+    fun `each request is traced and counted with the runtime's OpenTelemetry`() {
+        val spans = InMemorySpanExporter.create()
+        val metrics = InMemoryMetricReader.create()
+        val openTelemetry = OpenTelemetrySdk.builder()
+            .setTracerProvider(SdkTracerProvider.builder().addSpanProcessor(SimpleSpanProcessor.create(spans)).build())
+            .setMeterProvider(SdkMeterProvider.builder().registerMetricReader(metrics).build())
+            .build()
+        val node = Node(PolyHandler({ Response(OK) }), AppInfra(TestRuntime(openTelemetry = openTelemetry)))
+
+        node.handler.http!!(Request(GET, "/"))
+
+        assertThat(spans.finishedSpanItems.map { it.kind }, equalTo(listOf(SERVER)))
+        assertThat(
+            metrics.collectAllMetrics().filter { it.name == "http.server.request.count" }.flatMap { it.longSumData.points }.sumOf { it.value },
+            equalTo(1L)
+        )
     }
 }

@@ -14,6 +14,7 @@ dependencies {
     api(project(":http4k-format-moshi"))
     api(project(":http4k-template-handlebars"))
     api(project(":http4k-web-datastar"))
+    api(project(":http4k-ops-opentelemetry"))
     api(libs.kotshi.api)
 
     ksp(libs.kotshi.compiler)
@@ -24,6 +25,7 @@ dependencies {
     testImplementation(project(":http4k-server-jetty"))
     testImplementation(project(":http4k-fanbelt-testing"))
     testImplementation(testFixtures(project(":http4k-core")))
+    testImplementation(libs.opentelemetry.sdk.testing)
 }
 
 tasks.test {

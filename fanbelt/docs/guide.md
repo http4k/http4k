@@ -662,14 +662,14 @@ fun App(runtime: AppRuntime = AppRuntime(), infrastructure: (AppRuntime) -> AppI
     )
     val app = …   // http4k filters around workspace.routes(identified.then(oneTheatre))
 
-    return Node(app, runtime, infra, Jobs(infra, orders.charge))
+    return Node(app, infra, Jobs(infra, orders.charge))
 }
 ```
 
-- **`AppRuntime`** is everything with side effects: the clock, randomness, the scheduler, the events sink and outbound HTTP. Tests pass a `TestRuntime`.
+- **`AppRuntime`** is everything with side effects: the clock, randomness, the scheduler, the events sink, outbound HTTP and OpenTelemetry. Tests pass a `TestRuntime`.
 - **`AppInfra`** is storage, the bus and presence, shared by every feature; each defaults to in memory.
 - **`workspace.routes(…)`** mounts a theatre's pages and routes under `/theatres/{theatre}`. `Theatres(boxOffice)` is the app's tenancy: `theatres.open(infra, …)` creates a theatre and runs in it to add its shows, and a delete removes the theatre and every row of its. `App` creates none.
-- **`Node`** is the handler, plus everything with background work (the bus, presence, `Jobs`), in start order. `node.asServer(…).start()` starts them, then serves; `stop()` reverses it.
+- **`Node`** is the handler, traced and metered with the runtime's OpenTelemetry, plus everything with background work (the bus, presence, `Jobs`), in start order. `node.asServer(…).start()` starts them, then serves; `stop()` reverses it.
 - **The wrapping is yours.** Compression, an event per request, the viewer cookie, auth and health checks are ordinary http4k filters around it.
 
 `main` picks the runtime, the infrastructure and the starting data: here, storage in memory with one theatre, and a fake payment provider over HTTP. It creates the theatre through the app's tenancy, on the infra it gives to `App`, once the node has started. Tests pass test ones.
