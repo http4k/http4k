@@ -33,8 +33,8 @@ Every call follows one rule, so a call you haven't seen can be guessed.
 | Context | Where | Verbs |
 |---|---|---|
 | `ctx` | a derived state's or rule's block | `read` |
-| `scope` | a job, a visit, `onConnect`, a webhook | `read`, `execute`, `join`, `carry`, `open` |
-| `workspace` | a route: returns an `HttpHandler` | `read` (a rule), `execute` (an operation), `carry` (a presence) |
+| `scope` | a job, a visit, `onConnect` | `read`, `execute`, `join`, `carry`, `open` |
+| `workspace` | a route, for a person or a machine such as a webhook: returns an `HttpHandler` | `read` (a rule), `execute` (an operation), `carry` (a presence) |
 | `workspace` | inside a route that creates or lists tenants | `create`, `delete` (a tenancy's creation or deletion), `directory` (across every tenant) |
 | `tenant` | a test | `read`, `execute`, `given`, `join`, `carry`, `open` |
 
