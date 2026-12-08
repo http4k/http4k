@@ -101,6 +101,7 @@ Fanbelt is split into modules the way http4k is: a technology-free `core`, one m
 ```kotlin
 dependencies {
     implementation(project(":http4k-fanbelt"))
+    implementation(project(":http4k-template-handlebars"))
     implementation(project(":http4k-server-jetty"))
     implementation(project(":http4k-compression"))
     testImplementation(project(":http4k-fanbelt-testing"))
@@ -422,7 +423,7 @@ Out of process: two new things, the browser and HTTP.
 routes("/shows/{show}" bind GET to { request: Request -> Response(OK).body("…") })
 ```
 
-Everything Fanbelt gives you to mount is one of those functions. A `Filter` wraps a handler (`filter.then(handler)`). A **lens** reads a typed value from a request: `Path.value(ShowId).of("show")` is a `(Request) -> ShowId`, and answers 400 if it doesn't parse. A `PolyHandler` (`poly(…)`) serves HTTP and server-sent events (SSE) together. Templates are Handlebars, given a `ViewModel` data class.
+Everything Fanbelt gives you to mount is one of those functions. A `Filter` wraps a handler (`filter.then(handler)`). A **lens** reads a typed value from a request: `Path.value(ShowId).of("show")` is a `(Request) -> ShowId`, and answers 400 if it doesn't parse. A `PolyHandler` (`poly(…)`) serves HTTP and server-sent events (SSE) together. Templates come from any http4k template module, given a `ViewModel` data class. The box office uses Handlebars, from `http4k-template-handlebars`.
 
 **[Datastar](https://data-star.dev) is the browser side:** a small script that gives HTML attributes behaviour. An attribute posts to the server, and the response is HTML to swap in, or a signal.
 

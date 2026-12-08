@@ -12,7 +12,7 @@ dependencies {
     api(project(":http4k-core"))
     api(project(":http4k-config"))
     api(project(":http4k-format-moshi"))
-    api(project(":http4k-template-handlebars"))
+    api(project(":http4k-template-core"))
     api(project(":http4k-web-datastar"))
     api(project(":http4k-ops-opentelemetry"))
     api(libs.kotshi.api)

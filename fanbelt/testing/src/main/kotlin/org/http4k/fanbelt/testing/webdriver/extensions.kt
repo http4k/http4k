@@ -1,7 +1,6 @@
 package org.http4k.fanbelt.testing.webdriver
 
 import org.http4k.core.HttpHandler
-import org.http4k.core.Request
 import org.http4k.fanbelt.testing.Verdict
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
 import org.http4k.fanbelt.testing.refusedBy
@@ -14,7 +13,7 @@ fun HttpHandler.toFanbeltBrowser(
     scheduler: TestScheduler,
     plugins: List<DatastarPlugin> = emptyList()
 ) = DatastarWebDriver(
-    { request: Request -> this(request).also { scheduler.runUntilIdle() } }, scheduler.clock, plugins = plugins,
+    { this(it).also { scheduler.runUntilIdle() } }, scheduler.clock, customPlugins = plugins,
 )
 
 fun DatastarWebDriver.verdictAt(error: By): Verdict {

@@ -4,6 +4,7 @@ plugins {
 
 dependencies {
     api(project(":http4k-fanbelt"))
+    api(project(":http4k-template-handlebars"))
     api(project(":http4k-fanbelt-exposed"))
     api(project(":http4k-fanbelt-postgres"))
     api(project(":http4k-fanbelt-redis"))

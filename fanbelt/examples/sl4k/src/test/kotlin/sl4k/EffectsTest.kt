@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test
 class EffectsTest {
     private fun browser(effect: String) = DatastarWebDriver(
         routes("/" bind GET to { Response(OK).body("""<html><body><input id="box" data-effect="$effect"></body></html>""") }),
-        plugins = listOf(Effects),
+        customPlugins = listOf(Effects),
     )
 
     @Test

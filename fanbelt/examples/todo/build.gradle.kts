@@ -4,6 +4,7 @@ plugins {
 
 dependencies {
     api(project(":http4k-fanbelt"))
+    api(project(":http4k-template-handlebars"))
     api(project(":http4k-config"))
     api(project(":http4k-server-jetty"))
     api(project(":http4k-compression"))
