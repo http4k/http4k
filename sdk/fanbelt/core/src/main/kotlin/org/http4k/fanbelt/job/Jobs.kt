@@ -11,7 +11,6 @@ import org.http4k.fanbelt.infrastructure.Lifecycle
 import org.http4k.fanbelt.infrastructure.at
 import org.http4k.fanbelt.infrastructure.span
 import org.http4k.fanbelt.store.TableName
-import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.tenancy.TenantId
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
@@ -101,5 +100,3 @@ class Jobs(private val infra: AppInfra, vararg jobs: Job<*>) : Lifecycle {
 }
 
 private val RETRY = Duration.ofSeconds(1)
-
-private fun Tenants.jobLedger() = globalTables().jobLedger()

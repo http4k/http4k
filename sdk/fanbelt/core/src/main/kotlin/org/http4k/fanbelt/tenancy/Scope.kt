@@ -104,7 +104,7 @@ class Scope internal constructor(
             storage.write { tenants ->
                 val tables = tenants.tenantTables(tenant, operation.key(input)?.let { LockKey.of(it.toString()) })
                 when (val decided = operation.decide(Tracker(tenant, tables, PresenceView.Hidden, runtime.clock.instant()), actor, input)) {
-                    is Changes -> decided.also { tenants.globalTables().jobLedger().record(tenant, it.topics, JobTrace.current()) }
+                    is Changes -> decided.also { tenants.jobLedger().record(tenant, it.topics, JobTrace.current()) }
                     is Rejected -> throw Refused(decided)
                     Denied -> throw Refused(Denied)
                     Hidden -> throw Refused(Hidden)
