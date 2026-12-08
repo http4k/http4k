@@ -23,19 +23,19 @@ class DatastarWebDriver private constructor(
         http: HttpHandler,
         clock: Clock = Clock.systemUTC(),
         autoSettle: Boolean = true,
-        customPlugins: List<DatastarPlugin> = emptyList(),
-    ) : this(http, clock, autoSettle, customPlugins, AtomicReference(), AtomicReference())
+        plugins: List<DatastarPlugin> = emptyList(),
+    ) : this(http, clock, autoSettle, plugins, AtomicReference(), AtomicReference())
 
     private constructor(
         http: HttpHandler,
         clock: Clock,
         autoSettle: Boolean,
-        customPlugins: List<DatastarPlugin>,
+        plugins: List<DatastarPlugin>,
         captured: AtomicReference<DatastarBehaviour>,
         browser: AtomicReference<Http4kWebDriver>,
     ) : this(
         Http4kWebDriver({ request -> http(request).also { captured.get().responded(request, it) } }, clock) {
-            DatastarBehaviour(it, autoSettle, customPlugins) { destination ->
+            DatastarBehaviour(it, autoSettle, plugins) { destination ->
                 browser.get().get(Uri.of(browser.get().currentUrl.orEmpty()).relative(destination))
             }.also(captured::set)
         }.also(browser::set),

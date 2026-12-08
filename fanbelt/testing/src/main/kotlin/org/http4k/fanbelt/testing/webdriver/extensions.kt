@@ -13,7 +13,7 @@ fun HttpHandler.toFanbeltBrowser(
     scheduler: TestScheduler,
     plugins: List<DatastarPlugin> = emptyList()
 ) = DatastarWebDriver(
-    { this(it).also { scheduler.runUntilIdle() } }, scheduler.clock, customPlugins = plugins,
+    { this(it).also { scheduler.runUntilIdle() } }, scheduler.clock, plugins = plugins,
 )
 
 fun DatastarWebDriver.verdictAt(error: By): Verdict {

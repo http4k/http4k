@@ -38,7 +38,7 @@ class WatcherPluginTest {
             "/go" bind POST to { Response(OK).body(sseBody(patch("<li>one</li><li>two</li>", "#list", MorphMode.append))) }
         )
 
-        val driver = DatastarWebDriver(app, customPlugins = listOf(WatcherPlugin { element, _ -> seen += element.text() }))
+        val driver = DatastarWebDriver(app, plugins = listOf(WatcherPlugin { element, _ -> seen += element.text() }))
         driver.get("/")
         driver.findElement(By.id("btn")).click()
 
@@ -54,7 +54,7 @@ class WatcherPluginTest {
             "/go" bind POST to { Response(OK).body(sseBody(patch("<div id='gate'><span>inside</span></div>", "#gate"))) }
         )
 
-        val driver = DatastarWebDriver(app, customPlugins = listOf(WatcherPlugin { element, _ -> seen += element.text() }))
+        val driver = DatastarWebDriver(app, plugins = listOf(WatcherPlugin { element, _ -> seen += element.text() }))
         driver.get("/")
         driver.findElement(By.id("btn")).click()
 
@@ -74,7 +74,7 @@ class WatcherPluginTest {
             "/w/acme/things/1" bind GET to { Response(OK).body("<html><body><p id='arrived'>thing 1</p></body></html>") }
         )
 
-        val driver = DatastarWebDriver(app, customPlugins = listOf(followsLinks))
+        val driver = DatastarWebDriver(app, plugins = listOf(followsLinks))
         driver.get("http://localhost/w/acme/")
         driver.findElement(By.id("btn")).click()
 
@@ -92,7 +92,7 @@ class WatcherPluginTest {
             "/next" bind GET to { Response(OK).body("<html><body><p id='arrived'>next</p></body></html>") }
         )
 
-        val driver = DatastarWebDriver(app, customPlugins = listOf(followsLinks))
+        val driver = DatastarWebDriver(app, plugins = listOf(followsLinks))
         driver.get("/")
         output.write(patch("<a class='follow' href='/next'>next</a>", "#out", MorphMode.inner).toMessage().toByteArray())
         output.flush()

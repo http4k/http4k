@@ -19,7 +19,7 @@ class AttributePluginTest {
     }
 
     private fun driver(body: String, plugins: List<DatastarPlugin>, probes: MutableList<Request> = mutableListOf()) =
-        DatastarWebDriver(probeApp("<html><body>$body</body></html>", probes), customPlugins = plugins).apply { get("http://localhost/") }
+        DatastarWebDriver(probeApp("<html><body>$body</body></html>", probes), plugins = plugins).apply { get("http://localhost/") }
 
     @Test
     fun `an app models an attribute the driver doesn't, live as signals change`() {

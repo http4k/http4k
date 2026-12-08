@@ -42,13 +42,13 @@ import java.util.IdentityHashMap
  * A PageBehaviour simulating a browser running datastar: it keeps a signal store, applies
  * datastar-patch-elements/patch-signals SSE events to the live document, and sends non-local
  * signals with every backend action. It models datastar's attributes through the built-in plugins,
- * plus [customPlugins], which add to them or replace a built-in of the same name; a navigation a plugin
+ * plus [plugins], which add to them or replace a built-in of the same name; a navigation a plugin
  * asks for is handed to [navigate], relative to the page's base.
  */
 class DatastarBehaviour(
     private val http: HttpHandler,
     private val autoSettle: Boolean = true,
-    customPlugins: List<DatastarPlugin> = emptyList(),
+    plugins: List<DatastarPlugin> = emptyList(),
     private val navigate: (Uri) -> Unit = {},
 ) : PageBehaviour {
 
@@ -60,10 +60,10 @@ class DatastarBehaviour(
     private val firedOnce = mutableSetOf<Pair<Element, String>>()
     private var pendingNavigation: Uri? = null
 
-    private val attributePlugins = (DatastarPlugins.standard + customPlugins).filterIsInstance<AttributePlugin>()
+    private val attributePlugins = (DatastarPlugins.standard + plugins).filterIsInstance<AttributePlugin>()
         .fold(linkedMapOf<String, AttributePlugin>()) { byName, plugin -> byName.apply { put(plugin.name, plugin) } }
 
-    private val watchers = (DatastarPlugins.standard + customPlugins).filterIsInstance<WatcherPlugin>()
+    private val watchers = (DatastarPlugins.standard + plugins).filterIsInstance<WatcherPlugin>()
 
     private inner class Page(private val source: Element?, private val rendering: Boolean) : DatastarPage {
         override fun evaluate(attribute: DatastarAttribute, event: DatastarDomEvent?): Any? =
