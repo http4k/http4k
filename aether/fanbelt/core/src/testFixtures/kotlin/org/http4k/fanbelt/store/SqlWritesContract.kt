@@ -5,6 +5,8 @@ import com.natpryce.hamkrest.equalTo
 import org.http4k.fanbelt.tenancy.TenantId
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.sql.Connection
+import java.sql.SQLException
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit.SECONDS
@@ -45,6 +47,25 @@ abstract class SqlWritesContract(private val sql: SqlTestDatabase) {
         assertThat(outcomes.count { it.isFailure }, equalTo(0))
         assertThat(attempts.get(), equalTo(50))
         assertThat(storage.read { it.tablesFor(acme)<RowId, Note>(notes).get(RowId.of("counter")) }?.size, equalTo(50))
+    }
+
+    @Test
+    fun `a write that retries locks its tenant again`() {
+        val locked = mutableListOf<TenantId>()
+        val recording = object : SqlDatabase by sql.database {
+            override fun lock(connection: Connection, tenant: TenantId, key: LockKey?) {
+                locked += tenant
+                sql.database.lock(connection, tenant, key)
+            }
+        }
+        var attempt = 0
+
+        storage(sql.dataSource(), recording).write {
+            it.tablesFor(acme)
+            if (attempt++ == 0) throw SQLException("conflict", "40001")
+        }
+
+        assertThat(locked, equalTo(listOf(acme, acme)))
     }
 
     @Test

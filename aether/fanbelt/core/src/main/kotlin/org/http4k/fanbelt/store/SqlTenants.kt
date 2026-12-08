@@ -17,13 +17,14 @@ class SqlTenants(
     private val connection: () -> Connection,
     private val documents: (TableName) -> SqlDocuments,
 ) : Tenants {
-    private val claim = if (access.readOnly) TenantClaim.AnyTenant else TenantClaim.OneTenant(::lock)
+    private var claim = newClaim()
     private var begun = false
 
     /**
      * Runs one attempt at the transaction, which begins now, or at its first claim when the database [begins there][SqlDatabase.beginsAtClaim].
      */
     fun <R> attempt(work: () -> R): R {
+        claim = newClaim()
         begun = false
         if (access.readOnly || !database.beginsAtClaim) begin()
         return work()
@@ -66,6 +67,8 @@ class SqlTenants(
         ): Table<ID, T> =
             DocumentTable(json, documents(name), type, null, owner, database::missingTenant) { claim.claim(it, null) }
     }
+
+    private fun newClaim() = if (access.readOnly) TenantClaim.AnyTenant else TenantClaim.OneTenant(::lock)
 
     private fun lock(tenant: TenantId, key: LockKey?) = when {
         key != null && !begun -> database.lockThenBegin(connection(), tenant, key, ::begin)
