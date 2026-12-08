@@ -17,10 +17,8 @@ import org.http4k.fanbelt.store.Directory
 import org.http4k.fanbelt.store.DocumentStorage
 import org.http4k.fanbelt.store.Identified
 import org.http4k.fanbelt.store.TableName
-import org.http4k.fanbelt.store.Tenants
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.tenancy.Scope
-import org.http4k.fanbelt.tenancy.Tenant
 import org.http4k.fanbelt.tenancy.TenantId
 import java.util.concurrent.Semaphore
 import kotlin.reflect.KClass
@@ -35,7 +33,7 @@ class AppInfra(
     env: Environment = Environment.EMPTY,
     storage: (AppRuntime) -> DocumentStorage = { InMemoryDocumentStorage() },
 ) : Lifecycle {
-    val storage: DocumentStorage = storage(runtime)
+    val storage = storage(runtime)
 
     internal val bus = Backplane(transport, runtime, FANBELT_BACKPLANE_HEAL(env))
     internal val presence: Presence = SharedPresence(presenceBackend, bus, runtime.scheduler, runtime.clock, runtime.random, runtime.events, FANBELT_PRESENCE_TTL(env), FANBELT_PRESENCE_HEARTBEAT(env))
