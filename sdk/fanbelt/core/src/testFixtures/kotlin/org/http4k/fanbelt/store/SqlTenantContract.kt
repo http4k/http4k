@@ -34,7 +34,7 @@ abstract class SqlTenantContract(private val sql: SqlTestDatabase) {
     fun `the tenant is cleared when the transaction commits`() {
         val database = Recording(sql.database)
 
-        storage(sql.dataSource(), database) {}.write { it.tenantTables(acme).sql { } }
+        storage(sql.dataSource(), database) {}.write { it.tablesFor(acme).sql { } }
 
         assertThat(database.calls, equalTo(listOf("bind ${acme.value}", "unbind")))
     }
@@ -43,7 +43,7 @@ abstract class SqlTenantContract(private val sql: SqlTestDatabase) {
     fun `the tenant is cleared when the transaction rolls back`() {
         val database = Recording(sql.database)
 
-        assertThat({ storage(sql.dataSource(), database) {}.write { it.tenantTables(acme).sql { error("failed") } } }, throws<IllegalStateException>())
+        assertThat({ storage(sql.dataSource(), database) {}.write { it.tablesFor(acme).sql { error("failed") } } }, throws<IllegalStateException>())
 
         assertThat(database.calls, equalTo(listOf("bind ${acme.value}", "unbind")))
     }
@@ -54,11 +54,11 @@ abstract class SqlTenantContract(private val sql: SqlTestDatabase) {
         val reported = CopyOnWriteArrayList<Event>()
         HikariDataSource(HikariConfig().apply { dataSource = opened; maximumPoolSize = 1 }).use { pool ->
             storage(pool, Uncleared(sql.database)) { reported += it }.write { tenants ->
-                tenants.tenantTables(acme)<RowId, Note>(notes).insert(Note(RowId.of("n1"), "kept", null, 1))
-                tenants.tenantTables(acme).sql { }
+                tenants.tablesFor(acme)<RowId, Note>(notes).insert(Note(RowId.of("n1"), "kept", null, 1))
+                tenants.tablesFor(acme).sql { }
             }
 
-            val kept = storage(pool, sql.database) {}.read { it.tenantTables(acme)<RowId, Note>(notes).get(RowId.of("n1")) }
+            val kept = storage(pool, sql.database) {}.read { it.tablesFor(acme)<RowId, Note>(notes).get(RowId.of("n1")) }
 
             assertThat(kept?.topic, equalTo("kept"))
             assertThat(opened.opened, equalTo(2))
@@ -71,9 +71,9 @@ abstract class SqlTenantContract(private val sql: SqlTestDatabase) {
         val reported = CopyOnWriteArrayList<Event>()
 
         storage(CloseFailsAfterCommit(sql.dataSource()), sql.database) { reported += it }
-            .write { it.tenantTables(acme)<RowId, Note>(notes).insert(Note(RowId.of("n2"), "kept", null, 1)) }
+            .write { it.tablesFor(acme)<RowId, Note>(notes).insert(Note(RowId.of("n2"), "kept", null, 1)) }
 
-        val kept = storage(sql.dataSource(), sql.database) {}.read { it.tenantTables(acme)<RowId, Note>(notes).get(RowId.of("n2")) }
+        val kept = storage(sql.dataSource(), sql.database) {}.read { it.tablesFor(acme)<RowId, Note>(notes).get(RowId.of("n2")) }
         assertThat(kept?.topic, equalTo("kept"))
         assertThat(reported.discarded(), equalTo(listOf("can't close")))
     }

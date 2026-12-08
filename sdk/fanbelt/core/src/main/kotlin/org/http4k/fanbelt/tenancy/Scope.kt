@@ -102,7 +102,7 @@ class Scope internal constructor(
     private fun <Actor, Input, Result : Any> decide(operation: Operation<Actor, Input, Result>, actor: Actor, input: Input): Outcome<Result> {
         val outcome = try {
             storage.write { tenants ->
-                val tables = tenants.tenantTables(tenant, operation.key(input)?.let { LockKey.of(it.toString()) })
+                val tables = tenants.tablesFor(tenant, operation.key(input)?.let { LockKey.of(it.toString()) })
                 when (val decided = operation.decide(Tracker(tenant, tables, PresenceView.Hidden, runtime.clock.instant()), actor, input)) {
                     is Changes -> decided.also { tenants.jobLedger().record(tenant, it.topics, JobTrace.current()) }
                     is Rejected -> throw Refused(decided)
@@ -155,7 +155,7 @@ class Scope internal constructor(
         }
     }
 
-    internal fun <R> tables(block: (Tables) -> R): R = storage.read { block(it.tenantTables(tenant)) }
+    internal fun <R> tables(block: (Tables) -> R): R = storage.read { block(it.tablesFor(tenant)) }
 }
 
 private class TenantBus(private val shared: Bus, private val tenant: TenantId, private val events: Events) : Bus {

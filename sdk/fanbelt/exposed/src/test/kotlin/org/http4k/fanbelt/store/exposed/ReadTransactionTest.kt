@@ -19,7 +19,7 @@ class ReadTransactionTest {
 
     @Test
     fun `a reader no longer aborts a contended writer`() {
-        assertThat(writerCommitsAround { storage.read { tenants -> tenants.tenantTables(tenant).sql { it.connection.query("select v from anomaly_a", "select v from anomaly_b") } } }, equalTo(true))
+        assertThat(writerCommitsAround { storage.read { tenants -> tenants.tablesFor(tenant).sql { it.connection.query("select v from anomaly_a", "select v from anomaly_b") } } }, equalTo(true))
     }
 
     @Test

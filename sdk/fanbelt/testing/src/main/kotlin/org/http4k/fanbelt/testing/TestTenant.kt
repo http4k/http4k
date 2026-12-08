@@ -136,7 +136,7 @@ class TestTenant(private val infra: AppInfra, tenant: TenantId = ACME) : Acts() 
         }
     }
 
-    fun <R> tables(block: (Tables) -> R): R = infra.storage.read { block(it.tenantTables(scope.tenant)) }
+    fun <R> tables(block: (Tables) -> R): R = infra.storage.read { block(it.tablesFor(scope.tenant)) }
 
     fun settle() {
         scheduler.runUntilIdle()

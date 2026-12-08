@@ -17,7 +17,7 @@ class SqlTenants(
     private val connection: () -> Connection,
     private val documents: (TableName) -> SqlDocuments,
 ) : Tenants {
-    override fun tenantTables(tenant: TenantId, key: LockKey?): Tables {
+    override fun tablesFor(tenant: TenantId, key: LockKey?): Tables {
         claim.claim(tenant, key)
         return object : SqlTables {
             override val tenant = tenant

@@ -7,7 +7,7 @@ import org.http4k.fanbelt.tenancy.TenantId
  * The tenants in a transaction.
  */
 interface Tenants {
-    fun tenantTables(tenant: TenantId, key: LockKey? = null): Tables
+    fun tablesFor(tenant: TenantId, key: LockKey? = null): Tables
 
     fun globalTables(): GlobalTables
 

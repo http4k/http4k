@@ -24,7 +24,7 @@ abstract class DocumentStorageContract {
 
     private fun unrecorded() = TenantId.of("t-${System.nanoTime()}")
 
-    private fun Tenants.notes(tenant: TenantId): Table<RowId, Note> = tenantTables(tenant)(notes)
+    private fun Tenants.notes(tenant: TenantId): Table<RowId, Note> = tablesFor(tenant)(notes)
 
     private fun <R> writing(tenant: TenantId, block: (Table<RowId, Note>) -> R) = storage.write { block(it.notes(tenant)) }
 
@@ -89,7 +89,7 @@ abstract class DocumentStorageContract {
         val first = storage.newTenant()
         val second = storage.newTenant()
         val insert =
-            { tenant: TenantId, id: String -> storage.write { it.tenantTables(tenant)<RowId, Note>(listed).insert(note("$tenant.$id")) } }
+            { tenant: TenantId, id: String -> storage.write { it.tablesFor(tenant)<RowId, Note>(listed).insert(note("$tenant.$id")) } }
         insert(first, "$run-a")
         insert(second, "$run-b")
         insert(first, "$run-c")
@@ -108,7 +108,7 @@ abstract class DocumentStorageContract {
         val second = storage.newTenant()
         val insert = { tenant: TenantId, id: String, size: Int ->
             storage.write {
-                it.tenantTables(tenant)<RowId, Note>(listed).insert(Note(RowId.of("$tenant.$id"), topic, null, size))
+                it.tablesFor(tenant)<RowId, Note>(listed).insert(Note(RowId.of("$tenant.$id"), topic, null, size))
             }
         }
         insert(first, "a", 2)
@@ -135,7 +135,7 @@ abstract class DocumentStorageContract {
         assertThat(storage.read { it.tenantTable().count(mine) }, equalTo(2))
         assertThat(storage.read { it.tenantTable().get(first) }, equalTo(Tenant(first, EPOCH)))
         assertThat(
-            storage.read { it.tenantTables(first)<TenantId, Tenant>(Tenants.TABLE).get(first) },
+            storage.read { it.tablesFor(first)<TenantId, Tenant>(Tenants.TABLE).get(first) },
             equalTo(Tenant(first, EPOCH))
         )
 
@@ -167,9 +167,9 @@ abstract class DocumentStorageContract {
         val run = "run-${System.nanoTime()}"
         val first = storage.newTenant()
         val second = storage.newTenant()
-        storage.write { it.tenantTables(first)<RowId, Note>(listed).insert(Note(RowId.of("$first.a"), run, "first", 1)) }
-        storage.write { it.tenantTables(first)<RowId, Note>(listed).insert(Note(RowId.of("$first.b"), run, null, 1)) }
-        storage.write { it.tenantTables(second)<RowId, Note>(listed).insert(Note(RowId.of("$second.c"), run, null, 1)) }
+        storage.write { it.tablesFor(first)<RowId, Note>(listed).insert(Note(RowId.of("$first.a"), run, "first", 1)) }
+        storage.write { it.tablesFor(first)<RowId, Note>(listed).insert(Note(RowId.of("$first.b"), run, null, 1)) }
+        storage.write { it.tablesFor(second)<RowId, Note>(listed).insert(Note(RowId.of("$second.c"), run, null, 1)) }
 
         storage.write { it.listedEverywhere().delete((Note::topic eq run) and (Note::author eq "first")) }
         assertThat({ storage.write { it.listedEverywhere().delete(Note::topic eq run) } }, throws<Exception>())
@@ -183,7 +183,7 @@ abstract class DocumentStorageContract {
         val kept = storage.newTenant()
         listOf(gone, kept).forEach { tenant ->
             writing(tenant) { it.insert(note("n1")) }
-            storage.write { it.tenantTables(tenant)<RowId, Note>(listed).insert(note("$tenant.n2")) }
+            storage.write { it.tablesFor(tenant)<RowId, Note>(listed).insert(note("$tenant.n2")) }
             storage.write { it.globalTables().jobs().insert(JobRow(Topic.of("@charge/$tenant/42"))) }
         }
 
@@ -193,7 +193,7 @@ abstract class DocumentStorageContract {
             storage.read { tenants ->
                 listOf(
                     tenants.notes(tenant).count(),
-                    tenants.tenantTables(tenant)<RowId, Note>(listed).count(),
+                    tenants.tablesFor(tenant)<RowId, Note>(listed).count(),
                     tenants.globalTables().jobs().count(JobRow::id eq Topic.of("@charge/$tenant/42")),
                 )
             }

@@ -51,7 +51,7 @@ class RenderSharingTest {
     }
 
     init {
-        listOf("acme", "other").forEach { tenant -> infra.storage.write { it.tenantTables(TenantId.of(tenant)).invoke<RowId, Stored>(values).insert(Stored(RowId.of("v"), "v1")) } }
+        listOf("acme", "other").forEach { tenant -> infra.storage.write { it.tablesFor(TenantId.of(tenant)).invoke<RowId, Stored>(values).insert(Stored(RowId.of("v"), "v1")) } }
     }
     private val region = Region(
         "r", { """<p id="r">$it</p>""" },
@@ -69,7 +69,7 @@ class RenderSharingTest {
     }
 
     private fun change(to: String, tenant: String = "acme") {
-        infra.storage.write { it.tenantTables(TenantId.of(tenant)).invoke<RowId, Stored>(values).update(RowId.of("v")) { stored -> stored.copy(value = to) } }
+        infra.storage.write { it.tablesFor(TenantId.of(tenant)).invoke<RowId, Stored>(values).update(RowId.of("v")) { stored -> stored.copy(value = to) } }
         workspace.scope(Request(GET, "/?tenant=$tenant")).bus.publish(topic)
         scheduler.runUntilIdle()
     }

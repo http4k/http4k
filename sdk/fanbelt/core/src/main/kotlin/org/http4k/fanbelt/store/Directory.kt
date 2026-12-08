@@ -12,6 +12,9 @@ class Directory<T : Identified<TenantId>> internal constructor(private val table
     fun page(where: Where<T> = everything(), order: Order<T> = Oldest, after: Cursor? = null, limit: Int? = null): Rows<T> =
         table.page(where, order, after, limit)
 
+    /**
+     * SQL escape hatch for querying global tables
+     */
     fun <R> sql(block: (Connection) -> R): R = when (global) {
         is SqlGlobalTables -> global.sql(block)
         else -> error("${global::class.simpleName} has no SQL connection")

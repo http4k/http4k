@@ -28,9 +28,9 @@ class WriteLockKeyTest {
 
         override fun <R> write(work: (Tenants) -> R): R = storage.write { tenants ->
             work(object : Tenants by tenants {
-                override fun tenantTables(tenant: TenantId, key: LockKey?): Tables {
+                override fun tablesFor(tenant: TenantId, key: LockKey?): Tables {
                     written += key
-                    return tenants.tenantTables(tenant, key)
+                    return tenants.tablesFor(tenant, key)
                 }
             })
         }

@@ -57,7 +57,7 @@ private class InMemoryTenants(
     private val claim: TenantClaim,
     private val writable: Boolean,
 ) : Tenants {
-    override fun tenantTables(tenant: TenantId, key: LockKey?): Tables {
+    override fun tablesFor(tenant: TenantId, key: LockKey?): Tables {
         claim.claim(tenant, key)
         return object : Tables {
             override val tenant = tenant

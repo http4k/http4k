@@ -49,20 +49,20 @@ abstract class PostgresStorageContract {
 
     @Test
     fun `with key locks, concurrent writes to one key wait and retry, and none is lost or fails`() {
-        keyed.write { it.tenantTables(acme)<RowId, Note>(notes).insert(Note(RowId.of("counter"), "count", null, 0)) }
+        keyed.write { it.tablesFor(acme)<RowId, Note>(notes).insert(Note(RowId.of("counter"), "count", null, 0)) }
         val writers = Executors.newFixedThreadPool(16)
 
         val outcomes = (1..50).map {
             writers.submit<Result<Unit>> {
                 runCatching {
-                    keyed.write { it.tenantTables(acme, random)<RowId, Note>(notes).update(RowId.of("counter")) { note -> note.copy(size = note.size + 1) } }
+                    keyed.write { it.tablesFor(acme, random)<RowId, Note>(notes).update(RowId.of("counter")) { note -> note.copy(size = note.size + 1) } }
                 }
             }
         }.map { it.get(60, SECONDS) }
         writers.shutdown()
 
         assertThat(outcomes.count { it.isFailure }, equalTo(0))
-        assertThat(keyed.read { it.tenantTables(acme)<RowId, Note>(notes).get(RowId.of("counter")) }?.size, equalTo(50))
+        assertThat(keyed.read { it.tablesFor(acme)<RowId, Note>(notes).get(RowId.of("counter")) }?.size, equalTo(50))
     }
 
     @Test
@@ -85,7 +85,7 @@ abstract class PostgresStorageContract {
 
     @Test
     fun `with key locks, writes with different keys that change the same row retry rather than lose an update`() {
-        keyed.write { it.tenantTables(acme)<RowId, Note>(notes).insert(Note(RowId.of("counter"), "count", null, 0)) }
+        keyed.write { it.tablesFor(acme)<RowId, Note>(notes).insert(Note(RowId.of("counter"), "count", null, 0)) }
         val bothRead = CyclicBarrier(2)
         val writers = Executors.newFixedThreadPool(2)
 
@@ -93,7 +93,7 @@ abstract class PostgresStorageContract {
             writers.submit<Int> {
                 var attempt = 0
                 keyed.write { tenants ->
-                    val table = tenants.tenantTables(acme, key)<RowId, Note>(notes)
+                    val table = tenants.tablesFor(acme, key)<RowId, Note>(notes)
                     table.get(RowId.of("counter"))
                     if (attempt++ == 0) bothRead.await(10, SECONDS)
                     table.update(RowId.of("counter")) { note -> note.copy(size = note.size + 1) }
@@ -104,7 +104,7 @@ abstract class PostgresStorageContract {
         writers.shutdown()
 
         assertThat(attempts.sum(), equalTo(3))
-        assertThat(keyed.read { it.tenantTables(acme)<RowId, Note>(notes).get(RowId.of("counter")) }?.size, equalTo(2))
+        assertThat(keyed.read { it.tablesFor(acme)<RowId, Note>(notes).get(RowId.of("counter")) }?.size, equalTo(2))
     }
 
     @Test
@@ -113,7 +113,7 @@ abstract class PostgresStorageContract {
         provisionRowLevelSecurity(mine, TenantId.of("rls-theirs-${System.nanoTime()}"))
         val asApp = storage(PGSimpleDataSource().apply { setURL(postgresUrl.substringBefore('?')); user = APP_USER }, PostgresDatabase())
 
-        val seen = asApp.write { tenants -> tenants.tenantTables(mine).sql { ids(it.connection) } }
+        val seen = asApp.write { tenants -> tenants.tablesFor(mine).sql { ids(it.connection) } }
 
         assertThat(seen, equalTo(setOf("$mine-1")))
     }
@@ -151,14 +151,14 @@ abstract class PostgresStorageContract {
 
         val first = writers.submit {
             write {
-                it.tenantTables(acme, holding)
+                it.tablesFor(acme, holding)
                 alongside(it)
                 held.countDown()
                 release.await(10, SECONDS)
             }
         }
         held.await(10, SECONDS)
-        val second = writers.submit { write { it.tenantTables(acme, wanting); got.countDown() } }
+        val second = writers.submit { write { it.tablesFor(acme, wanting); got.countDown() } }
         eventually { got.count == 0L || blocked() }
         val waited = got.count != 0L
         release.countDown()
