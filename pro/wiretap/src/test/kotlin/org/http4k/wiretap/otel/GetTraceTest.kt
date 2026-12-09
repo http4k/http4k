@@ -121,11 +121,12 @@ class GetTraceTest : HttpWiretapFunctionContract, McpWiretapFunctionContract {
 
     @Test
     @DefaultLocale(language = "en")
-    fun `http returns trace with sequence diagram for multi-service trace`(approver: Approver) {
+    fun `http returns multi-service trace with internal spans`(approver: Approver) {
         val traceId = "00000000000000000000000000000002"
         recordSpan(traceId, spanId = "aaaaaaaaaaaaaaaa", name = "GET /", kind = SpanKind.SERVER, serviceName = "frontend", startNanos = 1000000, endNanos = 5000000)
-        recordSpan(traceId, spanId = "bbbbbbbbbbbbbbbb", parentSpanId = "aaaaaaaaaaaaaaaa", name = "GET /api", kind = SpanKind.CLIENT, serviceName = "frontend", startNanos = 1500000, endNanos = 4500000)
-        recordSpan(traceId, spanId = "cccccccccccccccc", parentSpanId = "bbbbbbbbbbbbbbbb", name = "GET /api", kind = SpanKind.SERVER, serviceName = "backend", startNanos = 2000000, endNanos = 4000000)
+        recordSpan(traceId, spanId = "bbbbbbbbbbbbbbbb", parentSpanId = "aaaaaaaaaaaaaaaa", name = "handle order", kind = SpanKind.INTERNAL, serviceName = "frontend", startNanos = 1250000, endNanos = 4750000)
+        recordSpan(traceId, spanId = "cccccccccccccccc", parentSpanId = "bbbbbbbbbbbbbbbb", name = "GET /api", kind = SpanKind.CLIENT, serviceName = "frontend", startNanos = 1500000, endNanos = 4500000)
+        recordSpan(traceId, spanId = "dddddddddddddddd", parentSpanId = "cccccccccccccccc", name = "GET /api", kind = SpanKind.SERVER, serviceName = "backend", startNanos = 2000000, endNanos = 4000000)
         approver.assertApproved(httpClient()(Request(GET, "/$traceId")))
     }
 }
