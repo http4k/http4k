@@ -18,7 +18,10 @@ class Element private constructor(value: String) : StringValue(value) {
 fun Element.Companion.goTo(location: Uri, id: String? = null) =
     of("""<script${id?.let { " id=\"$it\"" }.orEmpty()}>window.location.assign(${location.toString().asScriptString()})</script>""")
 
-private fun String.asScriptString() = "\"" + replace("\\", "\\\\")
+/**
+ * This string as a quoted JavaScript string, safe to put inside a script element: it can't end its quotes or the script.
+ */
+fun String.asScriptString() = "\"" + replace("\\", "\\\\")
     .replace("\"", "\\\"")
     .replace("\n", "\\n")
     .replace("\r", "\\r")

@@ -9,6 +9,7 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 
 ### v6.68.0.1-ee
 - **http4k-fanbelt**: [Fix] Distinguish lost access from not-found redirection.
+- **http4k-web-datastar**: [Fix] `String.asScriptString()` quotes a string for a script element, so it can't end its quotes or the script.
 
 ### v6.68.0.0-ee
 - **http4k-***: Upgrade versions
