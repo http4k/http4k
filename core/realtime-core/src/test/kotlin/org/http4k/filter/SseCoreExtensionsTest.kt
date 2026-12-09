@@ -5,7 +5,6 @@ import com.natpryce.hamkrest.containsSubstring
 import com.natpryce.hamkrest.equalTo
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
-import org.http4k.core.RequestContexts
 import org.http4k.core.SseTransaction
 import org.http4k.core.Status.Companion.I_M_A_TEAPOT
 import org.http4k.sse.SseMessage
