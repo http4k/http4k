@@ -82,7 +82,7 @@ c) You include a copy of this license and attribution to http4k Ltd
 d) The modifications are made available under the same terms as this license
 
 You may not:
-- Remove or modify any copyright, trademark or attribution notices
+- Remove or modify any copyright, license, trademark or attribution notices, including license headers in source files and license definitions in build files
 - Use http4k trademarks without written permission
 - Redistribute the original Software or modifications thereof as standalone products competing with http4k
 
