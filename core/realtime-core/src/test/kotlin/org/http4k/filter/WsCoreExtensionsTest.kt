@@ -7,10 +7,7 @@ import io.mockk.mockk
 import org.http4k.core.Method.GET
 import org.http4k.core.Method.POST
 import org.http4k.core.Request
-import org.http4k.core.RequestContexts
 import org.http4k.core.WsTransaction
-import org.http4k.core.with
-import org.http4k.lens.RequestContextKey
 import org.http4k.testing.testWsClient
 import org.http4k.util.TickingClock
 import org.http4k.websocket.Websocket
