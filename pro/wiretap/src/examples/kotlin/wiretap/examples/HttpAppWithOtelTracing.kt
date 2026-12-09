@@ -88,15 +88,23 @@ private fun AppRoutes(tracer: Tracer, events: Events, client: HttpHandler) = rou
             cacheSpan.addEvent("cache-miss")
             cacheSpan.end()
 
-            events(AnEvent("event1", Instant.now(), 123, true))
+            val fetchSpan = tracer.spanBuilder("fetch-downstream")
+                .setSpanKind(SpanKind.INTERNAL)
+                .startSpan()
+            baggage.forEach { key, value -> fetchSpan.setAttribute("baggage.$key", value.value) }
 
-            // make a call downstream
-            client(req)
+            val response = fetchSpan.makeCurrent().use {
+                events(AnEvent("event1", Instant.now(), 123, true))
 
-            events(AnEvent("event2", Instant.now(), 321, false))
+                // make a call downstream
+                client(req)
 
-            // make another call downstream
-            val response = client(req)
+                events(AnEvent("event2", Instant.now(), 321, false))
+
+                // make another call downstream
+                client(req)
+            }
+            fetchSpan.end()
 
             val transformSpan = tracer.spanBuilder("transform-response")
                 .setSpanKind(SpanKind.INTERNAL)
