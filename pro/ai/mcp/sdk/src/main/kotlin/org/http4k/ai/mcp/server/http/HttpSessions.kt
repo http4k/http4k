@@ -44,8 +44,9 @@ class HttpSessions(
 
     private fun Sse.sendAndStore(message: McpJsonRpcMessage, session: Session) {
         SseMessage.Event("message", McpJson.asFormatString(message), sessionEventTracking.next(session)).also {
-            send(it)
+            // stored before it is sent, so a client that subscribes as soon as it receives the event gets it replayed
             eventStore.write(session, it)
+            send(it)
         }
     }
 
