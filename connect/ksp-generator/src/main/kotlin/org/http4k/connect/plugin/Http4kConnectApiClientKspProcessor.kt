@@ -21,7 +21,7 @@ class Http4kConnectApiClientKspProcessor(
     // Track completed clients across processor rounds
     private val processedClients = mutableSetOf<String>()
 
-    private val visitor = Http4kConnectApiClientVisitor { logger.info("http4k-connect: $it") }
+    private val visitor = Http4kConnectApiClientVisitor(apiFeatures) { logger.info("http4k-connect: $it") }
 
     override fun process(resolver: Resolver): List<KSAnnotated> {
         // bypass dirty file filter, which is too strict on some systems
@@ -48,7 +48,7 @@ class Http4kConnectApiClientKspProcessor(
 
         // If any clients have been deferred, retry later
         (remainingClients + allActions)
-            .filter { decl -> !decl.validate({ _, _ -> true }, enableNewFeatures = false) || decl.getAllSuperTypes().any { it.isError } }
+            .filter { decl -> !decl.validate({ _, _ -> true }, apiFeatures) || decl.getAllSuperTypes().any { it.isError } }
             .let { if (it.isNotEmpty()) return it }
 
         val originatingFiles = (allActions + allClients).mapNotNull { it.containingFile }.toTypedArray()
