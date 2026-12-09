@@ -7,10 +7,19 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 
 > **Distribution notice** - from 1 October 2026, Maven Central receives http4k releases approximately quarterly. [maven.http4k.org](https://maven.http4k.org) continues on the normal 1-2 week cadence. Both channels are supported. Background and current status: **[DISTRIBUTION.md](https://www.http4k.org/distribution/)**
 
+### v6.68.0.1-ee
+- **http4k-fanbelt**: [Fix] Distinguish lost access from not-found redirection.
+
 ### v6.68.0.0-ee
 - **http4k-***: Upgrade versions
 - **http4k-wiretap**, **http4k-ai-a2a-sdk**: [Break] `Intercept.a2a` is in `http4k-wiretap`, in the same package. `http4k-ai-a2a-sdk` does not depend on `http4k-wiretap`. `http4k-wiretap` uses the A2A modules as `implementation` dependencies, so add `http4k-ai-a2a-sdk` or `http4k-ai-a2a-client` to use their types.
-- **http4k-fanbelt**: [New modules!] is a framework for creating live, testable, multi-user web apps on http4k + Datastar. Support for Redis, Postgres, MySql, JOOQ and Exposed.
+- **http4k-fanbelt**: [New modules] A framework for creating live, testable, multi-user web apps on http4k + Datastar.
+- **http4k-fanbelt-exposed**: [New modules] Exposed backend support for Fanbelt (storage + backplane.
+- **http4k-fanbelt-jooq**: [New modules] JOOQ backend support for Fanbelt (storage + backplane.
+- **http4k-fanbelt-mysql**: [New modules] MySQL database support for Fanbelt.
+- **http4k-fanbelt-postgres**: [New modules] Postgres database support for Fanbelt.
+- **http4k-fanbelt-redis**: [New modules] Redis backplane support for Fanbelt.
+- **http4k-fanbelt-testing**: [New modules] Tools for testing Fanbelt apps at multiple levels (domain/webdriver/playwright)
 - **http4k-ops-opentelemetry**: `ServerFilters.OpenTelemetrySseMetrics` and `PolyFilters.OpenTelemetryMetrics` added.
 - **http4k-ops-opentelemetry**: `AutoOpenTelemetryEvents` does not marshal an event that nothing would record.
 
