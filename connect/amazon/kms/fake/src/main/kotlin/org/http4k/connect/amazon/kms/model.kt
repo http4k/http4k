@@ -8,9 +8,9 @@ import org.http4k.connect.amazon.kms.model.KeyUsage
 import org.http4k.connect.model.Base64Blob
 import org.http4k.connect.model.Timestamp
 import java.security.Provider
-import java.security.spec.KeySpec
 import java.security.spec.PKCS8EncodedKeySpec
 import java.security.spec.X509EncodedKeySpec
+import java.security.spec.KeySpec as JKeySpec
 
 data class StoredCMK(
     val keyId: KMSKeyId,
@@ -27,7 +27,7 @@ data class EncryptionKeyContent(
     val encoded: Base64Blob
 )
 
-val EncryptionKeyContent.keySpec: KeySpec
+val EncryptionKeyContent.keySpec: JKeySpec
     get() = when (format) {
         "PKCS#8" -> PKCS8EncodedKeySpec(encoded.decodedBytes())
         "X.509" -> X509EncodedKeySpec(encoded.decodedBytes())
