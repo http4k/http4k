@@ -8,6 +8,7 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 > **Distribution notice** - from 1 October 2026, Maven Central receives http4k releases approximately quarterly. [maven.http4k.org](https://maven.http4k.org) continues on the normal 1-2 week cadence. Both channels are supported. Background and current status: **[DISTRIBUTION.md](https://www.http4k.org/distribution/)**
 
 ### v6.68.0.1-ee
+- **http4k-verify**: [Break] The Verify Gradle plugin is published as `http4k-verify`, not `http4k-tools-verify`. A build that applies it with `id("org.http4k.verify")` needs no change.
 - **http4k-fanbelt**: [Fix] Distinguish lost access from not-found redirection.
 - **http4k-fanbelt**: [Fix] An action's `GoTo` wins over its page's `leaveTo` when the action also takes away the viewer's access.
 - **http4k-testing-webdriver-datastar**: [Fix] `DatastarWebDriver` follows the scripts from `Element.goTo` and `Element.goToUnlessRedirecting`.

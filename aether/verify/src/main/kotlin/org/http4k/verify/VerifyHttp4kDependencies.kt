@@ -184,8 +184,10 @@ abstract class VerifyHttp4kDependencies : DefaultTask() {
 
     private fun pluginInfo(): PluginInfo {
         val jarFile = File(javaClass.protectionDomain.codeSource.location.toURI())
-        val version = jarFile.name.removePrefix("http4k-tools-verify-").removeSuffix(".jar")
+        val version = pluginVersion(jarFile.name)
         val hash = if (jarFile.isFile) jarFile.sha256Hex() else "unknown"
         return PluginInfo(version = version, jar_sha256 = hash)
     }
 }
+
+internal fun pluginVersion(jarName: String) = jarName.removePrefix("http4k-verify-").removeSuffix(".jar")
