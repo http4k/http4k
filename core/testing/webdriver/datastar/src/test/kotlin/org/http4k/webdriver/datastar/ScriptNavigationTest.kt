@@ -50,6 +50,24 @@ class ScriptNavigationTest {
     }
 
     @Test
+    fun `a script that marks the page as redirecting navigates`() {
+        val driver = browser("<script>window.datastarRedirecting = true; window.location.assign(\"todos/7\")</script>")
+
+        driver.findElement(By.id("go")).click()
+
+        assertThat(driver.findElement(By.id("arrived")).text, equalTo("todo 7"))
+    }
+
+    @Test
+    fun `a script that gives way to a redirect already under way navigates when there is none`() {
+        val driver = browser("<script>window.datastarRedirecting || window.location.assign(\"todos/7\")</script>")
+
+        driver.findElement(By.id("go")).click()
+
+        assertThat(driver.findElement(By.id("arrived")).text, equalTo("todo 7"))
+    }
+
+    @Test
     fun `any other script fails, rather than being ignored`() {
         val driver = browser("<script>alert('hi')</script>")
 

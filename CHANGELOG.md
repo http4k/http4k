@@ -9,6 +9,9 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 
 ### v6.68.0.1-ee
 - **http4k-fanbelt**: [Fix] Distinguish lost access from not-found redirection.
+- **http4k-fanbelt**: [Fix] An action's `GoTo` wins over its page's `leaveTo` when the action also takes away the viewer's access.
+- **http4k-testing-webdriver-datastar**: [Fix] `DatastarWebDriver` follows the scripts from `Element.goTo` and `Element.goToUnlessRedirecting`.
+- **http4k-web-datastar**: [Fix] `Element.goTo` marks the page as redirecting, and `Element.goToUnlessRedirecting` gives way to it.
 - **http4k-web-datastar**: [Fix] `String.asScriptString()` quotes a string for a script element, so it can't end its quotes or the script.
 
 ### v6.68.0.0-ee

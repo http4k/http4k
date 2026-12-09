@@ -14,6 +14,7 @@ import org.http4k.datastar.MorphMode.inner
 import org.http4k.datastar.Selector
 import org.http4k.datastar.Signal
 import org.http4k.datastar.goTo
+import org.http4k.datastar.goToUnlessRedirecting
 import org.http4k.testing.ApprovalTest
 import org.http4k.testing.Approver
 import org.http4k.testing.assertApproved
@@ -42,7 +43,7 @@ class DatastarExtensionsTest {
     fun `goes to a location by appending a script to a placeholder`() {
         assertThat(
             Response(OK).datastarGoTo(Uri.of("lots/7"), Selector.of("#goto")).datastarEvents(),
-            equalTo(listOf(PatchElements("""<script>window.location.assign("lots/7")</script>""", morphMode = append, selector = Selector.of("#goto"))))
+            equalTo(listOf(PatchElements("""<script>window.datastarRedirecting = true; window.location.assign("lots/7")</script>""", morphMode = append, selector = Selector.of("#goto"))))
         )
     }
 
@@ -50,13 +51,21 @@ class DatastarExtensionsTest {
     fun `a location can't break out of the script`() {
         assertThat(
             Element.goTo(Uri.of("x\\\"); alert(1); (\"</script><script>alert(2)\n")).value,
-            equalTo("""<script>window.location.assign("x\\\"); alert(1); (\"<\/script><script>alert(2)\n")</script>""")
+            equalTo("""<script>window.datastarRedirecting = true; window.location.assign("x\\\"); alert(1); (\"<\/script><script>alert(2)\n")</script>""")
         )
     }
 
     @Test
     fun `a script that goes to a location can be given an id, to stand in for an element`() {
-        assertThat(Element.goTo(Uri.of("c/general"), id = "gate").value, equalTo("""<script id="gate">window.location.assign("c/general")</script>"""))
+        assertThat(Element.goTo(Uri.of("c/general"), id = "gate").value, equalTo("""<script id="gate">window.datastarRedirecting = true; window.location.assign("c/general")</script>"""))
+    }
+
+    @Test
+    fun `a script can go to a location unless another is already moving the page`() {
+        assertThat(
+            Element.goToUnlessRedirecting(Uri.of("gone"), id = "gate").value,
+            equalTo("""<script id="gate">window.datastarRedirecting || window.location.assign("gone")</script>""")
+        )
     }
 
     @Test
