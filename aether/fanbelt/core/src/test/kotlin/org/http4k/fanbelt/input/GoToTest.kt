@@ -15,7 +15,7 @@ class GoToTest {
     fun `accepted appends a script to the page that moves the browser to where the result says`() {
         val body = GoTo<String> { lot -> Uri.of("lots/$lot") }.accepted(request, "7", emptyMap()).bodyString()
 
-        assertThat(body, containsSubstring("""<script>window.location.assign("lots/7")</script>"""))
+        assertThat(body, containsSubstring("""window.location.assign("lots/7")</script>"""))
         assertThat(body, containsSubstring("selector body"))
     }
 

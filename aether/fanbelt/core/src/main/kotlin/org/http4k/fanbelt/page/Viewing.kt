@@ -6,7 +6,6 @@ import org.http4k.core.Status
 import org.http4k.core.Status.Companion.FORBIDDEN
 import org.http4k.core.Uri
 import org.http4k.datastar.Element
-import org.http4k.datastar.goTo
 import org.http4k.fanbelt.bus.Subscription
 import org.http4k.fanbelt.events.reported
 import org.http4k.fanbelt.feature.Access
@@ -69,7 +68,7 @@ class Viewing<Actor, Key, Found> private constructor(
         entry.rule?.let { scope.events(PageRefused(it, actor(request).reported(), key(request).reported(), refusal)) }
     }
 
-    private fun leaving(request: Request) = Element.goTo(leaveTo(request))
+    private fun leaving(request: Request) = pageGoTo(leaveTo(request))
 
     companion object {
         /**
