@@ -1,5 +1,6 @@
 package org.http4k.connect.plugin
 
+import com.google.devtools.ksp.ApiFeatures
 import com.google.devtools.ksp.getAllSuperTypes
 import com.google.devtools.ksp.getConstructors
 import com.google.devtools.ksp.isPublic
@@ -22,8 +23,8 @@ import org.http4k.connect.PagedAction
 import org.http4k.connect.RemoteFailure
 import java.util.Locale.ROOT
 
-class Http4kConnectActionVisitor(private val log: (Any?) -> Unit) :
-    KSEmptyVisitor<KSClassDeclaration, Sequence<FunSpec>>(true) {
+class Http4kConnectActionVisitor(apiFeatures: ApiFeatures, private val log: (Any?) -> Unit) :
+    KSEmptyVisitor<KSClassDeclaration, Sequence<FunSpec>>(apiFeatures) {
     override fun visitClassDeclaration(
         classDeclaration: KSClassDeclaration,
         data: KSClassDeclaration
