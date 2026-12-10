@@ -62,13 +62,15 @@ fun InsertHotReloadScript(path: String): Filter {
             </script>
         """.trimIndent()
 
+    val script = reloadScript(path)
+
     return Filter { next ->
         {
             next(it).run {
                 when (TEXT_HTML) {
-                    contentType() -> {
-                        val newBody = bodyString().replace("</body>", "</body>${reloadScript(path)}")
-                        body(newBody).replaceHeader("Content-Length", newBody.length.toString())
+                    contentType() -> bodyString().let { html ->
+                        val end = html.lastIndexOf("</body>").takeIf { it >= 0 } ?: html.length
+                        removeHeader("Content-Length").body(html.replaceRange(end, end, script))
                     }
 
                     else -> this

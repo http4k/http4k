@@ -1,7 +1,7 @@
 <html>
   <head></head>
-  <body></body>
-  <script>
+  <body>
+    <script>
 (function() {
     async function pingServer() {
         try {
@@ -44,4 +44,5 @@
     connect();
 })();
 </script>
+  </body>
 </html>

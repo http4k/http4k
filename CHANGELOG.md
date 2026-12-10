@@ -7,7 +7,7 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 
 > **Distribution notice** - from 1 October 2026, Maven Central receives http4k releases approximately quarterly. [maven.http4k.org](https://maven.http4k.org) continues on the normal 1-2 week cadence. Both channels are supported. Background and current status: **[DISTRIBUTION.md](https://www.http4k.org/distribution/)**
 
-### v6.69.0.0-ee
+### v6.69.0.0-ee (uncut)
 - **http4k-***: Upgrade versions
 - **http4k-verify**: [Break] The Verify Gradle plugin is published as `http4k-verify`, not `http4k-tools-verify`. A build that applies it with `id("org.http4k.verify")` needs no change.
 - **http4k-fanbelt**: [Behaviour change] A `Node` audo compresses its responses and streams with Brotli.
@@ -17,7 +17,8 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 - **http4k-web-datastar**: [Fix] `Element.goTo` marks the page as redirecting, and `Element.goToUnlessRedirecting` gives way to it.
 - **http4k-web-datastar**: [Fix] `String.asScriptString()` quotes a string for a script element, so it can't end its quotes or the script.
 - **http4k-ai-mcp-sdk**: [Fix] A streaming HTTP client that subscribes as soon as it receives a response gets that response replayed, so the http4k MCP client's `start()` no longer waits forever.
-- **http4k-fanbelt**: [New] With `FANBELT_DEV=true`, every page a `Node` serves shows a debug panel. It outlines the elements each push changes, and counts the pushes.
+- **http4k-tools-hotreload**: [Fix] `InsertHotReloadScript` inserts its script once, before the last `</body>`.
+- **http4k-fanbelt**: [New] With `FANBELT_DEV=true`, every page a `Node` serves shows a debug panel. 
 
 ### v6.68.0.0-ee
 - **http4k-***: Upgrade versions
