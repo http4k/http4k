@@ -6,7 +6,7 @@ plugins {
     id("org.http4k.default-license")
 }
 
-val excluded = setOf("http4k-tools", "http4k-incubator-ai-client", "http4k-incubator-db")
+val excluded = setOf("http4k-tools", "http4k-incubator-ai-client", "http4k-incubator-db", "http4k-storyboard")
 dependencies {
     constraints {
         rootProject.subprojects

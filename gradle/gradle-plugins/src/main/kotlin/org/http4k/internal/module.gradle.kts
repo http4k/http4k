@@ -36,7 +36,7 @@ tasks.withType<io.gitlab.arturbosch.detekt.DetektCreateBaselineTask>().configure
 spotless {
     kotlin {
         target("src/**/*.kt")
-        targetExclude("**/build/**", "**/generated/**")
+        targetExclude("**/build/**", "**/generated/**", "src/*/resources/**")
         ktlint(ktlintVersion()).editorConfigOverride(
             mapOf(
                 "ktlint_code_style" to "intellij_idea",
