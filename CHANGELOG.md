@@ -21,7 +21,8 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 - **http4k-tools-hotreload**: [Fix] `InsertHotReloadScript` inserts its script once, before the last `</body>`.
 - **http4k-testing-webdriver**: [Fix] `Http4kWebDriver.pageSource` shows the page as it is now, including text typed with `sendKeys`. It returns the response body as sent until the page changes.
 - **http4k-testing-webdriver**: [Fix] `Http4kWebDriver.pageSource` returns the `PageBehaviour.pageSource` of the page when the behaviour gives one.
-- **http4k-fanbelt**: [New] With `FANBELT_DEV=true`, every page a `Node` serves shows a debug panel. 
+- **http4k-serverless-lambda**: [Fix] `S3EventAdapter` ignores unknown fields in S3 event notifications, such as `hasObjectAnnotation`.
+- **http4k-fanbelt**: [New] With `FANBELT_DEV=true`, every page a `Node` serves shows a debug panel. H/T @aharin
 
 ### v6.68.0.0-ee
 - **http4k-***: Upgrade versions
