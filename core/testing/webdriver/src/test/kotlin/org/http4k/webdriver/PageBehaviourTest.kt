@@ -238,4 +238,15 @@ class PageBehaviourTest {
 
         assertThat(browser.findElement(By.id("where")).text, equalTo("second"))
     }
+
+    @Test
+    fun `page source is delegated to the behaviour`() {
+        val browser = Http4kWebDriver(app, behaviour = object : PageBehaviour {
+            override fun pageSource(document: Document) = "rendered ${document.title().ifEmpty { "page" }}"
+        })
+
+        browser.get("/")
+
+        assertThat(browser.pageSource, equalTo("rendered page"))
+    }
 }

@@ -171,7 +171,7 @@ class Http4kWebDriver(
         return current?.findSettledElements(by)?.firstOrNull() ?: throw org.openqa.selenium.NoSuchElementException(by.toString())
     }
 
-    override fun getPageSource(): String? = current?.source
+    override fun getPageSource(): String? = current?.let { behaviour.pageSource(it.document) ?: it.source }
 
     private fun pageRelative(uri: Uri): Uri {
         val page = current ?: return uri
