@@ -20,11 +20,12 @@ import org.http4k.server.Helidon
 import org.http4k.server.asServer
 import org.http4k.testing.Approver
 import org.http4k.testing.HtmlApprovalTest
+import org.http4k.util.PortBasedTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 
 @ExtendWith(HtmlApprovalTest::class)
-class InsertHotReloadScriptKtTest {
+class InsertHotReloadScriptKtTest : PortBasedTest {
 
     @Test
     fun `inserts script into HTML`(approver: Approver) {

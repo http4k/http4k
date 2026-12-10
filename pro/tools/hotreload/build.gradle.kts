@@ -7,9 +7,10 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":http4k-realtime-core"))
+    api(project(":http4k-realtime-core"))
 
     testImplementation(project(":http4k-testing-approval"))
     testImplementation(project(":http4k-testing-hamkrest"))
     testImplementation(project(":http4k-server-helidon"))
+    testImplementation(testFixtures(project(":http4k-core")))
 }
