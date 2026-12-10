@@ -11,6 +11,13 @@ import io.opentelemetry.sdk.testing.exporter.InMemoryMetricReader
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
 import io.opentelemetry.sdk.trace.SdkTracerProvider
 import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor
+import org.http4k.client.JavaHttpClient
+import org.http4k.core.BodyMode.Stream
+import org.http4k.core.Brotli
+import org.http4k.core.ContentEncoding
+import org.http4k.core.ContentType.Companion.IMAGE_PNG
+import org.http4k.core.ContentType.Companion.TEXT_HTML
+import org.http4k.core.Gzip
 import org.http4k.core.HttpHandler
 import org.http4k.core.Method.GET
 import org.http4k.core.PolyHandler
@@ -24,9 +31,13 @@ import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
 import org.http4k.fanbelt.store.recordTenant
 import org.http4k.fanbelt.testing.infrastructure.TestRuntime
 import org.http4k.fanbelt.testing.infrastructure.TestScheduler
+import org.http4k.lens.contentType
 import org.http4k.server.Http4kServer
+import org.http4k.server.Jetty
 import org.http4k.server.PolyServerConfig
 import org.http4k.sse.SseHandler
+import org.http4k.sse.SseMessage.Data
+import org.http4k.sse.SseResponse
 import org.http4k.util.PortBasedTest
 import org.http4k.websocket.WsHandler
 import org.junit.jupiter.api.Test
@@ -47,6 +58,8 @@ class NodeTest : PortBasedTest {
             log += "close $name"
         }
     }
+
+    private val page = Node(PolyHandler({ Response(OK).contentType(TEXT_HTML).body(PAGE) }), AppInfra(TestRuntime()))
 
     private val server = object : PolyServerConfig {
         override fun toServer(http: HttpHandler?, ws: WsHandler?, sse: SseHandler?) = object : Http4kServer {
@@ -112,4 +125,46 @@ class NodeTest : PortBasedTest {
             equalTo(1L)
         )
     }
+
+    @Test
+    fun `a page is sent brotli compressed to a client that accepts it`() {
+        val response = page.handler.http!!(Request(GET, "/").header("accept-encoding", "br"))
+
+        assertThat(response.header("content-encoding"), equalTo("br"))
+        assertThat(String(ContentEncoding.Brotli().decoder(response.body.stream).readBytes()), equalTo(PAGE))
+    }
+
+    @Test
+    fun `a page is sent gzip compressed to a client that accepts only gzip`() {
+        val response = page.handler.http!!(Request(GET, "/").header("accept-encoding", "gzip"))
+
+        assertThat(response.header("content-encoding"), equalTo("gzip"))
+        assertThat(String(ContentEncoding.Gzip().decoder(response.body.stream).readBytes()), equalTo(PAGE))
+    }
+
+    @Test
+    fun `a body of a type that is already compressed is sent as it is`() {
+        val image = Node(PolyHandler({ Response(OK).contentType(IMAGE_PNG).body("png bytes") }), AppInfra(TestRuntime()))
+
+        val response = image.handler.http!!(Request(GET, "/").header("accept-encoding", "br"))
+
+        assertThat(response.header("content-encoding"), equalTo(null))
+        assertThat(response.bodyString(), equalTo("png bytes"))
+    }
+
+    @Test
+    fun `a stream is sent brotli compressed to a client that accepts it`() {
+        val stream = Node(PolyHandler(sse = { SseResponse(OK) { it.send(Data("a patch")).close() } }), AppInfra(TestRuntime()))
+
+        stream.asServer(Jetty(0)).start().use { server ->
+            val response = JavaHttpClient(responseBodyMode = Stream)(
+                Request(GET, "http://localhost:${server.port()}/").header("accept", "text/event-stream").header("accept-encoding", "br")
+            )
+
+            assertThat(response.header("content-encoding"), equalTo("br"))
+            assertThat(String(ContentEncoding.Brotli().decoder(response.body.stream).readBytes()), equalTo("data:a patch\n\n"))
+        }
+    }
 }
+
+private const val PAGE = "<html><body>a page</body></html>"

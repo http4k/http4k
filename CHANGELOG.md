@@ -10,6 +10,7 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 ### v6.69.0.0-ee
 - **http4k-***: Upgrade versions
 - **http4k-verify**: [Break] The Verify Gradle plugin is published as `http4k-verify`, not `http4k-tools-verify`. A build that applies it with `id("org.http4k.verify")` needs no change.
+- **http4k-fanbelt**: [Behaviour change] A `Node` audo compresses its responses and streams with Brotli.
 - **http4k-fanbelt**: [Fix] Distinguish lost access from not-found redirection.
 - **http4k-fanbelt**: [Fix] An action's `GoTo` wins over its page's `leaveTo` when the action also takes away the viewer's access.
 - **http4k-testing-webdriver-datastar**: [Fix] `DatastarWebDriver` follows the scripts from `Element.goTo` and `Element.goToUnlessRedirecting`.

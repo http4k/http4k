@@ -10,6 +10,7 @@ dependencies {
     api(libs.values4k)
     api(libs.tx4k)
     api(project(":http4k-core"))
+    api(project(":http4k-compression"))
     api(project(":http4k-config"))
     api(project(":http4k-format-moshi"))
     api(project(":http4k-template-core"))
