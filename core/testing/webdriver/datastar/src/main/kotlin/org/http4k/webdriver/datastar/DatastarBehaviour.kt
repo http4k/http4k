@@ -94,11 +94,6 @@ class DatastarBehaviour(
         if (request.header("datastar-request") != null) actions += ActionResult(request.method, request.uri, response.status)
     }
 
-    fun pageSource(): String {
-        autoSettleIfNeeded()
-        return document.outerHtml()
-    }
-
     override fun beforeFind() = autoSettleIfNeeded()
 
     private fun autoSettleIfNeeded() {
