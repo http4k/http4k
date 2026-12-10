@@ -1,6 +1,7 @@
 package org.http4k.webdriver
 
 import com.natpryce.hamkrest.assertion.assertThat
+import com.natpryce.hamkrest.containsSubstring
 import com.natpryce.hamkrest.equalTo
 import com.natpryce.hamkrest.present
 import org.http4k.core.Credentials
@@ -224,5 +225,21 @@ class Http4kWebDriverTest {
 
         assertThat(receivedRequest, present())
         assertThat(receivedRequest?.basicAuthentication(), equalTo(Credentials(username, password)))
+    }
+
+    @Test
+    fun `page source shows keys sent to an input`() {
+        driver.get("/bob")
+        driver.findElement(By.name("text1")).sendKeys("typed")
+
+        assertThat(driver.pageSource.orEmpty(), containsSubstring("value=\"typed\""))
+    }
+
+    @Test
+    fun `page source shows keys sent to a textarea`() {
+        driver.get("/bob")
+        driver.findElement(By.name("textarea1")).sendKeys("typed")
+
+        assertThat(driver.pageSource.orEmpty(), containsSubstring(">typed</textarea>"))
     }
 }

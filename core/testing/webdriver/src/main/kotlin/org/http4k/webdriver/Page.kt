@@ -22,6 +22,10 @@ data class Page(
     /** The live document for this page: mutations are reflected in subsequent element lookups. */
     val document: Document = Jsoup.parse(contents)
 
+    private val loadedHtml = document.outerHtml()
+
+    internal val source: String get() = document.outerHtml().takeUnless { it == loadedHtml } ?: contents
+
     fun findElement(by: By) = findElements(by).firstOrNull()
 
     fun findElements(by: By): List<WebElement> = by.findElements(JSoupElementFinder(navigate, getURL, document, behaviour))
