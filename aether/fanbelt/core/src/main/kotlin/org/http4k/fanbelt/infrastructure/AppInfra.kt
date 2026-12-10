@@ -5,6 +5,7 @@ import org.http4k.fanbelt.bus.Backplane
 import org.http4k.fanbelt.bus.LocalTransport
 import org.http4k.fanbelt.bus.Transport
 import org.http4k.fanbelt.infrastructure.FanbeltSettings.FANBELT_BACKPLANE_HEAL
+import org.http4k.fanbelt.infrastructure.FanbeltSettings.FANBELT_DEV
 import org.http4k.fanbelt.infrastructure.FanbeltSettings.FANBELT_PRESENCE_HEARTBEAT
 import org.http4k.fanbelt.infrastructure.FanbeltSettings.FANBELT_PRESENCE_TTL
 import org.http4k.fanbelt.infrastructure.FanbeltSettings.FANBELT_REDRAW_LIMIT
@@ -34,6 +35,7 @@ class AppInfra(
     internal val bus = Backplane(transport, runtime, FANBELT_BACKPLANE_HEAL(env))
     internal val presence: Presence = SharedPresence(presenceBackend, bus, runtime.scheduler, runtime.clock, runtime.random, runtime.events, FANBELT_PRESENCE_TTL(env), FANBELT_PRESENCE_HEARTBEAT(env))
     internal val keepAlive = FANBELT_STREAM_KEEPALIVE(env)
+    internal val dev = FANBELT_DEV(env)
 
     private val redrawing = Semaphore(FANBELT_REDRAW_LIMIT(env).value, true)
 

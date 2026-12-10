@@ -32,7 +32,7 @@ class Node(handler: PolyHandler, infra: AppInfra, vararg jobs: Job<*>, work: Lis
             .then(PolyFilters.OpenTelemetryMetrics.RequestCounter(meter, clock = infra.runtime.clock))
             .then(PolyFilters.OpenTelemetryMetrics.RequestTimer(meter, clock = infra.runtime.clock))
             .then(PolyFilters.Compression(ContentEncoding.Brotli(), ContentEncoding.Gzip(), shouldCompress = compressible))
-            .then(handler)
+            .then(if (infra.dev) DebugPanel.then(handler) else handler)
     }
 
     override fun start() = parts.filterIsInstance<Lifecycle>().forEach(Lifecycle::start)

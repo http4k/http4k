@@ -17,6 +17,7 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 - **http4k-web-datastar**: [Fix] `Element.goTo` marks the page as redirecting, and `Element.goToUnlessRedirecting` gives way to it.
 - **http4k-web-datastar**: [Fix] `String.asScriptString()` quotes a string for a script element, so it can't end its quotes or the script.
 - **http4k-ai-mcp-sdk**: [Fix] A streaming HTTP client that subscribes as soon as it receives a response gets that response replayed, so the http4k MCP client's `start()` no longer waits forever.
+- **http4k-fanbelt**: [New] With `FANBELT_DEV=true`, every page a `Node` serves shows a debug panel. It outlines the elements each push changes, and counts the pushes.
 
 ### v6.68.0.0-ee
 - **http4k-***: Upgrade versions
