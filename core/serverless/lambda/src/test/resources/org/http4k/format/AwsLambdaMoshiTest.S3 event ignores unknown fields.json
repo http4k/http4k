@@ -1,0 +1,47 @@
+{
+  "Records": [
+    {
+      "awsRegion": "awsRegion",
+      "eventName": "eventName",
+      "eventSource": "eventSource",
+      "eventTime": "1970-01-01T00:00:00.000Z",
+      "eventVersion": "eventVersion",
+      "requestParameters": {
+        "sourceIPAddress": "sourceIp",
+        "unknown": true
+      },
+      "responseElements": {
+        "x-amz-id-2": "xAmzId2",
+        "x-amz-request-id": "xAmzRequestId",
+        "unknown": true
+      },
+      "s3": {
+        "configurationId": "configurationId",
+        "bucket": {
+          "name": "name",
+          "ownerIdentity": {
+            "principalId": "principalId",
+            "unknown": true
+          },
+          "arn": "arn",
+          "unknown": true
+        },
+        "object": {
+          "key": "key",
+          "size": 123,
+          "eTag": "eTag",
+          "versionId": "versionId",
+          "sequencer": "sequence",
+          "hasObjectAnnotation": true
+        },
+        "s3SchemaVersion": "s3SchemaVersion",
+        "unknown": true
+      },
+      "userIdentity": {
+        "principalId": "principalId",
+        "unknown": true
+      },
+      "unknown": true
+    }
+  ]
+}

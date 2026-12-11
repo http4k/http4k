@@ -44,7 +44,7 @@ object S3EventAdapter : TypedJsonAdapterFactory<S3Event>(S3Event::class.java) {
                                     "responseElements" -> responseElements()
                                     "s3" -> s3()
                                     "userIdentity" -> userIdentity()
-                                    else -> error("unknown key")
+                                    else -> skipValue()
                                 }
                             }
                         }
@@ -105,7 +105,7 @@ object S3EventAdapter : TypedJsonAdapterFactory<S3Event>(S3Event::class.java) {
 private fun JsonReader.userIdentity() = obj({ it -> UserIdentityEntity(it["principalId"] as? String) }) {
     when (it) {
         "principalId" -> nextString()
-        else -> error("unknown key")
+        else -> skipValue()
     }
 }
 
@@ -124,7 +124,7 @@ private fun JsonReader.s3() = obj(
         "bucket" -> bucket()
         "object" -> `object`()
         "s3SchemaVersion" -> nextString()
-        else -> error("unknown key")
+        else -> skipValue()
     }
 }
 
@@ -144,7 +144,7 @@ private fun JsonReader.`object`() =
             "eTag" -> nextString()
             "versionId" -> nextString()
             "sequencer" -> nextString()
-            else -> error("unknown key")
+            else -> skipValue()
         }
     }
 
@@ -160,7 +160,7 @@ private fun JsonReader.bucket() =
             "name" -> nextString()
             "ownerIdentity" -> userIdentity()
             "arn" -> nextString()
-            else -> error("unknown key")
+            else -> skipValue()
         }
     }
 
@@ -168,7 +168,7 @@ private fun JsonReader.requestParameters() =
     obj({ it -> RequestParametersEntity(it["sourceIPAddress"] as? String) }) {
         when (it) {
             "sourceIPAddress" -> nextString()
-            else -> error("unknown key")
+            else -> skipValue()
         }
     }
 
@@ -177,6 +177,6 @@ private fun JsonReader.responseElements() =
         when (it) {
             "x-amz-id-2" -> nextString()
             "x-amz-request-id" -> nextString()
-            else -> error("unknown key")
+            else -> skipValue()
         }
     }
