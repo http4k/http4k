@@ -178,6 +178,39 @@ class AwsLambdaMoshiTest {
     }
 
     @Test
+    fun `S3 event ignores unknown fields`() {
+        val actual = javaClass.getResourceAsStream("AwsLambdaMoshiTest.S3 event ignores unknown fields.json")!!
+            .reader().readText()
+            .let { asA<S3Event>(it) }
+
+        val expected = S3Event(
+            listOf(
+                S3EventNotificationRecord(
+                    "awsRegion",
+                    "eventName",
+                    "eventSource",
+                    ISODateTimeFormat.dateTime().print(DateTime(0, UTC)),
+                    "eventVersion",
+                    RequestParametersEntity("sourceIp"),
+                    ResponseElementsEntity("xAmzId2", "xAmzRequestId"),
+                    S3Entity(
+                        "configurationId",
+                        S3BucketEntity(
+                            "name",
+                            UserIdentityEntity("principalId"), "arn"
+                        ),
+                        S3ObjectEntity("key", 123, "eTag", "versionId", "sequence"),
+                        "s3SchemaVersion"
+                    ),
+                    UserIdentityEntity("principalId")
+                )
+            )
+        )
+
+        assertThat(asFormatString(actual), equalTo(asFormatString(expected)))
+    }
+
+    @Test
     fun `Scheduled event`(approver: Approver) {
         approver.assertRoundtrips(ScheduledEvent().apply {
             id = "id"
