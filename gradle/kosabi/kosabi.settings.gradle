@@ -1,0 +1,44 @@
+// Kosabi source-only ABIs (opt-in, off by default; see gradle/kosabi/README.md).
+// Applied from settings.gradle.kts only when -Phttp4k.kosabi.plugin=<classpath> is set.
+
+def pluginJars = providers.gradleProperty("http4k.kosabi.plugin").get().tokenize(File.pathSeparator)
+
+// Auto-tune worker concurrency to stay within 4c GitHub runners (2), 8c laptops (4), and 16c laptops (6),
+// while honoring any explicit -Pkosabi.* override.
+def cpus = Runtime.runtime.availableProcessors()
+def defaultMaxAbis = Math.max(2, Math.min(6, (int) (cpus / 2)))
+def hasCompareJar = providers.gradleProperty("kosabi.compareAbiJar").isPresent()
+
+gradle.rootProject { root ->
+    root.buildscript.dependencies.add("classpath", root.files(pluginJars))
+}
+
+gradle.allprojects { p ->
+    if (p == p.rootProject) return
+    if (!p.hasProperty("kosabi.maxParallelAbis")) {
+        p.extensions.extraProperties.set("kosabi.maxParallelAbis", defaultMaxAbis.toString())
+    }
+    p.pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
+        p.pluginManager.apply(p.rootProject.buildscript.classLoader.loadClass("com.facebook.kosabi.gradle.KosabiPlugin"))
+
+        if (!hasCompareJar) {
+            p.tasks.matching { it.name == "kosabiCompareAbi" }.configureEach { t ->
+                t.enabled = false
+            }
+        }
+
+        // :http4k-api-openapi generates SwaggerUiProps.kt via syncSwaggerUi before compileKotlin.
+        if (p.path == ":http4k-api-openapi") {
+            p.afterEvaluate {
+                p.tasks.matching { it.name == "kosabiAbi" }.configureEach { t ->
+                    t.dependsOn("syncSwaggerUi")
+                    t.sources.from(
+                        p.layout.buildDirectory.dir("generated/sources/swaggerUi/kotlin").map { dir ->
+                            dir.asFileTree.matching { include("**/*.kt") }
+                        }
+                    )
+                }
+            }
+        }
+    }
+}

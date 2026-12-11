@@ -29,3 +29,7 @@ rootDir.walkTopDown()
         include(":http4k-$moduleName")
         project(":http4k-$moduleName").projectDir = File(it.absoluteFile.path)
     }
+
+if (providers.gradleProperty("http4k.kosabi.plugin").isPresent) {
+    apply(from = "gradle/kosabi/kosabi.settings.gradle")
+}
