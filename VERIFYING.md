@@ -48,7 +48,9 @@ artifact is intact and that it was signed by the http4k release key — not an i
 
 ## Enterprise Edition - https://maven.http4k.org (cosign + SLSA provenance)
 
-The commercial **http4k Enterprise Edition** distribution additionally ships
-[Sigstore/cosign](https://www.sigstore.dev/) signatures and SLSA build provenance attestations,
-verifiable with the `cosign` CLI or the [http4k Verify](https://verify.http4k.org) tooling. See the
+The commercial **http4k Enterprise Edition** distribution additionally ships, for each module, a
+CycloneDX SBOM, a CycloneDX cryptography bill of materials (CBOM) and a licence report. Every jar,
+POM, SBOM, CBOM and licence report has a [Sigstore/cosign](https://www.sigstore.dev/) signature,
+and each module has a signed SLSA build provenance attestation. All of them are verifiable with the
+`cosign` CLI or the [http4k Verify](https://verify.http4k.org) tooling. See the
 [Enterprise documentation](https://http4k.org/enterprise) for details on accessing this edition.

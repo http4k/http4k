@@ -50,6 +50,10 @@ another CNA; we simply do not undertake to request one on their behalf.
 See [VERIFYING.md](VERIFYING.md) for instructions on verifying the integrity, authenticity, and
 signer identity of released artifacts.
 
+## Post-quantum cryptography
+
+See [POST-QUANTUM.md](POST-QUANTUM.md) for what http4k does about post-quantum cryptography.
+
 ## Security expectations for users
 
 http4k is an HTTP toolkit; the security of an application built with it depends on how it is used.

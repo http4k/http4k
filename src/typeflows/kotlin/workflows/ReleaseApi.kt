@@ -19,8 +19,11 @@ import org.http4k.typeflows.GithubActionConstants.CHECKOUT
 import org.http4k.typeflows.GithubActionConstants.SETUP_GRADLE
 import workflows.Actions.ADD_AND_COMMIT
 import workflows.Actions.GITHUB_PUSH
-import workflows.Standards.Java
+import workflows.Actions.SetupJavaAction
 import workflows.Standards.RELEASE_EVENT
+import workflows.Standards.ValidateVersion
+
+private val VERSION_OR_INPUT = $$"${{ github.event.client_payload.version || inputs.version }}"
 
 class ReleaseApi : Builder<Workflow> {
     override fun build() = Workflow("release-api") {
@@ -34,16 +37,21 @@ class ReleaseApi : Builder<Workflow> {
         permissions = Permissions(Contents to Read)
 
         jobs += Job("release-api", UBUNTU_LATEST) {
-            steps += Checkout(CHECKOUT)
+            steps += ValidateVersion(VERSION_OR_INPUT)
 
-            steps += Java
+            steps += Checkout(CHECKOUT) {
+                ref = VERSION_OR_INPUT
+            }
+
+            steps += SetupJavaAction
 
             steps += SetupGradle(SETUP_GRADLE)
 
             steps += RunCommand(
-                $$"./gradlew -i dokkaGenerateHtml -PreleaseVersion=\"${{ github.event.client_payload.version || inputs.version }}\" -Porg.gradle.parallel=true",
+                $$"./gradlew -i dokkaGenerateHtml -PreleaseVersion=\"$VERSION\" -Porg.gradle.parallel=true",
             ) {
                 name = "Generate API docs"
+                env["VERSION"] = VERSION_OR_INPUT
             }
 
             steps += Checkout(CHECKOUT) {

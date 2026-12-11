@@ -28,15 +28,15 @@ import workflows.Actions.CODECOV
 import workflows.Actions.CREATE_GITHUB_APP_TOKEN
 import workflows.Actions.DEPENDENCY_REVIEW
 import workflows.Actions.JUNIT_REPORT
+import workflows.Actions.SetupJavaAction
 import workflows.Actions.WRAPPER_VALIDATION
-import workflows.Standards.Java
 import workflows.Standards.MAIN_REPO
 
 class Build : Builder<Workflow> {
     override fun build() = Workflow("build-http4k") {
         displayName = "Build"
         on += Push {
-            branches = Branches.Only("master")
+            branches = Branches.Only("master", "ee", "lts")
             paths = Paths.Ignore("**/*.md")
         }
 
@@ -70,7 +70,7 @@ class Build : Builder<Workflow> {
                 with["fail-on-severity"] = "high"
             }
 
-            steps += Java
+            steps += SetupJavaAction
 
             steps += SetupGradle(SETUP_GRADLE)
 
@@ -93,6 +93,7 @@ class Build : Builder<Workflow> {
             steps += UseAction(BUILDNOTE) {
                 name = "Buildnote"
                 condition = always()
+                continueOnError = true
             }
 
             steps += UseAction(JUNIT_REPORT) {
@@ -101,13 +102,14 @@ class Build : Builder<Workflow> {
                 with["report_paths"] = "**/build/test-results/test/TEST-*.xml"
                 with["github_token"] = Secrets.GITHUB_TOKEN
                 with["check_annotations"] = "true"
-                with["update_check"] = "true"
+                // create a separate check: updating the job's own check run fails with HttpError, which would skip the release step
+                with["update_check"] = "false"
             }
 
             steps += UseAction(CREATE_GITHUB_APP_TOKEN) {
                 name = "Generate release token"
                 id = "release-token"
-                condition = GitHub.ref.isEqualTo("refs/heads/master")
+                condition = isReleaseBranchPush
                 with["app-id"] = Secrets.string("RELEASE_APP_ID")
                 with["private-key"] = Secrets.string("RELEASE_APP_PRIVATE_KEY")
             }
@@ -121,9 +123,12 @@ class Build : Builder<Workflow> {
             """.trimIndent()
             ) {
                 name = "Release (if required)"
-                condition = GitHub.ref.isEqualTo("refs/heads/master")
+                condition = isReleaseBranchPush
                 env["GH_TOKEN"] = $$"${{ steps.release-token.outputs.token }}"
             }
         }
     }
 }
+
+private val isReleaseBranchPush = StrExp.of("github.event_name").isEqualTo("push")
+

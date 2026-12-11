@@ -11,10 +11,23 @@ jobs:
     permissions:
       contents: write
     steps:
+    - name: Validate release version
+      run: |-
+        if [[ ! "$VERSION" =~ ^v?[0-9]+(\.[0-9]+){3}(-[A-Za-z0-9.-]+)?$ ]]; then
+          echo "::error::Refusing to proceed: '$VERSION' is not a valid release version"
+          exit 1
+        fi
+      env:
+        VERSION: ${{ github.event.client_payload.version }}
+      shell: bash
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        ref: ${{ github.event.client_payload.version }}
     - name: Build release note
-      run: bin/build_release_note.sh ${{ github.event.client_payload.version }} > NOTE.md
+      run: bin/build_release_note.sh "$VERSION" > NOTE.md
+      env:
+        VERSION: ${{ github.event.client_payload.version }}
       shell: bash
     - name: Create Release
       uses: actions/create-release@0cb9c9b65d5d1901c1f53e5e66eaf4afd303e70e
