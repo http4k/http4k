@@ -40,15 +40,15 @@ data class Timeline(val lanes: List<Lane>, val columns: Int) {
             val named = { text: Any? -> longestFirst.fold(text.toString()) { name, (from, to) -> name.replace(from, to) } }
             val lanes = traces
                 .sortedBy { it.trace.stage }
-                .groupBy { named(it.trace.lane + it.tenant) }
-                .map { (name, traced) -> Lane(name, traced.map { Marble(it.column, it.trace.kind, it.leadsTo(traces, named)) }, traced.first().trace.stage, traced.first().tenantName) }
+                .groupBy { named(it.trace.lane + it.suffix) }
+                .map { (name, traced) -> Lane(name, traced.map { Marble(it.column, it.trace.kind, it.leadsTo(traces, named)) }, traced.first().trace.stage, traced.first().tenant) }
             return Timeline(lanes, traces.size)
         }
     }
 }
 
 private data class Traced(val column: Int, val trace: FanbeltTrace, val tenant: String) {
-    val tenantName = tenant.removePrefix(" @")
+    val suffix = if (tenant.isEmpty()) "" else " @$tenant"
 
     fun leadsTo(traces: List<Traced>, named: (Any?) -> String): List<Int> {
         val later = traces.drop(column + 1).filter { it.tenant == tenant }
@@ -73,10 +73,7 @@ private data class Traced(val column: Int, val trace: FanbeltTrace, val tenant: 
 }
 
 private val Event.tenant: String
-    get() {
-        val tenant = eventTenant(this) ?: return ""
-        return " @$tenant"
-    }
+    get() = eventTenant(this)?.toString().orEmpty()
 
 private val FanbeltTrace.stage
     get() = when (this) {

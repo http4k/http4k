@@ -2,6 +2,7 @@ package org.http4k.fanbelt.testing.visualisation
 
 import org.http4k.fanbelt.testing.visualisation.Marble.Kind
 import org.http4k.tracing.TraceRender
+import java.util.Locale
 
 /**
  * Renders a marble timeline as an HTML page: lanes grouped by stage, with a line from each marble to what it led to.
@@ -105,7 +106,7 @@ $svg
 
     private fun delay(column: Int) = START + column * STEP
 
-    private fun seconds(value: Double) = "%.2fs".format(java.util.Locale.ROOT, value)
+    private fun seconds(value: Double) = "%.2fs".format(Locale.ROOT, value)
 
     private fun String.escaped() = replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
