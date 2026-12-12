@@ -10,9 +10,12 @@ import org.http4k.core.Method.GET
 import org.http4k.core.Request
 import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
+import org.http4k.core.Uri
 import org.http4k.core.then
 import org.http4k.events.Event
+import org.http4k.events.HttpEvent
 import org.http4k.events.MetadataEvent
+import org.http4k.events.ProtocolEvent
 import org.http4k.fanbelt.Tracing
 import org.http4k.filter.ZipkinTraces
 import org.http4k.testing.Approver
@@ -43,7 +46,7 @@ class AppRuntimeTest {
         }
 
         val trace = request.spanContext.traceId
-        assertThat(recorded.map { ((it as MetadataEvent).metadata["traces"] as ZipkinTraces).traceId.value }, equalTo(listOf(trace)))
+        assertThat(recorded.map { ((it as MetadataEvent).metadata["traces"] as ZipkinTraces).traceId.value }, equalTo(listOf(trace, trace)))
         assertThat(tracing.finished.filter { it.kind == CLIENT }.map { it.traceId }, equalTo(listOf(trace)))
     }
 
@@ -65,6 +68,19 @@ class AppRuntimeTest {
     }
 
     @Test
+    fun `each outbound call is reported to the runtime's events`() {
+        val recorded = mutableListOf<Event>()
+        val runtime = AppRuntime(clock = Clock.fixed(Instant.EPOCH, UTC), http = { Response(OK) }, events = { recorded += it })
+
+        runtime.http(Request(GET, "http://example.com/orders"))
+
+        assertThat(
+            recorded.map { (it as MetadataEvent).event },
+            equalTo(listOf<Event>(HttpEvent.Outgoing(Uri.of("http://example.com/orders"), GET, OK, 0, "orders")))
+        )
+    }
+
+    @Test
     fun `an outbound http client wraps the runtime's own, and keeps its clock, events and scheduler`() {
         val recorded = mutableListOf<Event>()
         val runtime = AppRuntime(http = echoesTrace, events = { recorded += it })
@@ -74,7 +90,7 @@ class AppRuntimeTest {
         assertThat(traced.clock, equalTo(runtime.clock))
         assertThat(traced.scheduler, equalTo(runtime.scheduler))
         traced.events(Thing)
-        assertThat(recorded.size, equalTo(1))
+        assertThat(recorded.map { (it as MetadataEvent).event::class }, equalTo(listOf(ProtocolEvent.Outgoing::class, Thing::class)))
     }
 
     @Test

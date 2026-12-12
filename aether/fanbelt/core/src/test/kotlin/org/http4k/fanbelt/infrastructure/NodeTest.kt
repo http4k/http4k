@@ -24,6 +24,9 @@ import org.http4k.core.PolyHandler
 import org.http4k.core.Request
 import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
+import org.http4k.core.Uri
+import org.http4k.events.HttpEvent
+import org.http4k.events.ProtocolEvent
 import org.http4k.fanbelt.acme
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Feature
@@ -123,6 +126,19 @@ class NodeTest : PortBasedTest {
         assertThat(
             metrics.collectAllMetrics().filter { it.name == "http.server.request.count" }.flatMap { it.longSumData.points }.sumOf { it.value },
             equalTo(1L)
+        )
+    }
+
+    @Test
+    fun `each request is reported to the runtime's events`() {
+        val runtime = TestRuntime()
+        val node = Node(PolyHandler({ Response(OK) }), AppInfra(runtime))
+
+        node.handler.http!!(Request(GET, "/orders"))
+
+        assertThat(
+            runtime.events.filterIsInstance<ProtocolEvent.Incoming>(),
+            equalTo(listOf(HttpEvent.Incoming(Uri.of("/orders"), GET, OK, 0, "orders")))
         )
     }
 

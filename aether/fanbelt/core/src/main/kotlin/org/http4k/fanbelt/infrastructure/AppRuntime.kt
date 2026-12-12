@@ -8,11 +8,13 @@ import org.http4k.core.then
 import org.http4k.events.AddOpenTelemetryTraces
 import org.http4k.events.EventFilters
 import org.http4k.events.Events
+import org.http4k.events.HttpEvent
 import org.http4k.events.then
 import org.http4k.fanbelt.bus.Subscription
 import org.http4k.fanbelt.events.FanbeltEvents
 import org.http4k.filter.ClientFilters
 import org.http4k.filter.OpenTelemetryTracing
+import org.http4k.filter.ResponseFilters
 import java.security.SecureRandom
 import java.time.Clock
 import java.time.Duration
@@ -52,7 +54,9 @@ interface AppRuntime : Lifecycle {
                 .then(EventFilters.AddOpenTelemetryTraces())
                 .then(events)
             override val scheduler = scheduler
-            override val http = ClientFilters.OpenTelemetryTracing(openTelemetry).then(http)
+            override val http = ClientFilters.OpenTelemetryTracing(openTelemetry)
+                .then(ResponseFilters.ReportHttpTransaction(clock) { this.events(HttpEvent.Outgoing(it)) })
+                .then(http)
             override val openTelemetry = openTelemetry
         }
     }
