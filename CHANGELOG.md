@@ -13,6 +13,7 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 - **http4k-testing-webdriver-datastar**: [Break] `DatastarBehaviour` has no `pageSource()`. Read the page source from `DatastarWebDriver.pageSource`.
 - **http4k-fanbelt**: [Behaviour change] A `Node` audo compresses its responses and reports all transactions to the event stream.
 - **http4k-fanbelt**: [Behaviour change] A `Node` reports each incoming transaction, and `AppRuntime` each outgoing HTTP call, to the runtime's events.
+- **http4k-fanbelt**: [Behaviour change] A `Node` reports each request or stream that throws as a failure, and answers it with a 500.
 - **http4k-fanbelt**: [Fix] Distinguish lost access from not-found redirection.
 - **http4k-fanbelt**: [Fix] An action's `GoTo` wins over its page's `leaveTo` when the action also takes away the viewer's access.
 - **http4k-testing-webdriver-datastar**: [Fix] `DatastarWebDriver` follows the scripts from `Element.goTo` and `Element.goToUnlessRedirecting`.
@@ -24,6 +25,7 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 - **http4k-testing-webdriver**: [Fix] `Http4kWebDriver.pageSource` returns the `PageBehaviour.pageSource` of the page when the behaviour gives one.
 - **http4k-serverless-lambda**: [Fix] `S3EventAdapter` ignores unknown fields in S3 event notifications, such as `hasObjectAnnotation`.
 - **http4k-fanbelt**: [New] With `FANBELT_DEV=true`, every page a `Node` serves shows a debug panel. H/T @aharin
+- **http4k-realtime-core**: [New] `PolyFilter.NoOp` passes a `PolyHandler` through as it is.
 
 ### v6.68.0.0-ee
 - **http4k-***: Upgrade versions

@@ -37,4 +37,11 @@ class PolyHandlerTest {
         assertThat(decorated.ws!!(Request(Method.GET, "")).subprotocol, equalTo("SUB"))
         assertThat(decorated.sse!!(Request(Method.GET, "")).status, equalTo(I_M_A_TEAPOT))
     }
+
+    @Test
+    fun `no op poly filter returns the handler it is given`() {
+        val p = PolyHandler(http = { Response(OK) }, sse = { SseResponse {} }, ws = { WsResponse {} })
+
+        assertThat(PolyFilter.NoOp.then(p), equalTo(p))
+    }
 }

@@ -23,11 +23,14 @@ import org.http4k.core.Method.GET
 import org.http4k.core.PolyHandler
 import org.http4k.core.Request
 import org.http4k.core.Response
+import org.http4k.core.Status.Companion.INTERNAL_SERVER_ERROR
 import org.http4k.core.Status.Companion.OK
 import org.http4k.core.Uri
 import org.http4k.events.HttpEvent
 import org.http4k.events.ProtocolEvent
+import org.http4k.events.ProtocolStatus
 import org.http4k.fanbelt.acme
+import org.http4k.fanbelt.events.RequestFailed
 import org.http4k.fanbelt.feature.Changes
 import org.http4k.fanbelt.feature.Feature
 import org.http4k.fanbelt.store.memory.InMemoryDocumentStorage
@@ -139,6 +142,21 @@ class NodeTest : PortBasedTest {
         assertThat(
             runtime.events.filterIsInstance<ProtocolEvent.Incoming>(),
             equalTo(listOf(HttpEvent.Incoming(Uri.of("/orders"), GET, OK, 0, "orders")))
+        )
+    }
+
+    @Test
+    fun `a request that throws is reported as a failure, and answered 500`() {
+        val runtime = TestRuntime()
+        val broken = IllegalStateException("broken")
+        val node = Node(PolyHandler({ throw broken }), AppInfra(runtime))
+
+        assertThat(node.handler.http!!(Request(GET, "/orders")).status, equalTo(INTERNAL_SERVER_ERROR))
+
+        assertThat(runtime.events.filterIsInstance<RequestFailed>(), equalTo(listOf(RequestFailed(broken))))
+        assertThat(
+            runtime.events.filterIsInstance<ProtocolEvent.Incoming>().map { it.status },
+            equalTo(listOf<ProtocolStatus>(INTERNAL_SERVER_ERROR))
         )
     }
 

@@ -18,6 +18,8 @@ fun interface PolyFilter : (PolyHandler) -> PolyHandler {
     companion object
 }
 
+val PolyFilter.Companion.NoOp: PolyFilter get() = PolyFilter { it }
+
 fun PolyFilter.then(next: PolyFilter): PolyFilter = PolyFilter { this(next(it)) }
 
 fun PolyFilter.then(next: PolyHandler): PolyHandler = this(next)
