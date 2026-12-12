@@ -31,4 +31,3 @@ private fun Response.isPage() =
 private object Panel {
     val script = "<script>" + javaClass.getResource("debug-panel.js")!!.readText() + "</script>"
 }
-
