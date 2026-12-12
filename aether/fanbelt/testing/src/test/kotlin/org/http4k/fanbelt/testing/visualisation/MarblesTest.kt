@@ -56,6 +56,84 @@ class MarblesTest {
     }
 
     @Test
+    fun `each lane knows which stage of a change it shows`() {
+        val traces = listOf(
+            Executed(OperationName.of("reserve"), "ann", null, Changes.of(setOf(Topic.of("seats")))),
+            Published(Topic.of("seats")),
+            Redrawn(RegionId.of("seats"), null, true),
+            Patched(RegionId.of("seats"), "ann", true),
+        )
+
+        assertThat(Timeline.of(traces).lanes.map { it.name to it.stage }, equalTo(listOf(
+            "ann reserve" to Stage.Acted,
+            "seats" to Stage.Published,
+            "#seats" to Stage.Redrawn,
+            "ann #seats" to Stage.Sent,
+        )))
+    }
+
+    @Test
+    fun `a change leads to the publishing of each topic it names, and a refusal leads nowhere`() {
+        val traces = listOf(
+            Executed(OperationName.of("reserve"), "ann", null, Changes.of(setOf(Topic.of("seats"), Topic.of("basket")))),
+            Published(Topic.of("seats")),
+            Published(Topic.of("basket")),
+            Executed(OperationName.of("reserve"), "bob", null, Rejected(FieldName.of("seat"), "Someone just took F12")),
+            Executed(OperationName.of("release"), "bob", null, Denied),
+            Published(Topic.of("seats")),
+        )
+
+        assertThat(Timeline.of(traces).links(), equalTo(listOf(0 to 1, 0 to 2)))
+    }
+
+    @Test
+    fun `a publish leads to every redraw before the next operation`() {
+        val traces = listOf(
+            Executed(OperationName.of("reserve"), "ann", null, Changes.of(setOf(Topic.of("seats")))),
+            Published(Topic.of("seats")),
+            Redrawn(RegionId.of("seats"), null, true),
+            Redrawn(RegionId.of("basket"), "ann", false),
+            Executed(OperationName.of("reserve"), "bob", null, Changes.of(setOf(Topic.of("seats")))),
+            Published(Topic.of("seats")),
+            Redrawn(RegionId.of("seats"), null, true),
+        )
+
+        assertThat(Timeline.of(traces).links(), equalTo(listOf(0 to 1, 1 to 2, 1 to 3, 4 to 5, 5 to 6)))
+    }
+
+    @Test
+    fun `a redraw that changed leads to its region's patches, only for the person its key names, and one with nothing new leads nowhere`() {
+        val traces = listOf(
+            Executed(OperationName.of("reserve"), "Fan(ann)", null, Changes.of(setOf(Topic.of("seats")))),
+            Published(Topic.of("seats")),
+            Redrawn(RegionId.of("seats"), "show", true),
+            Redrawn(RegionId.of("basket"), "Shopper(ann)", true),
+            Redrawn(RegionId.of("basket"), "Shopper(bob)", false),
+            Patched(RegionId.of("basket"), "Fan(ann)", true),
+            Patched(RegionId.of("seats"), "Fan(ann)", true),
+            Patched(RegionId.of("seats"), "Fan(bob)", true),
+        )
+        val aliases = mapOf("Shopper(ann)" to "ann", "Fan(ann)" to "ann", "Shopper(bob)" to "bob", "Fan(bob)" to "bob")
+
+        assertThat(Timeline.of(traces, aliases).links(), equalTo(listOf(0 to 1, 1 to 2, 1 to 3, 1 to 4, 2 to 6, 2 to 7, 3 to 5)))
+    }
+
+    @Test
+    fun `each tenant's changes lead only to what happens in that tenant`() {
+        val globex = TenantId.of("globex")
+        val traces = listOf<Event>(
+            eventTenant(acme, Executed(OperationName.of("reserve"), "ann", null, Changes.of(setOf(Topic.of("seats"))))),
+            eventTenant(globex, Executed(OperationName.of("reserve"), "cat", null, Changes.of(setOf(Topic.of("seats"))))),
+            eventTenant(acme, Published(Topic.of("seats"))),
+            eventTenant(globex, Published(Topic.of("seats"))),
+            eventTenant(acme, Redrawn(RegionId.of("seats"), null, true)),
+            eventTenant(globex, Redrawn(RegionId.of("seats"), null, true)),
+        )
+
+        assertThat(Timeline.of(traces).links(), equalTo(listOf(0 to 2, 1 to 3, 2 to 4, 3 to 5)))
+    }
+
+    @Test
     fun `aliases make keys readable wherever they appear in a lane's name, longest first`() {
         val show = "bb1ad573"
         val traces = listOf(
@@ -99,15 +177,17 @@ class MarblesTest {
     }
 
     @Test
-    fun `the html render draws one row per lane and every kind of marble, with dropped marbles hollow`(approver: Approver) {
+    fun `the html render groups lanes by stage, draws a line from each marble to what it led to, and colours each tenant`(approver: Approver) {
         val timeline = Timeline(
             listOf(
-                Lane("reserve", listOf(Marble(0, Kind.Changes), Marble(3, Kind.Rejected))),
-                Lane("release", listOf(Marble(4, Kind.Denied))),
-                Lane("#basket(<bob>)", listOf(Marble(1, Kind.Dropped))),
-                Lane("browser 1 #seats", listOf(Marble(2, Kind.Happened))),
+                Lane("ann reserve @acme", listOf(Marble(0, Kind.Changes, listOf(2)), Marble(6, Kind.Denied)), Stage.Acted, "acme"),
+                Lane("cat reserve @globex", listOf(Marble(1, Kind.Rejected)), Stage.Acted, "globex"),
+                Lane("seats @acme", listOf(Marble(2, Kind.Happened, listOf(3, 4))), Stage.Published, "acme"),
+                Lane("#seats @acme", listOf(Marble(3, Kind.Happened, listOf(5))), Stage.Redrawn, "acme"),
+                Lane("#basket(<bob>) @acme", listOf(Marble(4, Kind.Dropped)), Stage.Redrawn, "acme"),
+                Lane("ann #seats @acme", listOf(Marble(5, Kind.Happened)), Stage.Sent, "acme"),
             ),
-            columns = 5,
+            columns = 7,
         )
 
         val render = HtmlMarbles.render("Seats - two fans", timeline)
@@ -117,4 +197,6 @@ class MarblesTest {
     }
 
     private fun ascii(timeline: Timeline) = AsciiMarbles.render("marbles", timeline).content
+
+    private fun Timeline.links() = lanes.flatMap { it.marbles }.flatMap { marble -> marble.leadsTo.map { marble.column to it } }.sortedBy { it.first }
 }

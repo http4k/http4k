@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Seats - two fans</title>
+<style>
+:root { --ink: #1d1d1f; --line: #dcdce2; --band: #f6f6f8; --page: #ffffff; --hollow: #8a8a94; --changes: #2f9e44; --rejected: #e03131; --denied: #9c36b5; --happened: #f08c00; --tenant0: #f08c00; --tenant1: #1c7ed6; --tenant2: #0ca678; --tenant3: #ae3ec9; }
+@media (prefers-color-scheme: dark) { :root { --ink: #ececf1; --line: #3a3a42; --band: #222228; --page: #18181b; --hollow: #9a9aa4; --changes: #40c057; --rejected: #fa5252; --denied: #cc5de8; --happened: #ffa94d; --tenant0: #ffa94d; --tenant1: #4dabf7; --tenant2: #38d9a9; --tenant3: #da77f2; } }
+body { background: var(--page); color: var(--ink); font: 14px system-ui, sans-serif; margin: 24px; }
+h1 { font-size: 18px; font-weight: 600; margin: 0 0 16px; }
+.band { fill: var(--band); }
+.stage { fill: var(--ink); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.name { fill: var(--ink); font: 13px ui-monospace, Menlo, monospace; }
+.lane { stroke: var(--line); stroke-width: 1.5; }
+.link { fill: none; stroke-width: 2; stroke-linecap: round; opacity: .8; animation: draw .3s ease-out both; }
+.marble { animation: pop .3s cubic-bezier(.3, 1.6, .5, 1) both; transform-box: fill-box; transform-origin: center; }
+.glyph { fill: #ffffff; font-size: 13px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.changes { fill: var(--changes); }
+.rejected { fill: var(--rejected); }
+.denied { fill: var(--denied); }
+.dropped { fill: var(--page); stroke: var(--hollow); stroke-width: 2; }
+circle.tenant0 { fill: var(--tenant0); } .link.tenant0 { stroke: var(--tenant0); }
+circle.tenant1 { fill: var(--tenant1); } .link.tenant1 { stroke: var(--tenant1); }
+circle.tenant2 { fill: var(--tenant2); } .link.tenant2 { stroke: var(--tenant2); }
+circle.tenant3 { fill: var(--tenant3); } .link.tenant3 { stroke: var(--tenant3); }
+circle.happened { fill: var(--happened); } .link.happened { stroke: var(--happened); }
+@keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .link, .marble { animation: none; } }
+</style>
+</head>
+<body>
+<h1>Seats - two fans</h1>
+<svg width="520" height="434" viewBox="0 0 520 434" role="img" aria-label="Seats - two fans">
+<rect class="band" x="0" y="0" width="520" height="120" rx="10"/><text class="stage" x="14" y="19" dominant-baseline="central">Acted</text>
+<rect class="band" x="0" y="130" width="520" height="80" rx="10"/><text class="stage" x="14" y="149" dominant-baseline="central">Published</text>
+<rect class="band" x="0" y="220" width="520" height="120" rx="10"/><text class="stage" x="14" y="239" dominant-baseline="central">Redrawn</text>
+<rect class="band" x="0" y="350" width="520" height="80" rx="10"/><text class="stage" x="14" y="369" dominant-baseline="central">Sent</text>
+<text class="name" x="14" y="54" dominant-baseline="central">ann reserve @acme</text><line class="lane" x1="190" y1="54" x2="510" y2="54"/>
+<text class="name" x="14" y="94" dominant-baseline="central">cat reserve @globex</text><line class="lane" x1="190" y1="94" x2="510" y2="94"/>
+<text class="name" x="14" y="184" dominant-baseline="central">seats @acme</text><line class="lane" x1="190" y1="184" x2="510" y2="184"/>
+<text class="name" x="14" y="274" dominant-baseline="central">#seats @acme</text><line class="lane" x1="190" y1="274" x2="510" y2="274"/>
+<text class="name" x="14" y="314" dominant-baseline="central">#basket(&lt;bob&gt;) @acme</text><line class="lane" x1="190" y1="314" x2="510" y2="314"/>
+<text class="name" x="14" y="404" dominant-baseline="central">ann #seats @acme</text><line class="lane" x1="190" y1="404" x2="510" y2="404"/>
+<path class="link tenant0" d="M 240 68 V 170 Q 240 184 254 184 H 305" pathLength="1" stroke-dasharray="1" style="animation-delay: 0.55s"/>
+<path class="link tenant0" d="M 320 198 V 260 Q 320 274 334 274 H 345" pathLength="1" stroke-dasharray="1" style="animation-delay: 0.80s"/>
+<path class="link tenant0" d="M 320 198 V 300 Q 320 314 334 314 H 385" pathLength="1" stroke-dasharray="1" style="animation-delay: 1.05s"/>
+<path class="link tenant0" d="M 360 288 V 390 Q 360 404 374 404 H 425" pathLength="1" stroke-dasharray="1" style="animation-delay: 1.30s"/>
+<g class="marble" style="animation-delay: 0.30s"><circle class="changes" cx="240" cy="54" r="12"/><text class="glyph" x="240" y="54">✓</text></g>
+<g class="marble" style="animation-delay: 1.80s"><circle class="denied" cx="480" cy="54" r="12"/><text class="glyph" x="480" y="54">⊘</text></g>
+<g class="marble" style="animation-delay: 0.55s"><circle class="rejected" cx="280" cy="94" r="12"/><text class="glyph" x="280" y="94">✗</text></g>
+<g class="marble" style="animation-delay: 0.80s"><circle class="tenant0" cx="320" cy="184" r="12"/></g>
+<g class="marble" style="animation-delay: 1.05s"><circle class="tenant0" cx="360" cy="274" r="12"/></g>
+<g class="marble" style="animation-delay: 1.30s"><circle class="dropped" cx="400" cy="314" r="12"/></g>
+<g class="marble" style="animation-delay: 1.55s"><circle class="tenant0" cx="440" cy="404" r="12"/></g>
+</svg>
+</body>
+</html>
