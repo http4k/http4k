@@ -12,10 +12,10 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 - **http4k-verify**: [Break] The Verify Gradle plugin is published as `http4k-verify`, not `http4k-tools-verify`. A build that applies it with `id("org.http4k.verify")` needs no change.
 - **http4k-testing-webdriver-datastar**: [Break] `DatastarBehaviour` has no `pageSource()`. Read the page source from `DatastarWebDriver.pageSource`.
 - **http4k-fanbelt-testing**: [Break] A marble `Lane` takes the `Stage` it shows.
-- **http4k-fanbelt-testing**: [Behaviour change] `HtmlMarbles` groups the lanes by stage, and draws a line from each step to the - **http4k-fanbelt**: [Behaviour change] A `Node` audo compresses its responses and reports all transactions to the event stream.
+- **http4k-fanbelt-testing**: [Behaviour change] `HtmlMarbles` groups the lanes by stage, and draws a line from each step to the steps it led to.
+- **http4k-fanbelt**: [Behaviour change] A `Node` compresses its responses and reports all transactions to the event stream.
 - **http4k-fanbelt**: [Behaviour change] A `Node` reports each incoming transaction, and `AppRuntime` each outgoing HTTP call, to the runtime's events.
 - **http4k-fanbelt**: [Behaviour change] A `Node` reports each request or stream that throws as a failure, and answers it with a 500.
-steps it led to.
 - **http4k-fanbelt**: [Fix] Distinguish lost access from not-found redirection.
 - **http4k-fanbelt**: [Fix] An action's `GoTo` wins over its page's `leaveTo` when the action also takes away the viewer's access.
 - **http4k-testing-webdriver-datastar**: [Fix] `DatastarWebDriver` follows the scripts from `Element.goTo` and `Element.goToUnlessRedirecting`.
@@ -25,6 +25,7 @@ steps it led to.
 - **http4k-tools-hotreload**: [Fix] `InsertHotReloadScript` inserts its script once, before the last `</body>`.
 - **http4k-testing-webdriver**: [Fix] `Http4kWebDriver.pageSource` shows the page as it is now, including text typed with `sendKeys`. It returns the response body as sent until the page changes.
 - **http4k-serverless-lambda**: [Fix] `S3EventAdapter` ignores unknown fields in S3 event notifications, such as `hasObjectAnnotation`.
+- **http4k-fanbelt**: [Fix] A `Node` that runs no jobs starts without the `fanbelt_jobs` table.
 - **http4k-fanbelt**: [New] With `FANBELT_DEV=true`, every page a `Node` serves shows a debug panel. H/T @aharin
 
 ### v6.68.0.0-ee

@@ -37,7 +37,7 @@ class Jobs(private val infra: AppInfra, vararg jobs: Job<*>) : Lifecycle {
 
     override fun start() {
         listening = jobs.keys.map { name -> infra.bus.listen(JobTopic.interest(name), ::wake, ::scan) }
-        wakeRecorded()
+        if (jobs.isNotEmpty()) wakeRecorded()
     }
 
     override fun close() {

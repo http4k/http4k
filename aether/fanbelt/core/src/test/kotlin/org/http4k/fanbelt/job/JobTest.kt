@@ -1,5 +1,6 @@
 package org.http4k.fanbelt.job
 
+import com.natpryce.hamkrest.absent
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import com.natpryce.hamkrest.throws
@@ -396,6 +397,18 @@ class JobTest {
         scheduler.runUntilIdle()
 
         assertThat(orders.ran.toList(), equalTo(listOf("order 42 in acme")))
+    }
+
+    @Test
+    fun `a node that runs no jobs never reads recorded work, so its storage needs no job table`() {
+        val noJobTable = object : DocumentStorage by storage {
+            override fun <R> read(work: (Tenants) -> R): R = error("no fanbelt_jobs table")
+        }
+        val infra = AppInfra(AppRuntime(clock = scheduler.clock, scheduler = scheduler, events = {})) { noJobTable }.apply { start() }
+
+        val failure = runCatching { Jobs(infra).start() }.exceptionOrNull()
+
+        assertThat(failure, absent())
     }
 
     private class Refunds : Feature<Unit, Unit>({}) {
