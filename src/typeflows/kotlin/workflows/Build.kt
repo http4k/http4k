@@ -72,7 +72,9 @@ class Build : Builder<Workflow> {
 
             steps += SetupJavaAction
 
-            steps += SetupGradle(SETUP_GRADLE)
+            steps += SetupGradle(SETUP_GRADLE) {
+                with["cache-read-only"] = StrExp.of("github.event_name").notEqualTo("push")
+            }
 
             steps += RunCommand("bin/build_ci.sh") {
                 name = "Build"
