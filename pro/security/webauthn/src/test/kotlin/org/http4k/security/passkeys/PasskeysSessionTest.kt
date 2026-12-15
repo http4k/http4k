@@ -21,6 +21,7 @@ import org.http4k.core.cookie.cookies
 import org.http4k.core.then
 import org.http4k.core.with
 import org.http4k.filter.ClientFilters
+import org.http4k.filter.cookie.CookieDomains
 import org.http4k.hamkrest.hasBody
 import org.http4k.hamkrest.hasStatus
 import org.http4k.lens.Header.LOCATION
@@ -55,7 +56,7 @@ class PasskeysSessionTest {
         "/protected" bind GET to passkeys.authFilter.then { Response(OK).body("top secret") }
     )
 
-    private val browser = ClientFilters.Cookies().then(app)
+    private val browser = ClientFilters.Cookies(CookieDomains.HostOnly).then(app)
 
     private fun req(method: org.http4k.core.Method, path: String) = Request(method, "https://example.com$path")
 
@@ -107,7 +108,7 @@ class PasskeysSessionTest {
         val newUser = Base64UriBlob.randomHandle()
         val signup = Passkeys.passwordless(rp, InsecurePasskeyVerifier(), persistence, session,
             user = { PasskeyUser(newUser, "bob", "Bob") }) // identity from the (signup) request, no session
-        val app = ClientFilters.Cookies().then(routes(
+        val app = ClientFilters.Cookies(CookieDomains.HostOnly).then(routes(
             "/passkeys" bind signup.routes,
             "/protected" bind GET to signup.authFilter.then { Response(OK).body("secret") }
         ))

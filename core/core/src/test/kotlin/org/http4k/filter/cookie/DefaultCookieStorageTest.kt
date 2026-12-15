@@ -6,17 +6,19 @@ import com.natpryce.hamkrest.isEmpty
 import org.http4k.core.Uri
 import org.http4k.core.cookie.Cookie
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
 import java.time.Instant
 
 class DefaultCookieStorageTest {
 
     private val now = Instant.EPOCH
-    private val storage = DefaultCookieStorage()
+    private val storage = DefaultCookieStorage(CookieDomains.PublicSuffixes { it in setOf("com", "uk", "co.uk") })
 
-    private fun store(cookie: Cookie, origin: String) =
+    private fun store(cookie: Cookie, origin: String, storage: CookieStorage = this.storage) =
         storage.store(listOf(LocalCookie(cookie, now, Uri.of(origin))))
 
-    private fun cookiesFor(uri: String) =
+    private fun cookiesFor(uri: String, storage: CookieStorage = this.storage) =
         storage.retrieve(Uri.of(uri)).map { it.cookie.name }
 
     @Test
@@ -162,5 +164,116 @@ class DefaultCookieStorageTest {
         storage.remove("sid")
         assertThat(storage.retrieve(Uri.of("https://a.com/")), isEmpty)
         assertThat(storage.retrieve(Uri.of("https://b.com/")), isEmpty)
+    }
+
+    @Test
+    fun `HostOnly does not send a cookie with a public-suffix Domain to another host under that suffix`() {
+        val hostOnly = DefaultCookieStorage(CookieDomains.HostOnly)
+        store(Cookie("sid", "ATTACKER", domain = "co.uk"), "https://evil.co.uk/", hostOnly)
+        assertThat(cookiesFor("https://bank.co.uk/", hostOnly), isEmpty)
+    }
+
+    @Test
+    fun `PublicSuffixes drops a cookie whose Domain is a public suffix`() {
+        store(Cookie("sid", "ATTACKER", domain = "co.uk"), "https://evil.co.uk/")
+        assertThat(cookiesFor("https://evil.co.uk/"), isEmpty)
+        assertThat(cookiesFor("https://bank.co.uk/"), isEmpty)
+    }
+
+    @Test
+    fun `PublicSuffixes sends a cookie whose Domain is a registrable domain to its subdomains`() {
+        store(Cookie("sess", "x", domain = "example.co.uk"), "https://www.example.co.uk/")
+        assertThat(cookiesFor("https://api.example.co.uk/"), equalTo(listOf("sess")))
+    }
+
+    @Test
+    fun `PublicSuffixes keeps a cookie whose public-suffix Domain equals the host as host-only`() {
+        store(Cookie("sid", "x", domain = "co.uk"), "https://co.uk/")
+        assertThat(cookiesFor("https://co.uk/"), equalTo(listOf("sid")))
+        assertThat(cookiesFor("https://bank.co.uk/"), isEmpty)
+    }
+
+    @Test
+    fun `HostOnly sends a Domain cookie back only to the host that set it`() {
+        val hostOnly = DefaultCookieStorage(CookieDomains.HostOnly)
+        store(Cookie("sess", "x", domain = "example.com"), "https://auth.example.com/", hostOnly)
+        assertThat(cookiesFor("https://auth.example.com/", hostOnly), equalTo(listOf("sess")))
+        assertThat(cookiesFor("https://api.example.com/", hostOnly), isEmpty)
+    }
+
+    @Test
+    fun `Insecure sends a cookie with a multi-label public-suffix Domain to other hosts under that suffix`() {
+        val insecure = DefaultCookieStorage(CookieDomains.Insecure)
+        store(Cookie("sid", "ATTACKER", domain = "co.uk"), "https://evil.co.uk/", insecure)
+        assertThat(cookiesFor("https://bank.co.uk/", insecure), equalTo(listOf("sid")))
+    }
+
+    private fun publicSuffixList(rules: String) = DefaultCookieStorage(CookieDomains.PublicSuffixes(rules.reader()))
+
+    @Test
+    fun `Public Suffix List drops a cookie whose Domain is a listed suffix and widens one under it`() {
+        val storage = publicSuffixList(
+            """
+            // ===BEGIN ICANN DOMAINS===
+
+            uk
+            co.uk
+            """.trimIndent()
+        )
+        store(Cookie("sid", "ATTACKER", domain = "co.uk"), "https://evil.co.uk/", storage)
+        store(Cookie("sess", "x", domain = "example.co.uk"), "https://www.example.co.uk/", storage)
+
+        assertThat(cookiesFor("https://bank.co.uk/", storage), isEmpty)
+        assertThat(cookiesFor("https://api.example.co.uk/", storage), equalTo(listOf("sess")))
+    }
+
+    @Test
+    fun `Public Suffix List treats an unlisted top-level domain as a public suffix`() {
+        val storage = publicSuffixList("uk")
+        store(Cookie("sid", "ATTACKER", domain = "zz"), "https://evil.zz/", storage)
+        assertThat(cookiesFor("https://bank.zz/", storage), isEmpty)
+    }
+
+    @Test
+    fun `Public Suffix List wildcard rule makes every name under it a public suffix`() {
+        val storage = publicSuffixList("*.ck")
+        store(Cookie("sid", "ATTACKER", domain = "shared.ck"), "https://evil.shared.ck/", storage)
+        store(Cookie("sess", "x", domain = "example.shared.ck"), "https://www.example.shared.ck/", storage)
+
+        assertThat(cookiesFor("https://bank.shared.ck/", storage), isEmpty)
+        assertThat(cookiesFor("https://api.example.shared.ck/", storage), equalTo(listOf("sess")))
+    }
+
+    @Test
+    fun `Public Suffix List exception rule makes a name under a wildcard registrable`() {
+        val storage = publicSuffixList(
+            """
+            *.ck
+            !www.ck
+            """.trimIndent()
+        )
+        store(Cookie("sess", "x", domain = "www.ck"), "https://login.www.ck/", storage)
+        assertThat(cookiesFor("https://api.www.ck/", storage), equalTo(listOf("sess")))
+    }
+
+    @Test
+    fun `Public Suffix List matches an internationalised rule against a punycode Domain`() {
+        val storage = publicSuffixList(
+            """
+            cn
+            公司.cn
+            """.trimIndent()
+        )
+        store(Cookie("sid", "ATTACKER", domain = "xn--55qx5d.cn"), "https://evil.xn--55qx5d.cn/", storage)
+        assertThat(cookiesFor("https://bank.xn--55qx5d.cn/", storage), isEmpty)
+    }
+
+    @Test
+    fun `Public Suffix List loads from a file`(@TempDir dir: File) {
+        val file = File(dir, "public_suffix_list.dat").apply { writeText("uk\nco.uk") }
+        val storage = DefaultCookieStorage(CookieDomains.PublicSuffixes(file))
+
+        store(Cookie("sid", "ATTACKER", domain = "co.uk"), "https://evil.co.uk/", storage)
+        assertThat(cookiesFor("https://bank.co.uk/", storage), isEmpty)
     }
 }

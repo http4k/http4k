@@ -51,7 +51,7 @@ class Http4kWebDriver(
     val handler =
         Filter { next -> { request -> next(request.header("host", latestHost)) } }
             .then(ClientFilters.FollowRedirects())
-            .then(ClientFilters.Cookies(clock, cookieStorage()))
+            .then(ClientFilters.Cookies(cookieStorage(), clock))
             .then(Filter { next -> { request -> latestUri = request.uri.toString(); next(request) } })
             .then(initialHandler)
 

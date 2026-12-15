@@ -17,6 +17,7 @@ import org.http4k.core.findSingle
 import org.http4k.core.queries
 import org.http4k.core.then
 import org.http4k.filter.ClientFilters
+import org.http4k.filter.cookie.CookieDomains
 import org.http4k.hamkrest.hasBody
 import org.http4k.hamkrest.hasStatus
 import org.http4k.security.InsecureCookieBasedOAuthPersistence
@@ -40,7 +41,7 @@ class OpenIdServerTest {
             clientOauthPersistence
         )
 
-        val browser = ClientFilters.Cookies().then(authenticationServer + consumerApp)
+        val browser = ClientFilters.Cookies(CookieDomains.HostOnly).then(authenticationServer + consumerApp)
 
         val browserWithRedirection = ClientFilters.FollowRedirects().then(browser)
 
@@ -82,7 +83,7 @@ class OpenIdServerTest {
             clientOauthPersistence
         )
 
-        val browser = ClientFilters.Cookies().then(authenticationServer + consumerApp)
+        val browser = ClientFilters.Cookies(CookieDomains.HostOnly).then(authenticationServer + consumerApp)
 
         val browserWithRedirection = ClientFilters.FollowRedirects().then(browser)
 

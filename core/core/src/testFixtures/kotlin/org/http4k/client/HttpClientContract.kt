@@ -38,6 +38,7 @@ import org.http4k.core.cookie.cookies
 import org.http4k.core.queries
 import org.http4k.core.then
 import org.http4k.filter.ClientFilters
+import org.http4k.filter.cookie.CookieDomains
 import org.http4k.hamkrest.hasBody
 import org.http4k.server.ServerConfig
 import org.junit.jupiter.api.Disabled
@@ -129,7 +130,7 @@ abstract class HttpClientContract(
 
     @Test
     fun `filters enable cookies and redirects`() {
-        val enhancedClient = ClientFilters.FollowRedirects().then(ClientFilters.Cookies()).then(client)
+        val enhancedClient = ClientFilters.FollowRedirects().then(ClientFilters.Cookies(CookieDomains.HostOnly)).then(client)
 
         val response = enhancedClient(Request(GET, "http://localhost:$port/cookies-set").query("name", "foo").query("value", "bar"))
 

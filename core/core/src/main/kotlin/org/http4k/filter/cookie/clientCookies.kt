@@ -57,21 +57,23 @@ class InsecureCookieStorage : CookieStorage {
  *
  * Domain matching follows RFC 6265:
  * - Cookies without a `Domain` attribute are host-only and are only sent to the exact host that set them.
- * - Cookies with a `Domain` attribute are sent to that domain and all of its subdomains.
+ * - Cookies with a `Domain` attribute are sent to that domain and all of its subdomains, as far as the
+ *   [CookieDomains] allows. Only [CookieDomains.PublicSuffixes] with a complete Public Suffix List lookup
+ *   follows RFC 6265 §5.3 exactly.
  *
  * Path matching: a stored path of `/foo` matches request paths `/foo`, `/foo/bar`, etc.
  *
  * Secure flag: cookies with `secure = true` are only sent to `https` origins.
  */
-class DefaultCookieStorage : CookieStorage {
+class DefaultCookieStorage(private val cookieDomains: CookieDomains) : CookieStorage {
     private data class Key(val domain: String, val path: String, val name: String, val hostOnly: Boolean)
 
     private val storage = ConcurrentHashMap<Key, LocalCookie>()
 
     override fun store(cookies: List<LocalCookie>) {
         for (localCookie in cookies) {
-            val cookie = localCookie.cookie
             val originHost = localCookie.origin.host.lowercase()
+            val cookie = cookieDomains.scope(localCookie.cookie, originHost) ?: continue
             val (effectiveDomain, hostOnly) = if (cookie.domain.isNullOrBlank()) {
                 originHost to true
             } else {
@@ -81,12 +83,12 @@ class DefaultCookieStorage : CookieStorage {
             }
             val effectivePath = effectivePath(cookie.path, localCookie.origin.path)
             val key = Key(effectiveDomain, effectivePath, cookie.name, hostOnly)
-            storage[key] = localCookie
+            storage[key] = localCookie.copy(cookie = cookie)
         }
     }
 
     private fun domainMatchesOrigin(domain: String, originHost: String): Boolean =
-        domain == originHost || (domain.contains(".") && originHost.endsWith(".$domain"))
+        domain == originHost || originHost.endsWith(".$domain")
 
     override fun retrieve(uri: Uri): List<LocalCookie> {
         val requestHost = uri.host.lowercase()

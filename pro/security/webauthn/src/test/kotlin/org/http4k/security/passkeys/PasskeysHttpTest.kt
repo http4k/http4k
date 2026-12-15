@@ -18,6 +18,7 @@ import org.http4k.core.Status.Companion.UNAUTHORIZED
 import org.http4k.core.Uri
 import org.http4k.core.then
 import org.http4k.filter.ClientFilters
+import org.http4k.filter.cookie.CookieDomains
 import org.http4k.hamkrest.hasStatus
 import org.http4k.lens.RequestKey
 import org.http4k.routing.bind
@@ -52,7 +53,7 @@ class PasskeysHttpTest {
         "/login" bind GET to { session.write(handle, Response(OK)) },
         "/passkeys" bind passkeys.routes
     )
-    private val browser = ClientFilters.Cookies().then(app)
+    private val browser = ClientFilters.Cookies(CookieDomains.HostOnly).then(app)
 
     private fun req(method: org.http4k.core.Method, path: String) = Request(method, "https://example.com$path")
 
@@ -95,7 +96,7 @@ class PasskeysHttpTest {
             override fun verifyAuthentication(options: AuthenticationOptions, response: AuthenticationResponse, stored: RegisteredCredential) =
                 Failure(BadSignature)
         }
-        val app = ClientFilters.Cookies().then(
+        val app = ClientFilters.Cookies(CookieDomains.HostOnly).then(
             routes(
                 "/login" bind GET to { session.write(handle, Response(OK)) },
                 "/passkeys" bind Passkeys.onTopOfExistingLogin(rp, rejecting, persistence, session, ::userFor).routes

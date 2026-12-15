@@ -12,6 +12,7 @@ import org.http4k.core.body.form
 import org.http4k.core.then
 import org.http4k.filter.ClientFilters.Cookies
 import org.http4k.filter.ClientFilters.FollowRedirects
+import org.http4k.filter.cookie.CookieDomains
 import org.http4k.hamkrest.hasBody
 import org.http4k.hamkrest.hasStatus
 import org.junit.jupiter.api.Test
@@ -23,7 +24,7 @@ class OAuthServerTest {
         val authenticationServer = customOauthAuthorizationServer()
         val consumerApp = oauthClientApp(authenticationServer)
 
-        val browser = Cookies().then(authenticationServer + consumerApp)
+        val browser = Cookies(CookieDomains.HostOnly).then(authenticationServer + consumerApp)
 
         val browserWithRedirection = FollowRedirects().then(browser)
 
@@ -43,7 +44,7 @@ class OAuthServerTest {
         val consumerApp = oauthClientApp(authenticationServer)
 
         val browser = Filter.NoOp
-            .then(Cookies())
+            .then(Cookies(CookieDomains.HostOnly))
             .then(authenticationServer + consumerApp)
 
         val browserWithRedirection = FollowRedirects().then(browser)

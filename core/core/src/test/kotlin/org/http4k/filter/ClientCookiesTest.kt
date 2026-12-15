@@ -10,6 +10,7 @@ import org.http4k.core.Uri
 import org.http4k.core.cookie.Cookie
 import org.http4k.core.cookie.cookie
 import org.http4k.core.then
+import org.http4k.filter.cookie.CookieDomains
 import org.http4k.filter.cookie.DefaultCookieStorage
 import org.http4k.filter.cookie.LocalCookie
 import org.http4k.hamkrest.hasBody
@@ -28,7 +29,7 @@ class ClientCookiesTest {
     fun `can store and send cookies across multiple calls`() {
         val server = { request: Request -> Response(OK).counterCookie(request.counterCookie() + 1) }
 
-        val client = ClientFilters.Cookies().then(server)
+        val client = ClientFilters.Cookies(CookieDomains.HostOnly).then(server)
 
         (0..3).forEach {
             val response = client(Request(GET, "http://example.com/"))
@@ -45,7 +46,7 @@ class ClientCookiesTest {
             }
         }
 
-        val cookieStorage = DefaultCookieStorage()
+        val cookieStorage = DefaultCookieStorage(CookieDomains.HostOnly)
 
         val clock = object : Clock() {
             var millis: Long = 0
@@ -57,7 +58,7 @@ class ClientCookiesTest {
             }
         }
 
-        val client = ClientFilters.Cookies(clock, cookieStorage).then(server)
+        val client = ClientFilters.Cookies(cookieStorage, clock).then(server)
 
         client(Request(GET, "/set"))
 
@@ -85,7 +86,7 @@ class ClientCookiesTest {
             }
         }
 
-        val cookieStorage = DefaultCookieStorage()
+        val cookieStorage = DefaultCookieStorage(CookieDomains.HostOnly)
 
         val clock = object : Clock() {
             var instant = cookie.expires!!.atZone(UTC).toInstant() - Duration.ofMinutes(50)
@@ -97,7 +98,7 @@ class ClientCookiesTest {
             }
         }
 
-        val client = ClientFilters.Cookies(clock, cookieStorage).then(server)
+        val client = ClientFilters.Cookies(cookieStorage, clock).then(server)
 
         client(Request(GET, "/set"))
 
@@ -123,7 +124,7 @@ class ClientCookiesTest {
             }
         }
 
-        val client = ClientFilters.Cookies(storage = DefaultCookieStorage()).then(server)
+        val client = ClientFilters.Cookies(CookieDomains.HostOnly).then(server)
 
         // First call to site-a.com causes Set-Cookie from that origin
         client(Request(GET, "https://site-a.com/"))
@@ -134,7 +135,7 @@ class ClientCookiesTest {
 
     @Test
     fun `RFC6265 - secure cookie is not forwarded over plain http`() {
-        val storage = DefaultCookieStorage()
+        val storage = DefaultCookieStorage(CookieDomains.HostOnly)
         storage.store(
             listOf(
                 LocalCookie(
@@ -161,11 +162,26 @@ class ClientCookiesTest {
             }
         }
 
-        val client = ClientFilters.Cookies(storage = DefaultCookieStorage()).then(server)
+        val client = ClientFilters.Cookies(CookieDomains.PublicSuffixes { it == "com" }).then(server)
 
         client(Request(GET, "https://example.com/"))
         val response = client(Request(GET, "https://api.example.com/"))
         assertThat(response, hasBody("yes"))
+    }
+
+    @Test
+    fun `HostOnly cookie domains stop a host planting a cookie for another host under a public suffix`() {
+        val server = { request: Request ->
+            when (request.uri.host) {
+                "evil.co.uk" -> Response(OK).cookie(Cookie("sid", "ATTACKER", domain = "co.uk"))
+                else -> Response(OK).body(request.cookie("sid")?.value ?: "none")
+            }
+        }
+
+        val client = ClientFilters.Cookies(CookieDomains.HostOnly).then(server)
+
+        client(Request(GET, "https://evil.co.uk/"))
+        assertThat(client(Request(GET, "https://bank.co.uk/account")), hasBody("none"))
     }
 
     fun Request.counterCookie() = cookie("counter")?.value?.toInt() ?: 0

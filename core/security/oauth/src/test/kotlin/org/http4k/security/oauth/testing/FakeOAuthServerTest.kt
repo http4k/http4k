@@ -11,6 +11,7 @@ import org.http4k.core.Uri
 import org.http4k.core.then
 import org.http4k.filter.ClientFilters.Cookies
 import org.http4k.filter.ClientFilters.FollowRedirects
+import org.http4k.filter.cookie.CookieDomains
 import org.http4k.hamkrest.hasBody
 import org.http4k.routing.RoutingHttpHandler
 import org.http4k.routing.bind
@@ -32,7 +33,7 @@ class FakeOAuthServerTest {
         val app = App(authPath, tokenPath, oauth, callbackPath, protectedPath)
 
         val browser = FollowRedirects()
-            .then(Cookies())
+            .then(Cookies(CookieDomains.HostOnly))
             .then { r ->
                 when (r.uri.host) {
                     "app" -> app

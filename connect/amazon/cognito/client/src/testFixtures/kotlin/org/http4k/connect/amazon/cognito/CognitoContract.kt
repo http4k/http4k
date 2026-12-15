@@ -38,6 +38,7 @@ import org.http4k.filter.ClientFilters.BasicAuth
 import org.http4k.filter.ClientFilters.Cookies
 import org.http4k.filter.ClientFilters.FollowRedirects
 import org.http4k.filter.ClientFilters.SetBaseUriFrom
+import org.http4k.filter.cookie.CookieDomains
 import org.http4k.filter.cookie.DefaultCookieStorage
 import org.http4k.hamkrest.hasBody
 import org.http4k.lens.Header.CONTENT_TYPE
@@ -125,7 +126,7 @@ interface CognitoContract : AwsContract {
             )
 
             var lastUri: Uri = Uri.of("")
-            val storage = DefaultCookieStorage()
+            val storage = DefaultCookieStorage(CookieDomains.HostOnly)
             val browser = FollowRedirects()
                 .then(Filter { next ->
                     {

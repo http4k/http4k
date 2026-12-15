@@ -25,6 +25,7 @@ import org.http4k.core.with
 import org.http4k.events.Events
 import org.http4k.events.HttpEvent.Outgoing
 import org.http4k.filter.GzipCompressionMode.Memory
+import org.http4k.filter.cookie.CookieDomains
 import org.http4k.filter.cookie.CookieStorage
 import org.http4k.filter.cookie.DefaultCookieStorage
 import org.http4k.filter.cookie.LocalCookie
@@ -277,15 +278,16 @@ object ClientFilters {
     }
 
     object Cookies {
-        operator fun invoke(
-            clock: Clock = Clock.systemDefaultZone(),
-            storage: CookieStorage = DefaultCookieStorage()
-        ) = invoke(clock::instant, storage)
+        operator fun invoke(cookieDomains: CookieDomains, clock: Clock = Clock.systemDefaultZone()) =
+            invoke(DefaultCookieStorage(cookieDomains), clock)
 
-        operator fun invoke(
-            timeSource: () -> Instant,
-            storage: CookieStorage = DefaultCookieStorage()
-        ): Filter = Filter { next ->
+        operator fun invoke(cookieDomains: CookieDomains, timeSource: () -> Instant) =
+            invoke(DefaultCookieStorage(cookieDomains), timeSource)
+
+        operator fun invoke(storage: CookieStorage, clock: Clock = Clock.systemDefaultZone()) =
+            invoke(storage, clock::instant)
+
+        operator fun invoke(storage: CookieStorage, timeSource: () -> Instant): Filter = Filter { next ->
             { request ->
                 val now = timeSource()
                 removeExpired(now, storage, request.uri)

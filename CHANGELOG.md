@@ -9,6 +9,7 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 
 ### v6.69.0.0-ee (uncut)
 - **http4k-***: Upgrade versions
+- **http4k-core**: [Break] `ClientFilters.Cookies` and `DefaultCookieStorage` take a `CookieDomains`, which decides which hosts get a cookie set with a `Domain`.
 - **http4k-verify**: [Break] The Verify Gradle plugin is published as `http4k-verify`, not `http4k-tools-verify`. A build that applies it with `id("org.http4k.verify")` needs no change.
 - **http4k-testing-webdriver-datastar**: [Break] `DatastarBehaviour` has no `pageSource()`. Read the page source from `DatastarWebDriver.pageSource`.
 - **http4k-fanbelt-testing**: [Break] A marble `Lane` takes the `Stage` it shows.
@@ -228,7 +229,7 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 - **http4k-client-jetty**: [Fix] A request carrying both a body and an explicit `Content-Length` header no longer produces a duplicate `Content-Length` on the outgoing request.
 - **http4k-multipart**: [Unlikely Break] Nested `multipart/mixed` parts are now rejected with a `ParseError` instead of being parsed recursively, bounding parser stack usage on crafted inputs. The unbounded 3-argument `StreamingMultipartFormParts.parse` overload now applies a default 10MB stream-length cap.
 - **http4k-core**: [Unlikely Break] Cookie values are now percent-encoded on serialization so `;`, `,` and control characters can no longer be interpreted as additional cookie attributes; the same characters are stripped from `Domain`/`Path` attributes. Existing quoting of normal values is unchanged.
-- **http4k-core**: [Unlikely Break] `DefaultCookieStorage` now only accepts a `Set-Cookie` `Domain` that domain-matches the origin host, and rejects dotless public-suffix domains (e.g. `com`), so a response from one host can no longer plant cookies scoped to another. Host-only and exact-host cookies (e.g. `localhost`, `example.co.uk`) are unaffected.
+- **http4k-core**: [Unlikely Break] `DefaultCookieStorage` now only accepts a `Set-Cookie` `Domain` that domain-matches the origin host, and rejects dotless public-suffix domains (e.g. `com`). Host-only and exact-host cookies (e.g. `localhost`, `example.co.uk`) are unaffected.
 - **http4k-realtime-core**/**http4k-ai-mcp-sdk**: [Unlikely Break] The HTTP transport now enforces DNS-rebind protection via the new `ServerFilters.HttpRebindProtection`.
 - **http4k-connect-mpp**/**http4k-ai-mcp-mpp**: [Break] `MppVerifier.verify` now receives the server-issued `Challenge` alongside the `Credential`, so verifiers can bind the payment to the challenge the server issued (checking `id`/`opaque`, `expires` and single-use), closing a bypass/replay gap. The HTTP, MCP and tool filters now reject a credential whose payment fields (`realm`/`method`/`intent`/`request`) don't match an offered challenge, before invoking the verifier. A malformed `Authorization: Payment` header now returns a `402` `malformed-credential` problem instead of a `500`.
 - **http4k-security-webauthn**: [Unlikely Break] `Passkeys.passwordless(...)` now defaults to `userVerification = REQUIRED`.
