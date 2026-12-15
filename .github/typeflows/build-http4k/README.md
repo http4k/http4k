@@ -49,7 +49,7 @@ flowchart TD
     step3 --> step4
     step5["Step 5: Setup Gradle"]
     style step5 fill:#f8f9fa,stroke:#495057
-    action5["🎬 gradle<br/>actions/setup-gradle"]
+    action5["🎬 gradle<br/>actions/setup-gradle<br/><br/>📝 Inputs:<br/>• cache-read-only: ${{ github.event_name != 'push..."]
     style action5 fill:#e1f5fe,stroke:#0277bd
     step5 -.-> action5
     step4 --> step5
