@@ -1,6 +1,7 @@
 package org.http4k.fanbelt.store.exposed
 
 import org.http4k.fanbelt.store.TableName
+import org.http4k.fanbelt.store.Tenants
 import org.jetbrains.exposed.v1.core.Table
 
 /**
@@ -16,5 +17,6 @@ internal class DocumentSchema(name: TableName) : Table(name.value) {
 
     init {
         index(false, tenant, seq)
+        if (name == Tenants.TABLE) uniqueIndex(tenant)
     }
 }

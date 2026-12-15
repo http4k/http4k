@@ -71,20 +71,23 @@ class DefaultCookieStorage(private val cookieDomains: CookieDomains) : CookieSto
     private val storage = ConcurrentHashMap<Key, LocalCookie>()
 
     override fun store(cookies: List<LocalCookie>) {
-        for (localCookie in cookies) {
-            val originHost = localCookie.origin.host.lowercase()
-            val cookie = cookieDomains.scope(localCookie.cookie, originHost) ?: continue
-            val (effectiveDomain, hostOnly) = if (cookie.domain.isNullOrBlank()) {
-                originHost to true
-            } else {
+        cookies.mapNotNull(::keyed).forEach { (key, cookie) -> storage[key] = cookie }
+    }
+
+    private fun keyed(localCookie: LocalCookie): Pair<Key, LocalCookie>? {
+        val originHost = localCookie.origin.host.lowercase()
+        val cookie = cookieDomains.scope(localCookie.cookie, originHost) ?: return null
+        val (effectiveDomain, hostOnly) = when {
+            cookie.domain.isNullOrBlank() -> originHost to true
+
+            else -> {
                 val domain = cookie.domain.removePrefix(".").lowercase()
-                if (!domainMatchesOrigin(domain, originHost)) continue
+                if (!domainMatchesOrigin(domain, originHost)) return null
                 domain to false
             }
-            val effectivePath = effectivePath(cookie.path, localCookie.origin.path)
-            val key = Key(effectiveDomain, effectivePath, cookie.name, hostOnly)
-            storage[key] = localCookie.copy(cookie = cookie)
         }
+        val effectivePath = effectivePath(cookie.path, localCookie.origin.path)
+        return Key(effectiveDomain, effectivePath, cookie.name, hostOnly) to localCookie.copy(cookie = cookie)
     }
 
     private fun domainMatchesOrigin(domain: String, originHost: String): Boolean =

@@ -188,6 +188,7 @@ dokka-gradle-plugin = { module = "org.jetbrains.dokka:dokka-gradle-plugin", vers
 exposed-core = { module = "org.jetbrains.exposed:exposed-core", version.ref = "jetbrains-exposed" }
 exposed-jdbc = { module = "org.jetbrains.exposed:exposed-jdbc", version.ref = "jetbrains-exposed" }
 exposed-json = { module = "org.jetbrains.exposed:exposed-json", version.ref = "jetbrains-exposed" }
+exposed-migration-jdbc = { module = "org.jetbrains.exposed:exposed-migration-jdbc", version.ref = "jetbrains-exposed" }
 failsafe = { module = "dev.failsafe:failsafe", version.ref = "failsafe" }
 forkhandles-bom = { module = "dev.forkhandles:forkhandles-bom", version.ref = "forkhandles-bom" }
 fory-core = { module = "org.apache.fory:fory-core", version.ref = "fory" }

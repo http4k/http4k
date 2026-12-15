@@ -13,5 +13,6 @@ dependencies {
     testFixturesApi(testFixtures(project(":http4k-fanbelt-postgres")))
 
     testImplementation(project(":http4k-fanbelt-postgres"))
+    testImplementation(libs.exposed.migration.jdbc)
     testImplementation(testFixtures(project(":http4k-fanbelt-mysql")))
 }
