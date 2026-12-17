@@ -9,6 +9,8 @@ import com.fasterxml.jackson.databind.DeserializationFeature.USE_BIG_INTEGER_FOR
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.MapperFeature.SORT_PROPERTIES_ALPHABETICALLY
 import com.fasterxml.jackson.module.kotlin.KotlinModule
+import com.natpryce.hamkrest.assertion.assertThat
+import com.natpryce.hamkrest.equalTo
 import org.http4k.core.ContentType.Companion.APPLICATION_JSON
 import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
@@ -26,6 +28,20 @@ import org.http4k.testing.Approver
 import org.junit.jupiter.api.Test
 
 class AutoJsonToJsonSchemaJacksonTest : AutoJsonToJsonSchemaContract<JsonNode>() {
+    data class AcronymFields(val rKg: Int, val pKg: Int, val gKg: Int)
+
+    @Test
+    fun `renders schema for Jackson mangled getter names`() {
+        val schema = autoJsonToJsonSchema(autoJson(), SchemaModelNamer.Simple).toSchema(AcronymFields(1, 2, 3))
+        val definition = schema.definitions.getValue("AcronymFields")
+
+        assertThat(definition.path("properties").fieldNames().asSequence().toSet(), equalTo(setOf("rkg", "pkg", "gkg")))
+        assertThat(definition.path("required").map { it.asText() }.toSet(), equalTo(setOf("rkg", "pkg", "gkg")))
+        assertThat(definition.path("properties").path("rkg").path("example").asInt(), equalTo(1))
+        assertThat(definition.path("properties").path("pkg").path("example").asInt(), equalTo(2))
+        assertThat(definition.path("properties").path("gkg").path("example").asInt(), equalTo(3))
+    }
+
     override fun autoJson() = ConfigurableJackson(
         KotlinModule.Builder().build()
             .asConfigurable()

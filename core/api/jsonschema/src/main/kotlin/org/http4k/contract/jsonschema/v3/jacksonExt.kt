@@ -2,12 +2,12 @@ package org.http4k.contract.jsonschema.v3
 
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.fasterxml.jackson.annotation.JsonPropertyDescription
-import com.fasterxml.jackson.databind.PropertyNamingStrategies
-import com.fasterxml.jackson.databind.annotation.JsonNaming
 import org.http4k.format.ConfigurableJackson
 import org.http4k.format.Jackson
 import kotlin.reflect.KParameter
-import kotlin.reflect.full.createInstance
+import kotlin.reflect.full.memberProperties
+import kotlin.reflect.jvm.javaField
+import kotlin.reflect.jvm.javaGetter
 
 object JacksonJsonPropertyAnnotated : FieldRetrieval {
     override fun invoke(target: Any, name: String) =
@@ -28,22 +28,14 @@ object JacksonJsonPropertyAnnotated : FieldRetrieval {
 }
 
 class JacksonJsonNamingAnnotated(private val json: ConfigurableJackson = Jackson) : FieldRetrieval {
-    override fun invoke(target: Any, name: String) = SimpleLookup(
-        renamingStrategyIfRequired(target::class.java),
-        JacksonFieldMetadataRetrievalStrategy
-    )(target, name)
+    override fun invoke(target: Any, name: String): Field {
+        val accessor = json.mapper.serializationConfig.introspect(json.mapper.constructType(target.javaClass))
+            .findProperties().find { it.name == name }?.accessor?.member ?: throw NoFieldFound(name, target)
+        val property = target::class.memberProperties.find {
+            it.javaGetter == accessor || it.javaField == accessor
+        } ?: throw NoFieldFound(name, target)
 
-    private fun renamingStrategyIfRequired(clazz: Class<*>): (String) -> String {
-        val namingStrategy = clazz.annotations
-            .filterIsInstance<JsonNaming>()
-            .map { it.value }.getOrNull(0)?.createInstance()
-            ?: json.mapper.propertyNamingStrategy
-
-        return if (namingStrategy is PropertyNamingStrategies.NamingBase) {
-            { name: String -> namingStrategy.translate(name) }
-        } else {
-            { name -> name }
-        }
+        return SimpleLookup(metadataRetrievalStrategy = JacksonFieldMetadataRetrievalStrategy)(target, property.name)
     }
 }
 
