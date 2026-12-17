@@ -95,6 +95,7 @@ configure<MavenPublishBaseExtension> {
                 asNode().appendNode("licenses").appendNode("license").apply {
                     appendNode("name", license.commonName)
                     appendNode("url", license.url)
+                    appendNode("distribution", license.distribution)
                     license.comments?.let { appendNode("comments", it) }
                 }
             }

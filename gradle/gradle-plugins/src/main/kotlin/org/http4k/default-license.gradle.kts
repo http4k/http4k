@@ -2,7 +2,7 @@ package org.http4k
 
 
 import org.http4k.internal.ModuleLicense
-import org.http4k.internal.addLicenseToJars
+import org.http4k.internal.applyLicense
 
 group = "org.http4k"
 
@@ -16,4 +16,4 @@ plugins {
     id("org.http4k.internal.publishing")
 }
 
-addLicenseToJars(defaultBranchLicense)
+applyLicense(defaultBranchLicense)
