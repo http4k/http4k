@@ -30,6 +30,18 @@ internal class JacksonJsonNamingAnnotatedTest {
 
     data class Snake(val renamedValue: String = "bob")
 
+    interface NamedFields {
+        val renamedValue: String get() = "bob"
+    }
+
+    @JsonNaming(UpperCamelCaseStrategy::class)
+    class InheritedFields : NamedFields
+
+    @Test
+    fun `finds renamed fields inherited from interfaces`() {
+        assertThat(standard(InheritedFields(), "RenamedValue"), equalTo(Field("bob", false, FieldMetadata.empty)))
+    }
+
     private val standard = JacksonJsonNamingAnnotated()
 
     data class AcronymFields(

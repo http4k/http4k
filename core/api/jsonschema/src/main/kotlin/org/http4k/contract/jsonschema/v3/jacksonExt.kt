@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
 import com.fasterxml.jackson.annotation.JsonPropertyDescription
 import org.http4k.format.ConfigurableJackson
 import org.http4k.format.Jackson
+import java.lang.reflect.Method
 import kotlin.reflect.KParameter
 import kotlin.reflect.full.memberProperties
 import kotlin.reflect.jvm.javaField
@@ -32,7 +33,11 @@ class JacksonJsonNamingAnnotated(private val json: ConfigurableJackson = Jackson
         val accessor = json.mapper.serializationConfig.introspect(json.mapper.constructType(target.javaClass))
             .findProperties().find { it.name == name }?.accessor?.member ?: throw NoFieldFound(name, target)
         val property = target::class.memberProperties.find {
-            it.javaGetter == accessor || it.javaField == accessor
+            // Jackson may resolve an interface getter to its implementing class.
+            when (accessor) {
+                is Method -> it.javaGetter?.name == accessor.name
+                else -> it.javaField == accessor
+            }
         } ?: throw NoFieldFound(name, target)
 
         return SimpleLookup(metadataRetrievalStrategy = JacksonFieldMetadataRetrievalStrategy)(target, property.name)
