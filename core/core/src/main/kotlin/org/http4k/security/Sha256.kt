@@ -11,8 +11,10 @@ object Sha256 {
 
     fun hash(payload: ByteArray): String = Hex.hex(MessageDigest.getInstance("SHA-256").digest(payload))
 
-    fun hmac(key: ByteArray, data: String): ByteArray = Mac.getInstance("HmacSHA256").run {
+    fun hmac(key: ByteArray, data: String): ByteArray = hmac(key, data.toByteArray(Charsets.UTF_8))
+
+    fun hmac(key: ByteArray, data: ByteArray): ByteArray = Mac.getInstance("HmacSHA256").run {
         init(SecretKeySpec(key, "HmacSHA256"))
-        doFinal(data.toByteArray(Charsets.UTF_8))
+        doFinal(data)
     }
 }

@@ -10,6 +10,7 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 ### v6.70.0.0-ee (uncut)
 - **http4k-***: Upgrade versions
 - **http4k-***: POMs, JAR manifests, SBOMs and commercial source headers carry an SPDX licence identifier, and commercial modules are marked as not for repository redistribution.
+- **http4k-webhook**: [Fix] `HmacSha256` signs and verifies the exact bytes of the webhook body.
 
 ### v6.69.0.0-ee
 - **http4k-***: Upgrade versions

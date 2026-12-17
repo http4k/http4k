@@ -3,6 +3,7 @@ package org.http4k.webhook.signing
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.http4k.core.Body
+import org.http4k.core.MemoryBody
 import org.http4k.webhook.WebhookId
 import org.http4k.webhook.WebhookTimestamp
 import org.http4k.webhook.signing.SignatureIdentifier.v1
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.nio.ByteBuffer
 
 class HmacSha256Test {
 
@@ -37,6 +39,25 @@ class HmacSha256Test {
         )
         assertTrue(verifier(webhookId, timestamp, signature, payload))
         assertFalse(verifier(webhookId, timestamp, WebhookSignature.of(v1, SignedPayload.of("bogus")), payload))
+    }
+
+    @Test
+    fun `verifier rejects a body whose invalid UTF-8 bytes were changed`() {
+        val signed = MemoryBody(byteArrayOf(0x7B, 0xFF.toByte(), 0x7D))
+        val tampered = MemoryBody(byteArrayOf(0x7B, 0xFE.toByte(), 0x7D))
+        val signature = HmacSha256.Signer(secret)(webhookId, timestamp, signed)
+
+        assertFalse(HmacSha256.Verifier(secret)(webhookId, timestamp, signature, tampered))
+    }
+
+    @Test
+    fun `signer signs only the bytes of a body that wraps part of a larger buffer`() {
+        val slice = ByteBuffer.wrap("XXhelloworldYY".toByteArray(), 2, 10).slice()
+
+        assertThat(
+            HmacSha256.Signer(secret)(webhookId, timestamp, MemoryBody(slice)),
+            equalTo(HmacSha256.Signer(secret)(webhookId, timestamp, payload))
+        )
     }
 
     @Test

@@ -6,6 +6,7 @@ import org.http4k.security.secureEquals
 import org.http4k.webhook.WebhookId
 import org.http4k.webhook.WebhookTimestamp
 import org.http4k.webhook.signing.SignatureIdentifier.v1
+import java.nio.ByteBuffer
 
 /**
  * HMAC 256 symmetric implementation of Webhook signing scheme
@@ -35,10 +36,12 @@ object HmacSha256 {
         body: Body,
         secret: HmacSha256SigningSecret
     ): WebhookSignature {
-        val contentToSign = "$id$DELIMITER${timestamp.asInstant()}$DELIMITER${String(body.payload.array())}"
+        val contentToSign = "$id$DELIMITER${timestamp.asInstant()}$DELIMITER".toByteArray() + body.payload.bytes()
         return WebhookSignature.of(
             v1,
             SignedPayload.encode(hmac(secret.withNoPrefix().toByteArray(), contentToSign))
         )
     }
+
+    private fun ByteBuffer.bytes() = ByteArray(remaining()).also { duplicate().get(it) }
 }
