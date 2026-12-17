@@ -18,7 +18,6 @@ enum class SpdxLicense(val id: String, val url: String) {
 
 enum class ModuleLicense(
     val commonName: String,
-    val url: String,
     val licenseDir: String,
     val distribution: String,
     val spdx: List<SpdxLicense>,
@@ -26,14 +25,12 @@ enum class ModuleLicense(
 ) {
     Apache2(
         "Apache-2.0",
-        "https://www.apache.org/licenses/LICENSE-2.0",
         ".",
         "repo",
         listOf(SpdxLicense.Apache2)
     ),
     Http4kCommercial(
         "http4k Commercial License",
-        "https://http4k.org/commercial-license",
         "./pro",
         "manual",
         listOf(SpdxLicense.Http4kCommercial),
@@ -41,12 +38,13 @@ enum class ModuleLicense(
     ),
     Http4kEE(
         "http4k Commercial License",
-        "https://http4k.org/commercial-license",
         ".",
         "manual",
         listOf(SpdxLicense.Http4kCommercial, SpdxLicense.Apache2),
         "Use requires a valid http4k Enterprise Edition subscription. Contains portions licensed under Apache-2.0 - see LICENSE-APACHE and NOTICE."
     );
+
+    val url get() = spdx.first().url
 
     val spdxExpression get() = spdx.joinToString(" AND ") { it.id }
 
