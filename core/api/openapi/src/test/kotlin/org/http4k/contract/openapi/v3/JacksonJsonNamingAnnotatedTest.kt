@@ -1,5 +1,7 @@
 package org.http4k.contract.openapi.v3
 
+import com.fasterxml.jackson.annotation.JsonPropertyDescription
+import com.fasterxml.jackson.databind.MapperFeature.USE_STD_BEAN_NAMING
 import com.fasterxml.jackson.databind.PropertyNamingStrategies.SNAKE_CASE
 import com.fasterxml.jackson.databind.PropertyNamingStrategies.UpperCamelCaseStrategy
 import com.fasterxml.jackson.databind.annotation.JsonNaming
@@ -28,7 +30,55 @@ internal class JacksonJsonNamingAnnotatedTest {
 
     data class Snake(val renamedValue: String = "bob")
 
+    interface NamedFields {
+        val renamedValue: String get() = "bob"
+    }
+
+    @JsonNaming(UpperCamelCaseStrategy::class)
+    class InheritedFields : NamedFields
+
+    @Test
+    fun `finds renamed fields inherited from interfaces`() {
+        assertThat(standard(InheritedFields(), "RenamedValue"), equalTo(Field("bob", false, FieldMetadata.empty)))
+    }
+
     private val standard = JacksonJsonNamingAnnotated()
+
+    data class AcronymFields(
+        val rKg: Int = 1,
+        @JsonPropertyDescription("mass") val pKg: Int? = 2
+    )
+
+    @Test
+    fun `finds Kotlin fields using Jackson legacy getter names`() {
+        assertThat(standard(AcronymFields(), "rkg"), equalTo(Field(1, false, FieldMetadata.empty)))
+        assertThat(standard(AcronymFields(), "pkg"), equalTo(Field(2, true, FieldMetadata("description" to "mass"))))
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `finds Kotlin fields using standard bean getter names`() {
+        val json = ConfigurableJackson(Jackson.mapper.copy().configure(USE_STD_BEAN_NAMING, true))
+        val retrieval = JacksonJsonNamingAnnotated(json)
+
+        assertThat(retrieval(AcronymFields(), "RKg"), equalTo(Field(1, false, FieldMetadata.empty)))
+        assertThat(retrieval(AcronymFields(), "PKg"), equalTo(Field(2, true, FieldMetadata("description" to "mass"))))
+    }
+
+    @Test
+    fun `applies custom naming strategy to Jackson getter names`() {
+        assertThat(
+            JacksonJsonNamingAnnotated(CustomJackson)(AcronymFields(), "rkg"),
+            equalTo(Field(1, false, FieldMetadata.empty))
+        )
+    }
+
+    class FieldOnly(@JvmField val rKg: Int = 1)
+
+    @Test
+    fun `finds Kotlin JVM fields without getters`() {
+        assertThat(standard(FieldOnly(), "rKg"), equalTo(Field(1, true, FieldMetadata.empty)))
+    }
 
     @Test
     fun `finds value from object`() {
