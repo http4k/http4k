@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-# SLSA L3 sign + attest — runs in the isolated (Gradle-free) publish job.
+# SLSA Build L2 sign + attest — runs in the isolated (Gradle-free) publish job.
 #
 # Operates on the Maven layout produced by `publishAllPublicationsToHttp4kLtsRepository`
 # (build/lts-staging). For every published module it:
@@ -101,7 +101,7 @@ sign_blob() {
 }
 
 # GPG-sign + checksum a placed data extra (sbom / license / provenance) that carries no cosign
-# bundle of its own but still needs an .asc, matching the pre-L3 publication behaviour.
+# bundle of its own but still needs an .asc, matching the pre-isolation publication behaviour.
 publish_extra() {
     local file="$1"
     sign_gpg "$file"
