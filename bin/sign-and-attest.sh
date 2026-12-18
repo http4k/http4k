@@ -9,7 +9,8 @@ set -euo pipefail
 #   - builds + cosign-signs a SLSA provenance statement     -> <a>-<v>-provenance(.sigstore).json
 #   - GPG detach-signs every placed "extra" (.asc)          (base jars/pom were signed in job 1)
 #   - writes md5/sha1/sha256/sha512 for every placed file
-# The whole layout is then pushed to S3 with `aws s3 sync` (no Gradle).
+# Modules are independent, so they are processed in parallel; each module's log prints as a block.
+# The whole layout is then pushed to S3 by bin/sync-to-s3.sh (no Gradle).
 #
 # The build job's SBOM/CBOM/license JSON are copied into the layout as the -cyclonedx / -cbom / -license-report
 # classified artifacts by bin/package-build-outputs.sh before this script runs.
@@ -18,6 +19,8 @@ VERSION="$1"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MANIFEST="$REPO_ROOT/build/publish-manifest.txt"
 LAYOUT="$REPO_ROOT/build/lts-staging"
+PARALLELISM=8
+GPG_LOCK="$REPO_ROOT/build/gpg.lock"
 
 [ -f "$MANIFEST" ] || { echo "ERROR: $MANIFEST not found (run writePublishManifest in the build job)." >&2; exit 1; }
 [ -d "$LAYOUT" ]   || { echo "ERROR: $LAYOUT not found (run publishAllPublicationsToHttp4kLtsRepository)." >&2; exit 1; }
@@ -31,9 +34,10 @@ if [ -n "${SIGNING_KEY:-}" ]; then
         || { printf '%s' "$SIGNING_KEY" | base64 -d | gpg --batch --import; }
 fi
 
+# One signature at a time: parallel signing exhausts gpg-agent's secure memory ("Cannot allocate memory").
 sign_gpg() {
     local file="$1"
-    gpg --batch --yes --pinentry-mode loopback --passphrase "${SIGNING_PASSWORD:-}" \
+    flock "$GPG_LOCK" gpg --batch --yes --pinentry-mode loopback --passphrase "${SIGNING_PASSWORD:-}" \
         --detach-sign --armor "$file"
 }
 
@@ -104,7 +108,10 @@ publish_extra() {
     checksums "$file"
 }
 
-while IFS='|' read -r GROUP ARTIFACT_ID MODULE_VERSION _BUILD_DIR; do
+# $1 = one manifest line (GROUP|ARTIFACT_ID|MODULE_VERSION|BUILD_DIR)
+attest_module() {
+    local GROUP ARTIFACT_ID MODULE_VERSION _BUILD_DIR GROUP_PATH VDIR PREFIX SUBJECTS jar stem suffix cls SHA256 PROVENANCE_FILE
+    IFS='|' read -r GROUP ARTIFACT_ID MODULE_VERSION _BUILD_DIR <<< "$1"
     GROUP_PATH="${GROUP//.//}"
     VDIR="$LAYOUT/$GROUP_PATH/$ARTIFACT_ID/$MODULE_VERSION"
     PREFIX="$ARTIFACT_ID-$MODULE_VERSION"
@@ -188,7 +195,20 @@ while IFS='|' read -r GROUP ARTIFACT_ID MODULE_VERSION _BUILD_DIR; do
 PROVEOF
     publish_extra "$PROVENANCE_FILE"
     sign_blob "$PROVENANCE_FILE" "$VDIR/$PREFIX-provenance-sigstore.json"
+}
 
-done < "$MANIFEST"
+# Runs one module in its own shell (so set -e holds) and prints its log as one block.
+attest_module_buffered() {
+    local out status=0
+    out=$(bash -euo pipefail -c 'attest_module "$1"' _ "$1" 2>&1) || status=$?
+    printf '%s\n' "$out"
+    return "$status"
+}
+
+export -f sign_gpg checksums sign_blob publish_extra attest_module attest_module_buffered
+export LAYOUT GIT_COMMIT BUILD_TIMESTAMP COSIGN_KEY_FINGERPRINT COSIGN_MAJOR TLOG_FLAG GPG_LOCK
+
+tr '\n' '\0' < "$MANIFEST" \
+    | xargs -0 -n 1 -P "$PARALLELISM" bash -euo pipefail -c 'attest_module_buffered "$1"' _
 
 echo "Signing and attestation complete."
