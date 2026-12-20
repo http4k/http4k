@@ -9,6 +9,7 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 
 ### v6.70.1.0-ee
 - **http4k-***: Upgrade versions
+- **http4k-core**: [Fix] Support Uri with IP 6 host. H/T @harshuuuu
 
 ### v6.70.0.0-ee
 - **http4k-***: Upgrade versions
