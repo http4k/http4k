@@ -24,6 +24,26 @@ class UriTest {
     }
 
     @Test
+    fun `parsing a uri with an IPv6 host`() {
+        val value = "http://user:pass@[2001:db8::1]:8080/some/path?q1=v1"
+        val uri = Uri.of(value)
+        assertThat(uri.userInfo, equalTo("user:pass"))
+        assertThat(uri.host, equalTo("[2001:db8::1]"))
+        assertThat(uri.port, equalTo(8080))
+        assertThat(uri.authority, equalTo("user:pass@[2001:db8::1]:8080"))
+        assertThat(uri.path, equalTo("/some/path"))
+        assertThat(uri.toString(), equalTo(value))
+    }
+
+    @Test
+    fun `parsing a uri with an IPv6 host and no port`() {
+        val uri = Uri.of("http://[::1]/path")
+        assertThat(uri.host, equalTo("[::1]"))
+        assertNull(uri.port)
+        assertThat(uri.toString(), equalTo("http://[::1]/path"))
+    }
+
+    @Test
     fun `creating a full uri by hand`() {
         val uri = Uri.of("")
             .scheme("https")

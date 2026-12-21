@@ -11,7 +11,7 @@ import java.nio.charset.Charset
 data class Uri(val scheme: String, val userInfo: String, val host: String, val port: Int?, val path: String, val query: String, val fragment: String) : Comparable<Uri> {
 
     companion object {
-        private val AUTHORITY = Regex("(?:([^@]+)@)?([^:]+)(?::([\\d]+))?")
+        private val AUTHORITY = Regex("(?:([^@]+)@)?(\\[[^\\]]+\\]|[^:]+)(?::([\\d]+))?")
         private val RFC3986 = Regex("^(?:([^:/?#]+):)?(?://([^/?#]*))?([^?#]*)(?:\\?([^#]*))?(?:#(.*))?")
 
         @JvmStatic
