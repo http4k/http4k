@@ -7,7 +7,7 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 
 > **Distribution notice** - from 1 October 2026, Maven Central receives http4k releases approximately quarterly. [maven.http4k.org](https://maven.http4k.org) continues on the normal 1-2 week cadence. Both channels are supported. Background and current status: **[DISTRIBUTION.md](https://www.http4k.org/distribution/)**
 
-### v6.72.0.0-ee (uncut)
+### v6.72.0.0-ee
 - **http4k-***: Upgrade versions
 - **http4k-core**: [Fix] `Request.toCurl()` quotes each argument so that the shell does not expand it.
 
