@@ -124,7 +124,11 @@ object ClientCacheFilters {
             return when {
                 response.status == NOT_MODIFIED && cached.varyMatches(request) -> {
                     val updated = toCached(request, cached.mergedWith(response), now)
-                    storage.store(request.uri, updated)
+                    if (storeDisallowedBy(request, updated.response)) {
+                        storage.remove(request.uri)
+                    } else {
+                        storage.store(request.uri, updated)
+                    }
                     updated.replay(request, now)
                 }
 
@@ -271,10 +275,11 @@ object ClientCacheFilters {
 
         private fun storeDisallowedBy(request: Request, response: Response): Boolean {
             val res = response.directives()
-            if (request.method != GET) return true
-            if (res.noStore) return true
-            if (response.status.code !in cacheableStatusCodes) return true
-            return response.header("Vary")?.trim() == "*"
+            return request.method != GET ||
+                res.noStore ||
+                (shared && res.private) ||
+                response.status.code !in cacheableStatusCodes ||
+                response.header("Vary")?.trim() == "*"
         }
 
         private fun allowsAuthorization(res: CacheDirectives): Boolean =

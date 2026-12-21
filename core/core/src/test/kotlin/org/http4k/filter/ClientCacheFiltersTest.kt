@@ -452,8 +452,47 @@ class ClientCacheFiltersTest {
         assertThat(storage.retrieve(uriC), equalTo(listOf(cachedC)))
     }
 
-    private fun client(server: HttpHandler, time: TestTime, storage: ClientCacheStorage = ClientCacheStorage.InMemory()) =
-        ClientCacheFilters(storage = storage, clock = time.clock).then(server)
+    @Test
+    fun `shared cache does not replay one user's private response to another user`() {
+        var hits = 0
+        val server = { req: Request ->
+            hits++
+            Response(OK).header("Cache-Control", "private, max-age=60").body("user=" + req.header("Cookie"))
+        }
+        val client = client(server, TestTime(), shared = true)
+
+        client(Request(GET, "/me").header("Cookie", "session=alice"))
+
+        assertThat(client(Request(GET, "/me").header("Cookie", "session=bob")), hasBody("user=session=bob"))
+        assertThat(hits, equalTo(2))
+    }
+
+    @Test
+    fun `shared cache drops an entry that a private 304 revalidates`() {
+        val time = TestTime()
+        val storage = ClientCacheStorage.InMemory()
+        val server = { req: Request ->
+            if (req.header("If-None-Match") != null) {
+                Response(NOT_MODIFIED).header("Cache-Control", "private, max-age=60").header("ETag", "v1")
+            } else {
+                Response(OK).body("hello").header("Cache-Control", "public, max-age=5").header("ETag", "v1")
+            }
+        }
+        val client = client(server, time, storage, shared = true)
+
+        client(request)
+        time.advance(10)
+
+        assertThat(client(request), hasBody("hello"))
+        assertThat(storage.retrieve(request.uri), equalTo(emptyList()))
+    }
+
+    private fun client(
+        server: HttpHandler,
+        time: TestTime,
+        storage: ClientCacheStorage = ClientCacheStorage.InMemory(),
+        shared: Boolean = false
+    ) = ClientCacheFilters(storage = storage, clock = time.clock, shared = shared).then(server)
 
     private fun rfc1123(instant: Instant) =
         RFC_1123_DATE_TIME.format(ZonedDateTime.ofInstant(instant, ZoneOffset.UTC))
