@@ -14,7 +14,7 @@ data: elements         </button>
 data: elements         <a href="/_wiretap/traffic/0/har" class="action-btn" download="transaction-0.har">
 data: elements             Download HAR
 data: elements         </a>
-data: elements         <pre class="curl-data" hidden>curl -X GET -H &quot;x-http4k-wiretap:replay&quot; &quot;/test&quot;</pre>
+data: elements         <pre class="curl-data" hidden>curl -X GET -H &#39;x-http4k-wiretap:replay&#39; &#39;/test&#39;</pre>
 data: elements     </div>
 data: elements     <div class="detail-req-resp">
 data: elements         <div class="detail-req-resp-col">

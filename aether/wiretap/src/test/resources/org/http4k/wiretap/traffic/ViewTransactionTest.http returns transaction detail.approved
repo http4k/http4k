@@ -17,7 +17,7 @@ data: elements         </a>
 data: elements         <a href="/_wiretap/inbound?import=1" class="action-btn">
 data: elements             Import to Inbound Client
 data: elements         </a>
-data: elements         <pre class="curl-data" hidden>curl -X GET &quot;/test&quot;</pre>
+data: elements         <pre class="curl-data" hidden>curl -X GET &#39;/test&#39;</pre>
 data: elements     </div>
 data: elements     <div class="detail-req-resp">
 data: elements         <div class="detail-req-resp-col">

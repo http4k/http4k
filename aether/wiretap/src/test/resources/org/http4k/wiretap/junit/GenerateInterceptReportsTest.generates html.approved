@@ -1807,7 +1807,7 @@ body {
         <a href="/_wiretap/inbound?import=1" class="action-btn">
             Import to Inbound Client
         </a>
-        <pre class="curl-data" hidden>curl -X GET &quot;/&quot;</pre>
+        <pre class="curl-data" hidden>curl -X GET &#39;/&#39;</pre>
     </div>
     <div class="detail-req-resp">
         <div class="detail-req-resp-col">
