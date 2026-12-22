@@ -24,6 +24,7 @@ import org.http4k.core.then
 import org.http4k.core.with
 import org.http4k.events.Events
 import org.http4k.events.HttpEvent.Outgoing
+import org.http4k.filter.cookie.CookieDomains
 import org.http4k.filter.cookie.CookieStorage
 import org.http4k.filter.cookie.DefaultCookieStorage
 import org.http4k.filter.cookie.LocalCookie
