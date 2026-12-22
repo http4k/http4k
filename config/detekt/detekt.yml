@@ -57,6 +57,9 @@ style:
     excludeGuardClauses: true
   ThrowsCount:
     active: false
+  # Raw strings cannot express newlines and tabs inline without ${'\t'} noise.
+  StringShouldBeRawString:
+    ignoredCharacters: ['\n', '\t']
 
 complexity:
   # deliberately groups related extension/factory functions per file.

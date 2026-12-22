@@ -18,7 +18,7 @@ import org.http4k.core.Uri
 import org.http4k.lens.Header
 
 private val restoreStatusMatcher by lazy {
-    "ongoing-request=\"(true|false)\"(?:, expiry-date=\"(.*)\")?".toRegex()
+    """ongoing-request="(true|false)"(?:, expiry-date="(.*)")?""".toRegex()
 }
 
 @Http4kConnectAction

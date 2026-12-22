@@ -43,7 +43,7 @@ class HtmlFlowTemplates : Templates {
 
     private fun convertPathToPackage(path: String): String {
         return path
-            .replace(Regex("^(src[/\\\\](main|test)[/\\\\]kotlin([/\\\\])?)"), "")
+            .replace(Regex("""^(src[/\\](main|test)[/\\]kotlin([/\\])?)"""), "")
             .replace(Regex("[/\\\\]"), ".")
             .trim('.')
     }

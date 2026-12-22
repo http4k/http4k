@@ -21,7 +21,7 @@ class Policy private constructor(value: String) : ResourceId(value) {
 
 class EventSourceName private constructor(value: String) : StringValue(value) {
     companion object :
-        StringValueFactory<EventSourceName>(::EventSourceName, "aws\\.partner(/[\\.\\-_A-Za-z0-9]+){2,}".regex)
+        StringValueFactory<EventSourceName>(::EventSourceName, """aws\.partner(/[\.\-_A-Za-z0-9]+){2,}""".regex)
 }
 
 class EventSource private constructor(value: String) : StringValue(value) {

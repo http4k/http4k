@@ -23,7 +23,7 @@ fun ByteBuffer.base64DecodedByteBuffer(): ByteBuffer = base64Decoded().asByteBuf
 
 fun String.asByteBuffer(): ByteBuffer = toByteArray().asByteBuffer()
 
-fun String.quoted() = "\"${replace("\"", "\\\"")}\""
+fun String.quoted() = "\"" + replace("\"", "\\\"") + "\""
 
 fun String.unquoted(): String =
     replaceFirst("^\"".toRegex(), "").replaceFirst("\"$".toRegex(), "").replace("\\\"", "\"")

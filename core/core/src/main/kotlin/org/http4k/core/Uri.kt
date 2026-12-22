@@ -11,14 +11,14 @@ import java.nio.charset.Charset
 data class Uri(val scheme: String, val userInfo: String, val host: String, val port: Int?, val path: String, val query: String, val fragment: String) : Comparable<Uri> {
 
     companion object {
-        private val AUTHORITY = Regex("(?:([^@]+)@)?(\\[[^\\]]+\\]|[^:]+)(?::([\\d]+))?")
+        private val AUTHORITY = Regex("""(?:([^@]+)@)?(\[[^\]]+\]|[^:]+)(?::([\d]+))?""")
         private val RFC3986 = Regex("^(?:([^:/?#]+):)?(?://([^/?#]*))?([^?#]*)(?:\\?([^#]*))?(?:#(.*))?")
 
         @JvmStatic
         fun of(value: String): Uri {
             val result = RFC3986.matchEntire(value) ?: throw RuntimeException("Invalid Uri: $value")
             val (scheme, authority, path, query, fragment) = result.destructured
-            val (userInfo, host, port) = parseAuthority(authority)
+            val [userInfo, host, port] = parseAuthority(authority)
             return Uri(scheme, userInfo, host, port, path, query, fragment)
         }
 

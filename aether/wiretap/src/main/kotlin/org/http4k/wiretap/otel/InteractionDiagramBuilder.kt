@@ -33,12 +33,12 @@ fun TraceDetail.toInteractionDiagram(): String {
     val relationships = (rootRelationship + clientRelationships).toSet()
     if (relationships.isEmpty()) return ""
 
-    val services = relationships.flatMap { (from, to) -> listOf(from, to) }.distinct()
+    val services = relationships.flatMap { [from, to] -> listOf(from, to) }.distinct()
 
     val lines = mutableListOf("C4Context")
-    lines.add("    UpdateLayoutConfig(\$c4ShapeInRow=\"1\", \$c4BoundaryInRow=\"1\")")
+    lines.add($$"""    UpdateLayoutConfig($c4ShapeInRow="1", $c4BoundaryInRow="1")""")
     lines.addAll(services.map { "    System(${it.identifier()}, \"$it\")" })
-    lines.addAll(relationships.map { (from, to) -> "    Rel_D(${from.identifier()}, ${to.identifier()}, \" \")" })
+    lines.addAll(relationships.map { [from, to] -> "    Rel_D(${from.identifier()}, ${to.identifier()}, \" \")" })
 
     return lines.joinToString("\n")
 }

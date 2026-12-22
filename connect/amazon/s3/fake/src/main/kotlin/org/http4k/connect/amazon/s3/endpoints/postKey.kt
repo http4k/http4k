@@ -70,7 +70,7 @@ private fun restoreObject(
     // instantly restore the object, regardless of restore tier
     bucketContent["$bucket-$bucketKey"] = obj.replaceHeader(
         "x-amz-restore",
-        "ongoing-request=\"false\", expiry-date=\"${RfcTimestamp.of(expires)}\""
+        """ongoing-request="false", expiry-date="${RfcTimestamp.of(expires)}""""
     )
 
     return Response(OK)

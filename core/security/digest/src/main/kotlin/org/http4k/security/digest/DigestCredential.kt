@@ -19,7 +19,7 @@ data class DigestCredential(
     val cnonce: Nonce?,
     val qop: Qop?
 ) {
-    fun toHeaderValue() = StringBuilder("Digest realm=\"$realm\", username=\"$username\", uri=\"$digestUri\", nonce=\"$nonce\", response=\"$response\"")
+    fun toHeaderValue() = StringBuilder("""Digest realm="$realm", username="$username", uri="$digestUri", nonce="$nonce", response="$response"""")
         .appendIfPresent(opaque, ", opaque=\"$opaque\"")
         .appendIfPresent(nonceCount, ", nc=${nonceCount?.toString(16)?.padStart(8, '0')}")
         .appendIfPresent(algorithm, ", algorithm=$algorithm")

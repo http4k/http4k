@@ -14,6 +14,7 @@ import org.http4k.connect.amazon.ses.model.Destination
 import org.http4k.connect.amazon.ses.model.EmailAddress
 import org.http4k.connect.amazon.ses.model.SESMessageId
 import org.http4k.connect.storage.Storage
+import org.http4k.quoted
 import java.util.Properties
 import org.http4k.connect.amazon.ses.action.SendEmailResponse as SendEmailResponseDto
 
@@ -60,5 +61,5 @@ private fun MimeMessage.getDestination() = Destination(
 )
 
 private fun InternetAddress.toHttp4k() = personal?.trim()?.takeIf { it.isNotEmpty() }
-    ?.let { personal -> EmailAddress.parse("\"${personal.replace("\"", "\\\"")}\" <$address>") }
+    ?.let { personal -> EmailAddress.parse("${personal.quoted()} <$address>") }
     ?: EmailAddress.parse(address)

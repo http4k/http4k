@@ -17,7 +17,7 @@ data class DigestChallenge(
     fun toHeaderValue(): String {
         val qopValue = qop.joinToString(", ") { it.value }
 
-        return StringBuilder("Digest realm=\"$realm\", nonce=\"$nonce\"")
+        return StringBuilder("""Digest realm="$realm", nonce="$nonce"""")
             .appendIfPresent(algorithm, ", algorithm=$algorithm")
             .appendIf({ qop.isNotEmpty() }, ", qop=\"$qopValue\"")
             .appendIfPresent(opaque, ", opaque=\"$opaque\"")

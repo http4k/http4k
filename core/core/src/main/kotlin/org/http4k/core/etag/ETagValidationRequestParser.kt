@@ -21,8 +21,8 @@ sealed class FieldValue {
 class ETagValidationRequestParser {
     companion object {
         private const val w = "W/"
-        private val eTag = Pattern.compile("^(?:($w)?\"([^\"]+)\")")
-        private val separator = Pattern.compile("(?<=\")\\s*,\\s*(?=($w)?\")")
+        private val eTag = Pattern.compile("""^(?:($w)?"([^"]+)")""")
+        private val separator = Pattern.compile("""(?<=")\s*,\s*(?=($w)?")""")
 
         fun parse(headerValue: String): FieldValue {
             if (headerValue == "*") return FieldValue.Wildcard

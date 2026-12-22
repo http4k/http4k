@@ -67,4 +67,4 @@ fun InspectTemplateCompletion(mcpClient: McpClient, elements: DatastarElementRen
     }
 
 internal fun extractTemplateParams(template: String): List<String> =
-    Regex("\\{\\+?(\\w+)}").findAll(template).map { it.groupValues[1] }.toList()
+    Regex("""\{\+?(\w+)}""").findAll(template).map { it.groupValues[1] }.toList()
