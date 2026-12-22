@@ -297,7 +297,7 @@ object ClientFilters {
             .fold(this) { r, cookie -> r.cookie(cookie.name, cookie.value) }
 
         private fun removeExpired(now: Instant, storage: CookieStorage, uri: Uri) =
-            storage.retrieve(uri).filter { it.isExpired(now) }.forEach { storage.remove(it.cookie.name) }
+            storage.retrieve(uri).filter { it.isExpired(now) }.forEach(storage::remove)
     }
 
     /**
