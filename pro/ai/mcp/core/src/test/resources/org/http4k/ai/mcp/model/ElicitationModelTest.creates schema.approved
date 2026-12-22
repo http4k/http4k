@@ -1,24 +1,25 @@
 {
   "type": "object",
   "required": [
-    "b",
-    "d",
+    "s",
     "e",
-    "i",
-    "l",
     "me",
-    "s"
+    "l",
+    "i",
+    "d",
+    "b"
   ],
   "properties": {
-    "b": {
-      "type": "boolean",
-      "description": "the b",
-      "title": "b"
+    "s": {
+      "type": "string",
+      "description": "the s",
+      "title": "s",
+      "maxLength": 10
     },
-    "d": {
-      "type": "number",
-      "description": "the d",
-      "title": "d"
+    "os": {
+      "type": "string",
+      "description": "the os",
+      "title": "os"
     },
     "e": {
       "type": "string",
@@ -39,16 +40,6 @@
           "const": "C"
         }
       ]
-    },
-    "i": {
-      "type": "integer",
-      "description": "the i",
-      "title": "i"
-    },
-    "l": {
-      "type": "integer",
-      "description": "the l",
-      "title": "l"
     },
     "me": {
       "type": "string",
@@ -75,41 +66,50 @@
         ]
       }
     },
-    "ob": {
-      "type": "boolean",
-      "description": "the ob",
-      "title": "ob"
-    },
-    "od": {
-      "type": "number",
-      "description": "the od",
-      "title": "od"
-    },
     "oe": {
       "type": "string",
       "description": "the oe",
       "title": "oe"
     },
-    "oi": {
+    "l": {
       "type": "integer",
-      "description": "the oi",
-      "title": "oi"
+      "description": "the l",
+      "title": "l"
     },
     "ol": {
       "type": "integer",
       "description": "the ol",
       "title": "ol"
     },
-    "os": {
-      "type": "string",
-      "description": "the os",
-      "title": "os"
+    "i": {
+      "type": "integer",
+      "description": "the i",
+      "title": "i"
     },
-    "s": {
-      "type": "string",
-      "description": "the s",
-      "title": "s",
-      "maxLength": 10
+    "oi": {
+      "type": "integer",
+      "description": "the oi",
+      "title": "oi"
+    },
+    "d": {
+      "type": "number",
+      "description": "the d",
+      "title": "d"
+    },
+    "od": {
+      "type": "number",
+      "description": "the od",
+      "title": "od"
+    },
+    "b": {
+      "type": "boolean",
+      "description": "the b",
+      "title": "b"
+    },
+    "ob": {
+      "type": "boolean",
+      "description": "the ob",
+      "title": "ob"
     }
   }
 }

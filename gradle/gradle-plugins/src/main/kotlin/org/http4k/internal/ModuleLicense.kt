@@ -69,7 +69,7 @@ fun Project.applyLicense(license: ModuleLicense) {
         doLast {
             val file = sbom.get().asFile
             val bom = JsonParser().parse(file)
-            bom.metadata.component.licenses = LicenseChoice().apply { expression = Expression(license.spdxExpression) }
+            bom.metadata.component.licenses = LicenseChoice().apply { addExpression(Expression(license.spdxExpression)) }
             file.writeText(BomGeneratorFactory.createJson(Version.fromVersionString(bom.specVersion), bom).toJsonString())
         }
     }

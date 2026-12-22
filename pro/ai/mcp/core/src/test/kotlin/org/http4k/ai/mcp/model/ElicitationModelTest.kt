@@ -33,7 +33,7 @@ class ElicitationModelTest {
             e = A
             me = listOf(A, B)
         }
-            .toString() == "Foo(b=true, d=1.23, e=A, i=123, l=null, me=[A, B], ob=null, od=null, oe=null, oi=null, ol=null, os=null, s=asd)")
+            .toString() == "Foo(s=asd, os=null, e=A, me=[A, B], oe=null, l=null, ol=null, i=123, oi=null, d=1.23, od=null, b=true, ob=null)")
     }
 }
 

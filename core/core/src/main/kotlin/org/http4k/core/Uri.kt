@@ -18,7 +18,7 @@ data class Uri(val scheme: String, val userInfo: String, val host: String, val p
         fun of(value: String): Uri {
             val result = RFC3986.matchEntire(value) ?: throw RuntimeException("Invalid Uri: $value")
             val (scheme, authority, path, query, fragment) = result.destructured
-            val [userInfo, host, port] = parseAuthority(authority)
+            val (userInfo, host, port) = parseAuthority(authority)
             return Uri(scheme, userInfo, host, port, path, query, fragment)
         }
 

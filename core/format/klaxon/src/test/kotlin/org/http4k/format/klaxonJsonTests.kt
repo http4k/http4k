@@ -13,11 +13,11 @@ import org.junit.jupiter.api.Test
 import com.beust.klaxon.Klaxon as KKlaxon
 
 class KlaxonAutoTest : AutoMarshallingJsonContract(Klaxon) {
-    override val expectedAutoMarshallingResult = """{"bool":false,"child":{"bool":true,"child":null,"numbers":[1],"string":"world"},"numbers":[],"string":"hello"}"""
+    override val expectedAutoMarshallingResult = """{"string":"hello","child":{"string":"world","child":null,"numbers":[1],"bool":true},"numbers":[],"bool":false}"""
 
-    override val expectedAutoMarshallingResultPrimitives = """{"duration":"PT1S", "instant":"1970-01-01T00:00:00Z", "localDate":"2000-01-01", "localDateTime":"2000-01-01T01:01:01", "localTime":"01:01:01", "offsetDateTime":"2000-01-01T01:01:01Z", "offsetTime":"01:01:01Z", "period":"P1Y2M3D", "status":200, "uri":"http://uri:8000", "url":"http://url:9000", "uuid":"1a448854-1687-4f90-9562-7d527d64383c", "zonedDateTime":"2000-01-01T01:01:01Z[UTC]"}"""
+    override val expectedAutoMarshallingResultPrimitives = """{"period":"P1Y2M3D", "duration":"PT1S", "localDate":"2000-01-01", "localTime":"01:01:01", "localDateTime":"2000-01-01T01:01:01", "zonedDateTime":"2000-01-01T01:01:01Z[UTC]", "offsetTime":"01:01:01Z", "offsetDateTime":"2000-01-01T01:01:01Z", "instant":"1970-01-01T00:00:00Z", "uuid":"1a448854-1687-4f90-9562-7d527d64383c", "uri":"http://uri:8000", "url":"http://url:9000", "status":200}"""
 
-    override val expectedAutoMarshallingZonesAndLocale = """{"locale":"en-CA","zoneId":"America/Toronto","zoneOffset":"-04:00"}"""
+    override val expectedAutoMarshallingZonesAndLocale = """{"zoneId":"America/Toronto","zoneOffset":"-04:00","locale":"en-CA"}"""
 
     override fun customMarshaller() = object : ConfigurableKlaxon(KKlaxon().asConfigurable().customise()) {}
     override fun customMarshallerProhibitStrings() = object : ConfigurableKlaxon(KKlaxon().asConfigurable().prohibitStrings().customise()) {}
@@ -28,14 +28,14 @@ class KlaxonAutoTest : AutoMarshallingJsonContract(Klaxon) {
     fun `write interface implementation to body`() {
         assertThat(Response(OK).with(
             Body.auto<Interface>().toLens() of InterfaceImpl()
-        ).bodyString(), equalTo("""{"subValue" : "123", "value" : "hello"}"""))
+        ).bodyString(), equalTo("""{"value" : "hello", "subValue" : "123"}"""))
     }
 
     @Test
     fun `write list of interface implementation to body`() {
         assertThat(Response(OK).with(
             Body.auto<List<Interface>>().toLens() of listOf(InterfaceImpl())
-        ).bodyString(), equalTo("""[{"subValue" : "123", "value" : "hello"}]"""))
+        ).bodyString(), equalTo("""[{"value" : "hello", "subValue" : "123"}]"""))
     }
 
     @Test
