@@ -7,6 +7,8 @@ package org.http4k.filter.stateless
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import io.opentelemetry.api.common.AttributeKey.stringKey
+import io.opentelemetry.api.common.AttributeKey.valueKey
+import io.opentelemetry.api.common.Value
 import io.opentelemetry.sdk.trace.ReadableSpan
 import org.http4k.ai.mcp.stateless.model.PromptName
 import org.http4k.ai.mcp.stateless.protocol.messages.McpPrompt
@@ -18,15 +20,17 @@ class GetPromptDetailSpanModifiersTest {
     private val spanData get() = (span as ReadableSpan).toSpanData()
 
     @Test
-    fun `each prompt argument becomes its own variable attribute`() {
+    fun `the prompt arguments are one structured variables attribute`() {
         val request = McpPrompt.Get.Request(
             McpPrompt.Get.Request.Params(PromptName.of("my-prompt"), mapOf("city" to "London", "language" to "French")),
             id = 1
         )
         GetPromptDetailSpanModifiers(span, request.asMcpRequest())
 
-        assertThat(spanData.attributes.get(stringKey("gen_ai.prompt.variable.city")), equalTo("London"))
-        assertThat(spanData.attributes.get(stringKey("gen_ai.prompt.variable.language")), equalTo("French"))
-        assertThat(spanData.attributes.get(stringKey("gen_ai.prompt.arguments")), equalTo(null))
+        assertThat(
+            spanData.attributes.get(valueKey("gen_ai.prompt.variables")),
+            equalTo(Value.of(mapOf("city" to Value.of("London"), "language" to Value.of("French"))))
+        )
+        assertThat(spanData.attributes.get(stringKey("gen_ai.prompt.variable.city")), equalTo(null))
     }
 }

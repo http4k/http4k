@@ -4,6 +4,8 @@
  */
 package org.http4k.filter.stateless
 
+import io.opentelemetry.api.common.Value
+import io.opentelemetry.api.common.AttributeKey.valueKey
 import io.opentelemetry.api.trace.Span
 import org.http4k.ai.mcp.stateless.protocol.messages.McpPrompt
 import org.http4k.ai.mcp.stateless.server.protocol.McpRequest
@@ -14,9 +16,10 @@ import org.http4k.ai.mcp.stateless.server.protocol.McpRequest
 object GetPromptDetailSpanModifiers : McpOpenTelemetrySpanModifier {
     override operator fun invoke(sb: Span, request: McpRequest) {
         if (request.message is McpPrompt.Get.Request) {
-            request.message.params.arguments.forEach { (name, value) ->
-                sb.setAttribute("gen_ai.prompt.variable.$name", value)
-            }
+            sb.setAttribute(
+                valueKey("gen_ai.prompt.variables"),
+                Value.of(request.message.params.arguments.mapValues { Value.of(it.value) })
+            )
         }
     }
 }

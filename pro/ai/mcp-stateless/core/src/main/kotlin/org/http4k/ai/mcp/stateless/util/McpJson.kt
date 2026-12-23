@@ -9,3 +9,5 @@ import org.http4k.format.MoshiObject
 object McpJson : ConfigurableMcpJson()
 
 fun McpNodeType.errorCode(): Int? = (this as? MoshiObject)?.get("code")?.let { McpJson.integer(it).toInt() }
+
+fun McpNodeType.errorMessage(): String? = (this as? MoshiObject)?.get("message")?.let { McpJson.text(it) }
