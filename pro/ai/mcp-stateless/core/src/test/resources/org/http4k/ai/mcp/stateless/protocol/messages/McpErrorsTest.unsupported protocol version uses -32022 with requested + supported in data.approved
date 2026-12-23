@@ -1,0 +1,10 @@
+{
+  "code": -32022,
+  "message": "Unsupported protocol version",
+  "data": {
+    "requested": "1900-01-01",
+    "supported": [
+      "2026-07-28"
+    ]
+  }
+}

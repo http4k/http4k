@@ -13,7 +13,10 @@
           "text": "Hello, Luca!"
         }
       ],
-      "isError": false
+      "isError": false,
+      "resultType": "complete",
+      "_meta": {
+      }
     },
     "resultType": "complete",
     "_meta": {

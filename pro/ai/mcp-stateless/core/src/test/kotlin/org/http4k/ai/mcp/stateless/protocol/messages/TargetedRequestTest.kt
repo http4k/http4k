@@ -4,32 +4,31 @@
  */
 package org.http4k.ai.mcp.stateless.protocol.messages
 
+import org.http4k.ai.mcp.stateless.model.McpUri
+import org.http4k.ai.mcp.stateless.model.PromptName
 import org.http4k.ai.mcp.stateless.util.McpJson
-import org.http4k.core.ContentType.Companion.APPLICATION_JSON
+import org.http4k.ai.model.ToolName
 import org.http4k.testing.Approver
 import org.http4k.testing.JsonApprovalTest
-import org.http4k.testing.assertApproved
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 
 @ExtendWith(JsonApprovalTest::class)
 class TargetedRequestTest {
 
+
     @Test
-    fun `a tools-call request`(approver: Approver) = approver.roundTrips<McpTool.Call.Request>(
-        """{"jsonrpc":"2.0","id":"1","method":"tools/call","params":{"name":"my_tool","arguments":{"a":"b"}}}"""
+    fun `a tools-call request`(approver: Approver) = approver.roundTrips(
+        McpTool.Call.Request(McpTool.Call.Request.Params(ToolName.of("my_tool"), mapOf("a" to McpJson.string("b"))), "1")
     )
 
     @Test
-    fun `a prompts-get request`(approver: Approver) = approver.roundTrips<McpPrompt.Get.Request>(
-        """{"jsonrpc":"2.0","id":"1","method":"prompts/get","params":{"name":"my_prompt","arguments":{"a":"b"}}}"""
+    fun `a prompts-get request`(approver: Approver) = approver.roundTrips(
+        McpPrompt.Get.Request(McpPrompt.Get.Request.Params(PromptName.of("my_prompt"), mapOf("a" to "b")), "1")
     )
 
     @Test
-    fun `a resources-read request`(approver: Approver) = approver.roundTrips<McpResource.Read.Request>(
-        """{"jsonrpc":"2.0","id":"1","method":"resources/read","params":{"uri":"https://example.com/thing.txt"}}"""
+    fun `a resources-read request`(approver: Approver) = approver.roundTrips(
+        McpResource.Read.Request(McpResource.Read.Request.Params(McpUri.of("https://example.com/thing.txt")), "1")
     )
 }
-
-private inline fun <reified T : Any> Approver.roundTrips(json: String) =
-    assertApproved(McpJson.asFormatString(McpJson.asA<T>(json)), APPLICATION_JSON)

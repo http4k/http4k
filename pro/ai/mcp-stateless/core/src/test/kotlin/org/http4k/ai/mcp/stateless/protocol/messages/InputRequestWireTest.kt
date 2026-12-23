@@ -4,33 +4,24 @@
  */
 package org.http4k.ai.mcp.stateless.protocol.messages
 
-import com.natpryce.hamkrest.assertion.assertThat
-import com.natpryce.hamkrest.equalTo
 import org.http4k.ai.mcp.stateless.model.ResultType
 import org.http4k.ai.mcp.stateless.util.McpJson
+import org.http4k.testing.Approver
+import org.http4k.testing.JsonApprovalTest
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 
+@ExtendWith(JsonApprovalTest::class)
 class InputRequestWireTest {
 
-    private val result = McpTool.Call.Response.Result(
-        resultType = ResultType.input_required,
-        inputRequests = mapOf(
-            "q" to McpElicitation.Create(
-                McpElicitation.Create.Params.Form("your name?", McpJson.obj())
-            )
-        ),
-        requestState = "state-1"
-    )
-
     @Test
-    fun `an input request keeps its wire shape`() {
-        assertThat(
-            McpJson.asFormatString(result),
-            equalTo(
-                """{"resultType":"input_required","inputRequests":{"q":{"params":{"mode":"form",""" +
-                    """"message":"your name?","requestedSchema":{}},"method":"elicitation/create"}},""" +
-                    """"requestState":"state-1","_meta":{}}"""
-            )
+    fun `an input request keeps its wire shape`(approver: Approver) = approver.roundTrips(
+        McpTool.Call.Response.Result(
+            resultType = ResultType.input_required,
+            inputRequests = mapOf(
+                "q" to McpElicitation.Create(McpElicitation.Create.Params.Form("your name?", McpJson.obj()))
+            ),
+            requestState = "state-1"
         )
-    }
+    )
 }

@@ -1,0 +1,10 @@
+{
+  "code": -32021,
+  "message": "Missing required client capability",
+  "data": {
+    "requiredCapabilities": {
+      "sampling": {
+      }
+    }
+  }
+}
