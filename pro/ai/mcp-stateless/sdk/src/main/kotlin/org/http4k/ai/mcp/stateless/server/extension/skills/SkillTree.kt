@@ -10,12 +10,12 @@ import org.http4k.ai.mcp.stateless.model.SkillDigest
 import org.http4k.ai.mcp.stateless.model.SkillEntry
 import org.http4k.ai.mcp.stateless.model.SkillFile
 import org.http4k.ai.mcp.stateless.model.SkillResources.Files
+import org.http4k.ai.mcp.stateless.model.skillFrontmatter
 import org.http4k.ai.mcp.stateless.util.McpJson
-import org.http4k.format.MoshiYaml
+import org.http4k.ai.mcp.stateless.util.McpNodeType
 import java.nio.file.Files.isRegularFile
 import java.nio.file.Files.walk
 import java.nio.file.Path
-import java.security.MessageDigest
 import kotlin.io.path.name
 import kotlin.io.path.readBytes
 
@@ -31,17 +31,17 @@ internal class SkillTree(private val root: Path) : SkillSource {
     override fun read(uri: McpUri) = files[uri]?.readBytes()
 
     private fun entryFor(uri: McpUri, skillMd: Path): SkillEntry {
-        val frontmatter = frontmatterOf(skillMd.readBytes().decodeToString())
-        requireNamedAndDescribed(uri, frontmatter, skillMd.parent.name)
+        val frontmatter = skillFrontmatter(skillMd.readBytes().decodeToString())
+        requireNamedAndDescribed(uri, McpJson.fields(frontmatter).toMap(), skillMd.parent.name)
         val skillFiles = files.filterValues { it.startsWith(skillMd.parent) }.map { (fileUri, path) -> fileOf(fileUri, path) }
         requireWithinLimits(uri, skillFiles)
-        return SkillEntry(uri, McpJson.asJsonObject(frontmatter), Files(skillFiles))
+        return SkillEntry(uri, frontmatter, Files(skillFiles))
     }
 
-    private fun requireNamedAndDescribed(uri: McpUri, frontmatter: Map<*, *>, folder: String) {
-        val name = frontmatter["name"]
+    private fun requireNamedAndDescribed(uri: McpUri, frontmatter: Map<String, McpNodeType>, folder: String) {
+        val name = frontmatter["name"]?.let(McpJson::text)
         require(name == folder) { "$uri: name '$name' must match its folder '$folder'" }
-        require(frontmatter["description"] is String) { "$uri: frontmatter has no description" }
+        require(frontmatter["description"]?.let(McpJson::text) != null) { "$uri: frontmatter has no description" }
     }
 
     private fun requireWithinLimits(uri: McpUri, skillFiles: List<SkillFile>) {
@@ -53,14 +53,8 @@ internal class SkillTree(private val root: Path) : SkillSource {
     private fun uriOf(path: Path) = McpUri.of("skill://" + root.relativize(path).joinToString("/"))
 
     private fun fileOf(uri: McpUri, path: Path) = path.readBytes().let {
-        SkillFile(uri, SkillDigest.of("sha256:" + sha256(it)), Size.of(it.size))
+        SkillFile(uri, SkillDigest.sha256(it), Size.of(it.size))
     }
-
-    private fun frontmatterOf(text: String): Map<*, *> =
-        MoshiYaml.asA(text.removePrefix("---\n").substringBefore("\n---"), Map::class)
-
-    private fun sha256(bytes: ByteArray) =
-        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 }
 
 private const val SKILL_MD = "SKILL.md"

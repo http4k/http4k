@@ -15,6 +15,7 @@ import org.http4k.ai.mcp.stateless.protocol.McpRpcMethod.Companion.of
 import org.http4k.ai.mcp.stateless.protocol.messages.McpJsonRpcErrorResponse
 import org.http4k.ai.mcp.stateless.protocol.messages.McpResource
 import org.http4k.ai.mcp.stateless.protocol.messages.McpSkill
+import org.http4k.ai.mcp.stateless.protocol.messages.SKILLS_EXTENSION
 import org.http4k.ai.mcp.stateless.server.capability.CapabilityPack
 import org.http4k.ai.mcp.stateless.server.capability.DirectoryResources.Companion.DEFAULT_TEXT_TYPES
 import org.http4k.ai.mcp.stateless.server.capability.ResourceCapability
@@ -32,7 +33,6 @@ import org.http4k.core.MimeTypes
 import org.http4k.jsonrpc.ErrorMessage.Companion.InvalidParams
 import org.http4k.routing.stateless.bind
 
-const val SKILLS_EXTENSION = "io.modelcontextprotocol/skills"
 
 private val TEXT_MARKDOWN = ContentType("text/markdown")
 private val INODE_DIRECTORY = ContentType("inode/directory")

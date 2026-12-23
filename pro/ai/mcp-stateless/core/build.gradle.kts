@@ -14,6 +14,7 @@ dependencies {
 
     api(project(":http4k-realtime-core"))
     api(project(":http4k-format-moshi"))
+    implementation(project(":http4k-format-moshi-yaml"))
     api(libs.kotshi.api)
     api(project(":http4k-api-jsonrpc"))
     api(project(":http4k-ai-core"))

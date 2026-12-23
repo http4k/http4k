@@ -6,6 +6,7 @@ package org.http4k.ai.mcp.stateless.client.http
 
 import dev.forkhandles.result4k.Failure
 import dev.forkhandles.result4k.Success
+import dev.forkhandles.result4k.flatMap
 import dev.forkhandles.result4k.flatMapFailure
 import dev.forkhandles.result4k.map
 import org.http4k.ai.mcp.stateless.CompletionRequest
@@ -23,6 +24,9 @@ import org.http4k.ai.mcp.stateless.ToolResponse
 import org.http4k.ai.mcp.stateless.client.McpClient
 import org.http4k.ai.mcp.stateless.client.internal.SubscriptionSpec
 import org.http4k.ai.mcp.stateless.client.internal.asOrFailure
+import org.http4k.ai.mcp.stateless.client.internal.checkedAgainst
+import org.http4k.ai.mcp.stateless.client.internal.listedFile
+import org.http4k.ai.mcp.stateless.client.internal.readsSkillDirectories
 import org.http4k.ai.mcp.stateless.client.internal.domainErrorOr
 import org.http4k.ai.mcp.stateless.client.internal.serverInfoOrNull
 import org.http4k.ai.mcp.stateless.client.internal.toElicitationRequest
@@ -38,7 +42,9 @@ import org.http4k.ai.mcp.stateless.model.Meta
 import org.http4k.ai.mcp.stateless.model.Progress
 import org.http4k.ai.mcp.stateless.model.PromptName
 import org.http4k.ai.mcp.stateless.model.Reference
+import org.http4k.ai.mcp.stateless.model.Resource
 import org.http4k.ai.mcp.stateless.model.ResultType
+import org.http4k.ai.mcp.stateless.model.SkillEntry
 import org.http4k.ai.mcp.stateless.model.TaskId
 import org.http4k.ai.mcp.stateless.protocol.ClientCapabilities
 import org.http4k.ai.mcp.stateless.protocol.ClientProtocolCapability.ElicitationForm
@@ -56,6 +62,7 @@ import org.http4k.ai.mcp.stateless.protocol.messages.McpProgress
 import org.http4k.ai.mcp.stateless.protocol.messages.McpPrompt
 import org.http4k.ai.mcp.stateless.protocol.messages.McpResource
 import org.http4k.ai.mcp.stateless.protocol.messages.McpSubscriptions
+import org.http4k.ai.mcp.stateless.protocol.messages.McpSkill
 import org.http4k.ai.mcp.stateless.protocol.messages.McpTask
 import org.http4k.ai.mcp.stateless.protocol.messages.McpTool
 import org.http4k.ai.mcp.stateless.util.McpJson
@@ -70,6 +77,7 @@ import org.http4k.core.ContentType.Companion.TEXT_EVENT_STREAM
 import org.http4k.core.HttpHandler
 import org.http4k.core.Response
 import org.http4k.core.Uri
+import org.http4k.jsonrpc.ErrorMessage.Companion.MethodNotFound
 import org.http4k.core.then
 import org.http4k.format.MoshiObject
 import org.http4k.jsonrpc.ErrorMessage
@@ -208,6 +216,33 @@ class HttpMcpClient(
 
         override fun cancel(taskId: TaskId) =
             http.send<McpTask.Result>(McpTask.Cancel.Request(McpTask.Cancel.Request.Params(taskId), nextId()))
+    }
+
+    override fun skills() = object : McpClient.Skills {
+        override fun list() =
+            http.send<McpSkill.List.Response.Result>(McpSkill.List.Request(McpSkill.List.Request.Params(), nextId()))
+                .map { it.skills }
+
+        override fun get(uri: McpUri) =
+            http.send<McpSkill.Get.Response.Result>(McpSkill.Get.Request(McpSkill.Get.Request.Params(uri), nextId()))
+                .map { it.skill }
+
+        override fun read(skill: SkillEntry, uri: McpUri) =
+            skill.listedFile(uri).flatMap { listed ->
+                http.send<McpResource.Read.Response.Result>(
+                    McpResource.Read.Request(McpResource.Read.Request.Params(uri), nextId())
+                ).flatMap { it.contents.first().checkedAgainst(listed, skill) }
+            }
+
+        override fun directory(uri: McpUri) =
+            http.send<McpDiscover.Response.Result>(McpDiscover.Request(id = nextId()))
+                .flatMap { if (it.capabilities.readsSkillDirectories()) Success(Unit) else Failure(Protocol(MethodNotFound)) }
+                .flatMap {
+                    http.send<McpResource.DirectoryRead.Response.Result>(
+                        McpResource.DirectoryRead.Request(McpResource.DirectoryRead.Request.Params(uri), nextId())
+                    )
+                }
+                .map { it.resources }
     }
 
     private fun listen(spec: SubscriptionSpec): McpResult<AutoCloseable> {

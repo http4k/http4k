@@ -17,11 +17,13 @@ import org.http4k.ai.mcp.stateless.ToolResponse
 import org.http4k.ai.mcp.stateless.model.LogMessage
 import org.http4k.ai.mcp.stateless.model.McpUri
 import org.http4k.ai.mcp.stateless.model.Progress
+import org.http4k.ai.mcp.stateless.model.Resource
 import org.http4k.ai.mcp.stateless.model.PromptName
 import org.http4k.ai.mcp.stateless.model.Reference
 import org.http4k.ai.mcp.stateless.model.TaskId
 import org.http4k.ai.mcp.stateless.protocol.VersionedMcpEntity
 import org.http4k.ai.mcp.stateless.protocol.messages.McpPrompt
+import org.http4k.ai.mcp.stateless.model.SkillEntry
 import org.http4k.ai.mcp.stateless.protocol.messages.McpResource
 import org.http4k.ai.mcp.stateless.protocol.messages.McpTask
 import org.http4k.ai.mcp.stateless.protocol.messages.McpTool
@@ -38,6 +40,7 @@ interface McpClient : AutoCloseable {
     fun resources(): Resources
     fun completions(): Completions
     fun tasks(): Tasks
+    fun skills(): Skills
 
     interface Tools {
         fun list(): McpResult<List<McpTool>>
@@ -80,6 +83,23 @@ interface McpClient : AutoCloseable {
             ref: Reference,
             request: CompletionRequest
         ): McpResult<CompletionResponse>
+    }
+
+    interface Skills {
+        fun list(): McpResult<List<SkillEntry>>
+
+        fun get(uri: McpUri): McpResult<SkillEntry>
+
+        /**
+         * Reads one file of a skill the caller already holds, checked against that entry before it is returned.
+         */
+        fun read(skill: SkillEntry, uri: McpUri): McpResult<Resource.Content>
+
+        /**
+         * Lists the direct children of a skill directory. Asks the server first, and sends nothing more
+         * unless it declares directory reads.
+         */
+        fun directory(uri: McpUri): McpResult<List<McpResource>>
     }
 
     interface Tasks {
