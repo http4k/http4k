@@ -119,7 +119,8 @@ class DirectoryResources(
                     APPLICATION_XML,
                     TEXT_HTML,
                     TEXT_PLAIN,
-                    APPLICATION_YAML
+                    APPLICATION_YAML,
+                    ContentType("text/markdown")
                 ).map { it.withNoDirectives() }
                     .contains(element)
             }

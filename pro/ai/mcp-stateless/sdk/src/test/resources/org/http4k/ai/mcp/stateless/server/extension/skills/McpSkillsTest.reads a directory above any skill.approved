@@ -1,0 +1,24 @@
+{
+  "result": {
+    "resources": [
+      {
+        "uri": "skill://acme/billing",
+        "name": "billing",
+        "mimeType": "inode/directory",
+        "_meta": {
+        }
+      }
+    ],
+    "ttlMs": 0,
+    "cacheScope": "public",
+    "resultType": "complete",
+    "_meta": {
+      "io.modelcontextprotocol/serverInfo": {
+        "name": "skills-server",
+        "version": "1.0.0"
+      }
+    }
+  },
+  "id": "1",
+  "jsonrpc": "2.0"
+}

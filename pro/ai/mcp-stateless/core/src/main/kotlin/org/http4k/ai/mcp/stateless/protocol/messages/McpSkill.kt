@@ -12,6 +12,9 @@ import org.http4k.ai.mcp.stateless.model.ResultType
 import org.http4k.ai.mcp.stateless.model.SkillEntry
 import org.http4k.ai.mcp.stateless.model.TtlMs
 import org.http4k.ai.mcp.stateless.protocol.McpRpcMethod.Companion.of
+import org.http4k.ai.mcp.stateless.protocol.VersionedMcpEntity
+import org.http4k.lens.stateless.MetaKey
+import org.http4k.lens.stateless.serverInfo
 import se.ansman.kotshi.JsonSerializable
 import se.ansman.kotshi.PolymorphicLabel
 
@@ -36,7 +39,11 @@ object McpSkill {
         }
 
         @JsonSerializable
-        data class Response(val result: Result, override val id: Any?, val jsonrpc: String = "2.0") : McpJsonRpcResponse {
+        data class Response(val result: Result, override val id: Any?, val jsonrpc: String = "2.0") :
+            McpJsonRpcResponse, HasServerInfo {
+            override fun withServerInfo(info: VersionedMcpEntity) =
+                copy(result = result.copy(_meta = MetaKey.serverInfo().toLens()(info, result._meta)))
+
             @JsonSerializable
             data class Result(
                 val skills: kotlin.collections.List<SkillEntry>,
@@ -62,7 +69,11 @@ object McpSkill {
         }
 
         @JsonSerializable
-        data class Response(val result: Result, override val id: Any?, val jsonrpc: String = "2.0") : McpJsonRpcResponse {
+        data class Response(val result: Result, override val id: Any?, val jsonrpc: String = "2.0") :
+            McpJsonRpcResponse, HasServerInfo {
+            override fun withServerInfo(info: VersionedMcpEntity) =
+                copy(result = result.copy(_meta = MetaKey.serverInfo().toLens()(info, result._meta)))
+
             @JsonSerializable
             data class Result(
                 val skill: SkillEntry,

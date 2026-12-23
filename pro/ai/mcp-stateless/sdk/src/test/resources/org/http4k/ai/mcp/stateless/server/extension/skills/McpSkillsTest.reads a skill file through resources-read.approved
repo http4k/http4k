@@ -1,0 +1,23 @@
+{
+  "result": {
+    "contents": [
+      {
+        "type": "text",
+        "text": "---\nname: git-workflow\ndescription: Follow the team git conventions\nlicense: MIT\n---\n\nUse conventional commits. See [an example](examples/commit.md).\n",
+        "uri": "skill://git-workflow/SKILL.md",
+        "mimeType": "text/markdown"
+      }
+    ],
+    "resultType": "complete",
+    "ttlMs": 0,
+    "cacheScope": "public",
+    "_meta": {
+      "io.modelcontextprotocol/serverInfo": {
+        "name": "skills-server",
+        "version": "1.0.0"
+      }
+    }
+  },
+  "id": "1",
+  "jsonrpc": "2.0"
+}

@@ -1,0 +1,51 @@
+{
+  "result": {
+    "resources": [
+      {
+        "uri": "skill://acme/billing/refunds/SKILL.md",
+        "name": "refunds",
+        "description": "Process a customer refund",
+        "mimeType": "text/markdown",
+        "size": 95,
+        "_meta": {
+        }
+      },
+      {
+        "uri": "skill://acme/billing/refunds/escalation/SKILL.md",
+        "name": "escalation",
+        "description": "Escalate a disputed refund",
+        "mimeType": "text/markdown",
+        "size": 91,
+        "_meta": {
+        }
+      },
+      {
+        "uri": "skill://git-workflow/SKILL.md",
+        "name": "git-workflow",
+        "description": "Follow the team git conventions",
+        "mimeType": "text/markdown",
+        "size": 150,
+        "_meta": {
+        }
+      },
+      {
+        "uri": "skill://git-workflow/examples/commit.md",
+        "name": "commit.md",
+        "mimeType": "text/markdown",
+        "size": 36,
+        "_meta": {
+        }
+      }
+    ],
+    "ttlMs": 0,
+    "cacheScope": "public",
+    "_meta": {
+      "io.modelcontextprotocol/serverInfo": {
+        "name": "skills-server",
+        "version": "1.0.0"
+      }
+    }
+  },
+  "id": "1",
+  "jsonrpc": "2.0"
+}
