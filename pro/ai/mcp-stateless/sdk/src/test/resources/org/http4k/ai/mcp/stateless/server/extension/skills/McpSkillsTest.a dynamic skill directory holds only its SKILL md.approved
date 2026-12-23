@@ -1,0 +1,25 @@
+{
+  "result": {
+    "resources": [
+      {
+        "uri": "skill://tenant-guide/SKILL.md",
+        "name": "tenant-guide",
+        "description": "How this tenant works",
+        "mimeType": "text/markdown",
+        "_meta": {
+        }
+      }
+    ],
+    "ttlMs": 0,
+    "cacheScope": "public",
+    "resultType": "complete",
+    "_meta": {
+      "io.modelcontextprotocol/serverInfo": {
+        "name": "skills-server",
+        "version": "1.0.0"
+      }
+    }
+  },
+  "id": "1",
+  "jsonrpc": "2.0"
+}

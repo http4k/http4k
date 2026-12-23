@@ -4,6 +4,7 @@
  */
 package org.http4k.ai.mcp.stateless.server.extension.skills
 
+import org.http4k.ai.mcp.stateless.model.skillFrontmatter
 import org.http4k.ai.mcp.stateless.server.capability.resources
 import org.http4k.ai.mcp.stateless.model.McpUri
 import org.http4k.ai.mcp.stateless.model.Meta
@@ -124,6 +125,63 @@ class McpSkillsTest {
 
         approver.assertApproved(server(read("skill://config/settings.json")).bodyString(), APPLICATION_JSON)
     }
+
+    @Test
+    fun `lists the skills of every source, in order`(@TempDir root: Path, approver: Approver) {
+        approver.assertApproved(twoSources(root)(list()).bodyString(), APPLICATION_JSON)
+    }
+
+    @Test
+    fun `reads a file from any of its sources`(@TempDir root: Path, approver: Approver) {
+        approver.assertApproved(twoSources(root)(read("skill://config/SKILL.md")).bodyString(), APPLICATION_JSON)
+    }
+
+    private fun twoSources(root: Path): McpProtocol {
+        root.resolve("config").createDirectories().resolve("SKILL.md")
+            .writeText("---\nname: config\ndescription: Read the config\n---\n")
+        val skills = McpSkills(SkillSource.Classpath("/skills-fixture"), SkillSource.Directory(root))
+        return McpProtocol(ServerMetaData("skills-server", "1.0.0"), *skills.resources.toTypedArray(), extensions = listOf(skills))
+    }
+
+    @Test
+    fun `lists a dynamic skill with dynamic resources`(approver: Approver) {
+        approver.assertApproved(dynamicServer(list()).bodyString(), APPLICATION_JSON)
+    }
+
+    @Test
+    fun `a dynamic skill makes each file when it is read, from the request`(approver: Approver) {
+        approver.assertApproved(
+            dynamicServer(read("skill://tenant-guide/SKILL.md").header("x-tenant", "acme")).bodyString(),
+            APPLICATION_JSON
+        )
+    }
+
+    @Test
+    fun `a file a dynamic skill does not make is not found`(approver: Approver) {
+        approver.assertApproved(dynamicServer(read("skill://tenant-guide/missing.md")).bodyString(), APPLICATION_JSON)
+    }
+
+    @Test
+    fun `a dynamic skill directory holds only its SKILL md`(approver: Approver) {
+        approver.assertApproved(dynamicServer(directory("skill://tenant-guide")).bodyString(), APPLICATION_JSON)
+    }
+
+    private val tenantGuide = "---\nname: tenant-guide\ndescription: How this tenant works\n---\n"
+
+    private val dynamicServer by lazy {
+        val skills = McpSkills(
+            SkillSource.Dynamic(McpUri.of("skill://tenant-guide/SKILL.md"), skillFrontmatter(tenantGuide)) { req ->
+                when (req.uri.value) {
+                    "skill://tenant-guide/SKILL.md" -> "$tenantGuide\nThe ${req.connectRequest?.header("x-tenant")} tenant.\n".toByteArray()
+                    "skill://tenant-guide/reference/limits.md" -> "Ten requests a second.\n".toByteArray()
+                    else -> null
+                }
+            }
+        )
+        McpProtocol(ServerMetaData("skills-server", "1.0.0"), *skills.resources.toTypedArray(), extensions = listOf(skills))
+    }
+
+    private fun list() = post("skills/list", McpSkill.List.Request(McpSkill.List.Request.Params(_meta = meta), "1"))
 
     private fun read(uri: String) =
         post("resources/read", McpResource.Read.Request(McpResource.Read.Request.Params(McpUri.of(uri), _meta = meta), "1"))

@@ -1,0 +1,11 @@
+{
+  "id": "1",
+  "error": {
+    "code": -32602,
+    "message": "Resource not found",
+    "data": {
+      "uri": "skill://tenant-guide/missing.md"
+    }
+  },
+  "jsonrpc": "2.0"
+}

@@ -4,6 +4,7 @@
  */
 package org.http4k.ai.mcp.stateless.client
 
+import org.http4k.ai.mcp.stateless.ResourceRequest
 import org.http4k.lens.contentType
 import org.http4k.ai.mcp.stateless.util.McpJson
 import org.http4k.ai.mcp.stateless.protocol.messages.McpJsonRpcRequest
@@ -206,6 +207,6 @@ class HttpMcpClientSkillsTest {
         )
 
         override fun skills() = listOf(entry)
-        override fun read(uri: McpUri) = if (uri == gitWorkflow) skillMd else body
+        override fun read(req: ResourceRequest) = if (req.uri == gitWorkflow) skillMd else body
     }
 }

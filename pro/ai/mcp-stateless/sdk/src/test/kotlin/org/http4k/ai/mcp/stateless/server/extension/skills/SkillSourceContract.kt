@@ -4,6 +4,7 @@
  */
 package org.http4k.ai.mcp.stateless.server.extension.skills
 
+import org.http4k.ai.mcp.stateless.ResourceRequest
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.http4k.ai.mcp.stateless.model.McpUri
@@ -55,14 +56,14 @@ abstract class SkillSourceContract {
     @Test
     fun `reads the bytes of a listed file`() {
         assertThat(
-            source.read(uri("git-workflow/examples/commit.md"))?.decodeToString(),
+            source.read(ResourceRequest(uri("git-workflow/examples/commit.md")))?.decodeToString(),
             equalTo("feat(api): add the refunds endpoint\n")
         )
     }
 
     @Test
     fun `reads nothing for a URI it does not serve`() {
-        assertThat(source.read(uri("git-workflow/missing.md")), equalTo(null))
+        assertThat(source.read(ResourceRequest(uri("git-workflow/missing.md"))), equalTo(null))
     }
 
     private fun uri(path: String) = McpUri.of("skill://$path")
