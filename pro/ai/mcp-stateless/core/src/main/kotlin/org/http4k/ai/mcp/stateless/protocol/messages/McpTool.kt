@@ -55,6 +55,7 @@ data class McpTool(
                 override val nextCursor: Cursor? = null,
                 override val ttlMs: TtlMs = TtlMs.of(0),
                 override val cacheScope: CacheScope = CacheScope.public,
+                val resultType: ResultType = ResultType.complete,
                 override val _meta: Meta = Meta.default
             ) : PaginatedResponse, HasMeta, CacheableResult
         }

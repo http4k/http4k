@@ -86,6 +86,7 @@ data class McpPrompt(
                 val prompts: kotlin.collections.List<McpPrompt>,
                 override val ttlMs: TtlMs = TtlMs.of(0),
                 override val cacheScope: CacheScope = CacheScope.public,
+                val resultType: ResultType = ResultType.complete,
                 override val _meta: Meta = Meta.default
             ) : HasMeta, CacheableResult
         }

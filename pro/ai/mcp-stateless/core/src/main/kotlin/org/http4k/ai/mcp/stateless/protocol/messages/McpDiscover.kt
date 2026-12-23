@@ -4,6 +4,7 @@
  */
 package org.http4k.ai.mcp.stateless.protocol.messages
 
+import org.http4k.ai.mcp.stateless.model.ResultType
 import org.http4k.ai.mcp.stateless.model.CacheScope
 import org.http4k.ai.mcp.stateless.model.Meta
 import org.http4k.ai.mcp.stateless.model.TtlMs
@@ -33,6 +34,7 @@ object McpDiscover {
             val instructions: String? = null,
             override val ttlMs: TtlMs = TtlMs.of(0),
             override val cacheScope: CacheScope = CacheScope.public,
+            val resultType: ResultType = ResultType.complete,
             override val _meta: Meta = Meta.default,
         ) : HasMeta, CacheableResult
     }
