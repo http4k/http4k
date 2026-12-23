@@ -4,6 +4,7 @@
  */
 package org.http4k.ai.mcp.stateless.server.extension.skills
 
+import org.http4k.ai.mcp.stateless.ResourceRequest
 import org.http4k.ai.mcp.stateless.model.McpUri
 import org.http4k.ai.mcp.stateless.model.Size
 import org.http4k.ai.mcp.stateless.model.SkillDigest
@@ -28,7 +29,7 @@ internal class SkillTree(private val root: Path) : SkillSource {
 
     override fun skills() = skills
 
-    override fun read(uri: McpUri) = files[uri]?.readBytes()
+    override fun read(req: ResourceRequest) = files[req.uri]?.readBytes()
 
     private fun entryFor(uri: McpUri, skillMd: Path): SkillEntry {
         val frontmatter = skillFrontmatter(skillMd.readBytes().decodeToString())

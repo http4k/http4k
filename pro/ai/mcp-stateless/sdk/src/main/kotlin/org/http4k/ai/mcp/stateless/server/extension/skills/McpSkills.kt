@@ -4,6 +4,11 @@
  */
 package org.http4k.ai.mcp.stateless.server.extension.skills
 
+import org.http4k.ai.mcp.stateless.model.CacheScope
+import org.http4k.ai.mcp.stateless.protocol.messages.ResourceNotFoundError
+import org.http4k.ai.mcp.stateless.protocol.McpException
+import org.http4k.ai.mcp.stateless.model.SkillResources
+import org.http4k.ai.mcp.stateless.ResourceRequest
 import org.http4k.ai.mcp.stateless.ResourceResponse
 import org.http4k.ai.mcp.stateless.model.McpUri
 import org.http4k.ai.mcp.stateless.model.Resource
@@ -37,10 +42,10 @@ private val INODE_DIRECTORY = ContentType("inode/directory")
 private val mimeTypes = MimeTypes()
 
 /**
- * The `io.modelcontextprotocol/skills` extension (SEP-2640), serving the skills of a [SkillSource].
+ * The `io.modelcontextprotocol/skills` extension (SEP-2640), serving the skills of each [SkillSource] in order.
  * Register it in `extensions`, and bind [resources] so its files can be read.
  */
-class McpSkills(private val source: SkillSource) : McpServerExtension {
+class McpSkills(private vararg val sources: SkillSource) : McpServerExtension {
     override val name = SKILLS_EXTENSION
     override val config = mapOf("directoryRead" to true)
     override val methods = setOf(of("skills/list"), of("skills/get"), of("resources/directory/read"))
@@ -50,11 +55,13 @@ class McpSkills(private val source: SkillSource) : McpServerExtension {
      */
     val resources: List<ResourceCapability> get() = files
 
-    private val files by lazy { skillFiles().map(::bound) }
+    private val files by lazy { skillFiles().map(::bound) + dynamicSkills().map(::boundDynamic) }
+
+    private fun dynamicSkills() = skills().filter { it.resources == SkillResources.Dynamic }
 
     override fun invoke(mcp: McpRequest): McpResponse = when (val message = mcp.message) {
-        is McpSkill.List.Request -> Ok(McpSkill.List.Response(McpSkill.List.Response.Result(source.skills()), message.id))
-        is McpSkill.Get.Request -> source.skills().firstOrNull { it.uri == message.params.uri }
+        is McpSkill.List.Request -> Ok(McpSkill.List.Response(McpSkill.List.Response.Result(skills()), message.id))
+        is McpSkill.Get.Request -> skills().firstOrNull { it.uri == message.params.uri }
             ?.let { Ok(McpSkill.Get.Response(McpSkill.Get.Response.Result(it), message.id)) }
             ?: invalidParams(message.id)
 
@@ -65,9 +72,11 @@ class McpSkills(private val source: SkillSource) : McpServerExtension {
         else -> Accepted
     }
 
+    private fun skills() = sources.flatMap { it.skills() }
+
     private fun skillFiles(): List<Pair<SkillFile, Resource>> {
-        val skills = source.skills().associateBy { it.uri }
-        return source.skills()
+        val skills = skills().associateBy { it.uri }
+        return skills()
             .flatMap { (it.resources as? Files)?.files.orEmpty() }
             .distinctBy { it.uri }
             .map { file -> file to (skills[file.uri]?.let { skillMd(file, it) } ?: plain(file)) }
@@ -89,8 +98,11 @@ class McpSkills(private val source: SkillSource) : McpServerExtension {
     )
 
     private fun childrenOf(directory: McpUri): List<McpResource> {
+        dynamicSkills().firstOrNull { it.uri.value == directory.value + "/SKILL.md" }?.let {
+            return listOf(McpResource(it.uri, ResourceName.of(it.field("name")), it.field("description"), mimeType = MimeType.of(TEXT_MARKDOWN)))
+        }
         val prefix = directory.value + "/"
-        val below = files.map { it.toResource() }
+        val below = files.map { it.toResource() }.filter { it.uri != null }
             .mapNotNull { resource -> resource.uri?.value?.takeIf { it.startsWith(prefix) }?.let { it.removePrefix(prefix) to resource } }
         val (inFolders, direct) = below.partition { (rest) -> rest.contains('/') }
         val folders = inFolders.map { (rest) -> rest.substringBefore('/') }.distinct()
@@ -100,11 +112,27 @@ class McpSkills(private val source: SkillSource) : McpServerExtension {
 
     private fun bound(fileAndResource: Pair<SkillFile, Resource>): ResourceCapability {
         val (file, resource) = fileAndResource
-        return resource bind { ResourceResponse.Ok(listOf(contentOf(file.uri, resource.mimeType))) }
+        return resource bind { req ->
+            val bytes = requireNotNull(read(req)) { "${file.uri} is listed but cannot be read" }
+            ResourceResponse.Ok(listOf(contentOf(file.uri, resource.mimeType, bytes)))
+        }
     }
 
-    private fun contentOf(uri: McpUri, mimeType: MimeType?): Resource.Content {
-        val bytes = requireNotNull(source.read(uri)) { "$uri is listed but cannot be read" }
+    // one template over the skill's folder, so every file it makes is read through the source; private, since the
+    // content may differ by caller
+    private fun boundDynamic(skill: SkillEntry): ResourceCapability {
+        val folder = skill.uri.value.removeSuffix("/SKILL.md")
+        return Resource.Templated(
+            "$folder/{+path}", skill.field("name"), skill.field("description"), cacheScope = CacheScope.private
+        ) bind { req ->
+            val bytes = read(req) ?: throw McpException(ResourceNotFoundError(req.uri))
+            ResourceResponse.Ok(listOf(contentOf(req.uri, MimeType.of(mimeTypes.forFile(req.uri.value)), bytes)))
+        }
+    }
+
+    private fun read(req: ResourceRequest) = sources.firstNotNullOfOrNull { it.read(req) }
+
+    private fun contentOf(uri: McpUri, mimeType: MimeType?, bytes: ByteArray): Resource.Content {
         return when (mimeType != null && DEFAULT_TEXT_TYPES(ContentType(mimeType.value))) {
             true -> Resource.Content.Text(bytes.decodeToString(), uri, mimeType)
             false -> Resource.Content.Blob(Base64Blob.encode(bytes), uri, mimeType)

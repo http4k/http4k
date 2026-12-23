@@ -1,0 +1,23 @@
+{
+  "result": {
+    "contents": [
+      {
+        "type": "text",
+        "text": "---\nname: tenant-guide\ndescription: How this tenant works\n---\n\nThe acme tenant.\n",
+        "uri": "skill://tenant-guide/SKILL.md",
+        "mimeType": "text/markdown"
+      }
+    ],
+    "resultType": "complete",
+    "ttlMs": 0,
+    "cacheScope": "private",
+    "_meta": {
+      "io.modelcontextprotocol/serverInfo": {
+        "name": "skills-server",
+        "version": "1.0.0"
+      }
+    }
+  },
+  "id": "1",
+  "jsonrpc": "2.0"
+}
