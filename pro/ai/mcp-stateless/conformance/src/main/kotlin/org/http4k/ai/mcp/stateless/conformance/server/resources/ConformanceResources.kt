@@ -5,7 +5,6 @@
 package org.http4k.ai.mcp.stateless.conformance.server.resources
 
 import org.http4k.ai.mcp.stateless.server.capability.ResourceCapability
-import org.http4k.ai.mcp.stateless.server.capability.ServerCapability
 
 import org.http4k.ai.mcp.stateless.server.capability.resources
 import org.http4k.ai.mcp.stateless.server.protocol.Resources
@@ -13,12 +12,12 @@ import org.http4k.ai.mcp.stateless.server.protocol.Resources
 /**
  * CapabilityPack containing Resource tests defined in the the MCP Conformance Test Suite
  */
-fun ConformanceResources(vararg extra: ServerCapability): Resources {
+fun ConformanceResources(extra: List<ResourceCapability> = emptyList()): Resources {
     val all = listOf(
         staticTextResource(),
         staticBinaryResource(),
         templateResource(),
         watchedResource()
-    ) + extra.flatMap { it }.filterIsInstance<ResourceCapability>()
+    ) + extra
     return resources(all)
 }

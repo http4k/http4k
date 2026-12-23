@@ -4,6 +4,13 @@
  */
 package org.http4k.ai.mcp.stateless.client
 
+import org.http4k.lens.contentType
+import org.http4k.ai.mcp.stateless.util.McpJson
+import org.http4k.ai.mcp.stateless.protocol.messages.McpJsonRpcRequest
+import org.http4k.core.ContentType.Companion.APPLICATION_JSON
+import org.http4k.core.Status.Companion.OK
+import org.http4k.core.Response
+import org.http4k.core.HttpHandler
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import dev.forkhandles.result4k.Failure
@@ -55,10 +62,25 @@ class HttpMcpClientSkillsTest {
     private val gitWorkflow = McpUri.of("skill://git-workflow/SKILL.md")
     private val example = McpUri.of("skill://git-workflow/examples/commit.md")
 
-    private fun client(skillSource: SkillSource = source): McpClient {
+    private fun client(skillSource: SkillSource = source, http: (HttpHandler) -> HttpHandler = { it }): McpClient {
         val skills = McpSkills(skillSource)
-        val server = mcp(ServerMetaData("skills", "1.0.0"), NoMcpSecurity, skills.resources, extensions = listOf(skills))
-        return HttpMcpClient(Uri.of("/mcp"), http = server.http!!)
+        val server = mcp(ServerMetaData("skills", "1.0.0"), NoMcpSecurity, *skills.resources.toTypedArray(), extensions = listOf(skills))
+        return HttpMcpClient(Uri.of("/mcp"), http = http(server.http!!))
+    }
+
+    private fun readsNothing(next: HttpHandler): HttpHandler = { req ->
+        when (req.header("mcp-method")) {
+            "resources/read" -> Response(OK).contentType(APPLICATION_JSON).body(
+                McpJson.asFormatString(
+                    McpResource.Read.Response(
+                        McpResource.Read.Response.Result(emptyList()),
+                        McpJson.asA<McpJsonRpcRequest>(req.bodyString()).id
+                    )
+                )
+            )
+
+            else -> next(req)
+        }
     }
 
     @Test
@@ -94,6 +116,16 @@ class HttpMcpClientSkillsTest {
             assertThat(
                 it.skills().read(onlySkillMd, example),
                 equalTo(Failure(McpError.Skill(SkillMismatch.NotListed(example))))
+            )
+        }
+    }
+
+    @Test
+    fun `a listed file the server sends no contents for is a mismatch`() {
+        client(http = ::readsNothing).use {
+            assertThat(
+                it.skills().read(it.skills().get(gitWorkflow).valueOrNull()!!, example),
+                equalTo(Failure(McpError.Skill(SkillMismatch.NoContents(example))))
             )
         }
     }

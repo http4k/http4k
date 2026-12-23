@@ -12,6 +12,8 @@ import dev.forkhandles.result4k.map
 import org.http4k.ai.mcp.stateless.CompletionRequest
 import org.http4k.ai.mcp.stateless.CompletionResponse
 import org.http4k.ai.mcp.stateless.ElicitationResponse
+import org.http4k.ai.mcp.stateless.McpError
+import org.http4k.ai.mcp.stateless.SkillMismatch
 import org.http4k.ai.mcp.stateless.McpError.Http
 import org.http4k.ai.mcp.stateless.McpError.Protocol
 import org.http4k.ai.mcp.stateless.McpResult
@@ -231,7 +233,10 @@ class HttpMcpClient(
             skill.listedFile(uri).flatMap { listed ->
                 http.send<McpResource.Read.Response.Result>(
                     McpResource.Read.Request(McpResource.Read.Request.Params(uri), nextId())
-                ).flatMap { it.contents.first().checkedAgainst(listed, skill) }
+                ).flatMap { result ->
+                    result.contents.firstOrNull()?.checkedAgainst(listed, skill)
+                        ?: Failure(McpError.Skill(SkillMismatch.NoContents(uri)))
+                }
             }
 
         override fun directory(uri: McpUri) =

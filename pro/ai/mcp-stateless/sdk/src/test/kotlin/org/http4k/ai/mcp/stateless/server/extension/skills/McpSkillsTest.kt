@@ -4,6 +4,7 @@
  */
 package org.http4k.ai.mcp.stateless.server.extension.skills
 
+import org.http4k.ai.mcp.stateless.server.capability.resources
 import org.http4k.ai.mcp.stateless.model.McpUri
 import org.http4k.ai.mcp.stateless.model.Meta
 import org.http4k.ai.mcp.stateless.protocol.ClientCapabilities
@@ -39,7 +40,7 @@ class McpSkillsTest {
 
     private val server = McpProtocol(
         ServerMetaData("skills-server", "1.0.0"),
-        skills.resources,
+        resources = resources(skills.resources),
         extensions = listOf(skills)
     )
 
@@ -119,7 +120,7 @@ class McpSkillsTest {
             resolve("settings.json").writeText("""{"retries":3}""")
         }
         val skills = McpSkills(SkillSource.Directory(root))
-        val server = McpProtocol(ServerMetaData("skills-server", "1.0.0"), skills.resources, extensions = listOf(skills))
+        val server = McpProtocol(ServerMetaData("skills-server", "1.0.0"), *skills.resources.toTypedArray(), extensions = listOf(skills))
 
         approver.assertApproved(server(read("skill://config/settings.json")).bodyString(), APPLICATION_JSON)
     }
