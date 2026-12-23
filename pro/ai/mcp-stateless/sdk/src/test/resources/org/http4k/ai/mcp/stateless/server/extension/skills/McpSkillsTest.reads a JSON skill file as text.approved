@@ -1,0 +1,23 @@
+{
+  "result": {
+    "contents": [
+      {
+        "type": "text",
+        "text": "{\"retries\":3}",
+        "uri": "skill://config/settings.json",
+        "mimeType": "application/json"
+      }
+    ],
+    "resultType": "complete",
+    "ttlMs": 0,
+    "cacheScope": "public",
+    "_meta": {
+      "io.modelcontextprotocol/serverInfo": {
+        "name": "skills-server",
+        "version": "1.0.0"
+      }
+    }
+  },
+  "id": "1",
+  "jsonrpc": "2.0"
+}

@@ -1,0 +1,33 @@
+{
+  "result": {
+    "resources": [
+      {
+        "uri": "skill://acme/billing/refunds/SKILL.md",
+        "name": "refunds",
+        "description": "Process a customer refund",
+        "mimeType": "text/markdown",
+        "size": 95,
+        "_meta": {
+        }
+      },
+      {
+        "uri": "skill://acme/billing/refunds/escalation",
+        "name": "escalation",
+        "mimeType": "inode/directory",
+        "_meta": {
+        }
+      }
+    ],
+    "ttlMs": 0,
+    "cacheScope": "public",
+    "resultType": "complete",
+    "_meta": {
+      "io.modelcontextprotocol/serverInfo": {
+        "name": "skills-server",
+        "version": "1.0.0"
+      }
+    }
+  },
+  "id": "1",
+  "jsonrpc": "2.0"
+}

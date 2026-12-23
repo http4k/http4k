@@ -160,6 +160,23 @@ class DirectoryResourcesTest {
     }
 
     @Test
+    fun `reads markdown as text`() {
+        val markdown = "build/tmp_test_markdown"
+        dir(markdown) { text("notes.md") { content = "# Notes" } }
+
+        assertThat(
+            DirectoryResources(File(markdown), Flat).read(
+                McpResource.Read.Request.Params(McpUri.of("file://notes.md")), NoOp, Request(GET, "")
+            ),
+            equalTo(
+                McpResource.Read.Response.Result(
+                    listOf(Resource.Content.Text("# Notes", McpUri.of("file://notes.md"), MimeType.of("text/markdown")))
+                )
+            )
+        )
+    }
+
+    @Test
     fun `can read binary non-recursive`() {
         assertThat(
             DirectoryResources(File(path), Flat).read(

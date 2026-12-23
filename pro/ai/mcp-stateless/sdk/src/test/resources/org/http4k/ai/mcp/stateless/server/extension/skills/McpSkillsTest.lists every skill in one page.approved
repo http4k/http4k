@@ -1,0 +1,70 @@
+{
+  "result": {
+    "skills": [
+      {
+        "uri": "skill://acme/billing/refunds/SKILL.md",
+        "frontmatter": {
+          "name": "refunds",
+          "description": "Process a customer refund"
+        },
+        "resources": [
+          {
+            "uri": "skill://acme/billing/refunds/SKILL.md",
+            "digest": "sha256:8c2530f741cff2ca5cc010f9afe76c2c4231fef7b4d72a8b5491895b7292b926",
+            "size": 95
+          },
+          {
+            "uri": "skill://acme/billing/refunds/escalation/SKILL.md",
+            "digest": "sha256:01efed00a99d7545d0509f2180ef79617ba53357c11181cf1afe172bcc8978cd",
+            "size": 91
+          }
+        ]
+      },
+      {
+        "uri": "skill://acme/billing/refunds/escalation/SKILL.md",
+        "frontmatter": {
+          "name": "escalation",
+          "description": "Escalate a disputed refund"
+        },
+        "resources": [
+          {
+            "uri": "skill://acme/billing/refunds/escalation/SKILL.md",
+            "digest": "sha256:01efed00a99d7545d0509f2180ef79617ba53357c11181cf1afe172bcc8978cd",
+            "size": 91
+          }
+        ]
+      },
+      {
+        "uri": "skill://git-workflow/SKILL.md",
+        "frontmatter": {
+          "name": "git-workflow",
+          "description": "Follow the team git conventions",
+          "license": "MIT"
+        },
+        "resources": [
+          {
+            "uri": "skill://git-workflow/SKILL.md",
+            "digest": "sha256:849c4776bf87a625558e8c1f8166cfc8c2eabca29622b2a53e56f9229e77a341",
+            "size": 150
+          },
+          {
+            "uri": "skill://git-workflow/examples/commit.md",
+            "digest": "sha256:8f0ac518feef91b5513d2ab3d86ab6d3e192eab57fe187d683e99021c5579b90",
+            "size": 36
+          }
+        ]
+      }
+    ],
+    "ttlMs": 0,
+    "cacheScope": "public",
+    "resultType": "complete",
+    "_meta": {
+      "io.modelcontextprotocol/serverInfo": {
+        "name": "skills-server",
+        "version": "1.0.0"
+      }
+    }
+  },
+  "id": "1",
+  "jsonrpc": "2.0"
+}
