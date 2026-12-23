@@ -11,6 +11,9 @@ import org.http4k.ai.mcp.stateless.ToolResponse
 import org.http4k.ai.mcp.stateless.model.ElicitationAction.accept
 import org.http4k.ai.mcp.stateless.model.Meta
 import org.http4k.ai.mcp.stateless.model.TaskId
+import org.http4k.ai.mcp.stateless.model.TaskSupport.forbidden
+import org.http4k.ai.mcp.stateless.model.TaskSupport.optional
+import org.http4k.ai.mcp.stateless.model.TaskSupport.required
 import org.http4k.ai.mcp.stateless.model.Tool
 import org.http4k.ai.mcp.stateless.model.TtlMs
 import org.http4k.ai.mcp.stateless.protocol.ClientCapabilities
@@ -56,14 +59,14 @@ class McpTasksTest {
     private val server = McpProtocol(
         ServerMetaData("tasks-server", "1.0.0"),
         tools = tools(
-            tasks.asTask(ttlMs = TtlMs.of(60000), pollIntervalMs = 500)
+            tasks.asTask(optional, ttlMs = TtlMs.of(60000), pollIntervalMs = 500)
                 .then(Tool("slow", "takes a while") bind {
                     blocked.await()
                     finished.countDown()
                     ToolResponse.Ok("all done")
                 }),
-            tasks.asTask().then(Tool("quick", "returns at once") bind { ToolResponse.Ok("immediate") }),
-            tasks.asTask().then(Tool("asks", "needs an answer") bind { req ->
+            tasks.asTask(optional).then(Tool("quick", "returns at once") bind { ToolResponse.Ok("immediate") }),
+            tasks.asTask(optional).then(Tool("asks", "needs an answer") bind { req ->
                 settled.countDown()
                 when (req.inputResponses["name"]) {
                     null -> ToolResponse.InputRequired(
@@ -74,6 +77,9 @@ class McpTasksTest {
                     else -> ToolResponse.Ok("hello there")
                 }
             })
+,
+            tasks.asTask(required).then(Tool("must", "only runs as a task") bind { ToolResponse.Ok("done") }),
+            tasks.asTask(forbidden).then(Tool("never", "never runs as a task") bind { ToolResponse.Ok("at once") })
         ),
         extensions = listOf(tasks)
     )
@@ -105,6 +111,26 @@ class McpTasksTest {
     @Test
     fun `a client which has not declared the extension is never given a handle`(approver: Approver) {
         approver.assertApproved(server(call("quick", declaresTasks = false)).bodyString(), APPLICATION_JSON)
+    }
+
+    @Test
+    fun `a tool which requires a task rejects a client which has not declared the extension`(approver: Approver) {
+        approver.assertApproved(server(call("must", declaresTasks = false)).bodyString(), APPLICATION_JSON)
+    }
+
+    @Test
+    fun `a tool which requires a task hands a declared client a task`(approver: Approver) {
+        approver.assertApproved(server(call("must")).bodyString(), APPLICATION_JSON)
+    }
+
+    @Test
+    fun `a tool which forbids tasks answers a declared client at once`(approver: Approver) {
+        approver.assertApproved(server(call("never")).bodyString(), APPLICATION_JSON)
+    }
+
+    @Test
+    fun `listing tools says how each supports tasks`(approver: Approver) {
+        approver.assertApproved(server(listTools()).bodyString(), APPLICATION_JSON)
     }
 
     @Test
@@ -231,6 +257,11 @@ class McpTasksTest {
         "tools/call", name,
         McpTool.Call.Request(McpTool.Call.Request.Params(ToolName.of(name), _meta = meta(declaresTasks)), "1")
     )
+
+    private fun listTools() = post(
+        "tools/list", "",
+        McpTool.List.Request(McpTool.List.Request.Params(_meta = meta()), "1")
+    ).removeHeader("mcp-name")
 
     private fun get(id: TaskId, declaresTasks: Boolean = true) = post(
         "tasks/get", id.value,

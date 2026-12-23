@@ -8,11 +8,14 @@ import org.http4k.ai.mcp.stateless.model.Content.Text
 import org.http4k.ai.mcp.stateless.model.ElicitationAction.accept
 import org.http4k.ai.mcp.stateless.model.ResultType
 import org.http4k.ai.mcp.stateless.model.TaskId
+import org.http4k.ai.mcp.stateless.model.TaskSupport
 import org.http4k.ai.mcp.stateless.model.TaskStatus.completed
 import org.http4k.ai.mcp.stateless.model.TaskStatus.failed
 import org.http4k.ai.mcp.stateless.model.TaskStatus.working
+import org.http4k.ai.mcp.stateless.model.ToolExecution
 import org.http4k.ai.mcp.stateless.model.TtlMs
 import org.http4k.ai.mcp.stateless.util.McpJson
+import org.http4k.ai.model.ToolName
 import org.http4k.core.ContentType.Companion.APPLICATION_JSON
 import org.http4k.jsonrpc.ErrorMessage.Companion.InternalError
 import org.http4k.testing.Approver
@@ -104,6 +107,22 @@ class McpTaskTest {
     @Test
     fun `an ordinary tool result carries no task handle`(approver: Approver) =
         approver.roundTrips(McpTool.Call.Response.Result(isError = false))
+
+    @Test
+    fun `a listed tool says how it supports tasks`(approver: Approver) =
+        approver.roundTrips(
+            McpTool.List.Response(
+                McpTool.List.Response.Result(
+                    listOf(
+                        McpTool(
+                            ToolName.of("failing_job"), "Fails with a tool execution error", null,
+                            mapOf("type" to "object"), null, null,
+                            execution = ToolExecution(TaskSupport.required)
+                        )
+                    )
+                ), 1L
+            )
+        )
 
     @Test
     fun `a tasks-cancel ack carries no task`(approver: Approver) =

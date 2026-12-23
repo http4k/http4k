@@ -1,0 +1,25 @@
+{
+  "result": {
+    "tools": [
+      {
+        "name": "failing_job",
+        "description": "Fails with a tool execution error",
+        "inputSchema": {
+          "type": "object"
+        },
+        "execution": {
+          "taskSupport": "required"
+        },
+        "_meta": {
+        }
+      }
+    ],
+    "ttlMs": 0,
+    "cacheScope": "public",
+    "resultType": "complete",
+    "_meta": {
+    }
+  },
+  "id": 1,
+  "jsonrpc": "2.0"
+}

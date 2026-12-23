@@ -1,0 +1,97 @@
+{
+  "result": {
+    "tools": [
+      {
+        "name": "asks",
+        "description": "needs an answer",
+        "inputSchema": {
+          "type": "object",
+          "required": [
+          ],
+          "properties": {
+          }
+        },
+        "execution": {
+          "taskSupport": "optional"
+        },
+        "_meta": {
+        }
+      },
+      {
+        "name": "must",
+        "description": "only runs as a task",
+        "inputSchema": {
+          "type": "object",
+          "required": [
+          ],
+          "properties": {
+          }
+        },
+        "execution": {
+          "taskSupport": "required"
+        },
+        "_meta": {
+        }
+      },
+      {
+        "name": "never",
+        "description": "never runs as a task",
+        "inputSchema": {
+          "type": "object",
+          "required": [
+          ],
+          "properties": {
+          }
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        },
+        "_meta": {
+        }
+      },
+      {
+        "name": "quick",
+        "description": "returns at once",
+        "inputSchema": {
+          "type": "object",
+          "required": [
+          ],
+          "properties": {
+          }
+        },
+        "execution": {
+          "taskSupport": "optional"
+        },
+        "_meta": {
+        }
+      },
+      {
+        "name": "slow",
+        "description": "takes a while",
+        "inputSchema": {
+          "type": "object",
+          "required": [
+          ],
+          "properties": {
+          }
+        },
+        "execution": {
+          "taskSupport": "optional"
+        },
+        "_meta": {
+        }
+      }
+    ],
+    "ttlMs": 0,
+    "cacheScope": "public",
+    "resultType": "complete",
+    "_meta": {
+      "io.modelcontextprotocol/serverInfo": {
+        "name": "tasks-server",
+        "version": "1.0.0"
+      }
+    }
+  },
+  "id": "1",
+  "jsonrpc": "2.0"
+}

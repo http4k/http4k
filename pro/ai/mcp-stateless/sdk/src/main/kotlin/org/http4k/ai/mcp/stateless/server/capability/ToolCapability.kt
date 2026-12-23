@@ -4,6 +4,7 @@
  */
 package org.http4k.ai.mcp.stateless.server.capability
 
+import org.http4k.ai.mcp.stateless.model.ToolExecution
 import dev.forkhandles.result4k.get
 import dev.forkhandles.result4k.map
 import dev.forkhandles.result4k.mapFailure
@@ -41,7 +42,11 @@ import org.http4k.jsonrpc.ErrorMessage
 import org.http4k.jsonrpc.ErrorMessage.Companion.InvalidParams
 import org.http4k.lens.LensFailure
 
-data class ToolCapability(internal val tool: Tool, internal val handler: ToolHandler) : ServerCapability, ToolHandler {
+data class ToolCapability(
+    internal val tool: Tool,
+    internal val execution: ToolExecution? = null,
+    internal val handler: ToolHandler,
+) : ServerCapability, ToolHandler {
     override val name = tool.name.value
 
     @Suppress("UNCHECKED_CAST")
@@ -52,6 +57,7 @@ data class ToolCapability(internal val tool: Tool, internal val handler: ToolHan
         tool.output?.toSchema()?.let { it.unwrap() as Map<String, Any> },
         tool.annotations,
         tool.icons,
+        execution,
         tool.meta ?: Meta.default
     )
 
@@ -142,7 +148,7 @@ fun Tool.toSchema() = McpJson {
     )
 }
 
-fun ToolFilter.then(capability: ToolCapability) = ToolCapability(capability.tool, then(capability))
+fun ToolFilter.then(capability: ToolCapability) = capability.copy(handler = then(capability))
 
 private fun Tool.validateMirroredHeaders(arguments: Map<String, Any>, http: Request) =
     mirroredHeaderArgs().forEach { (arg, header) ->
