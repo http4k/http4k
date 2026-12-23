@@ -13,6 +13,8 @@ import org.http4k.ai.mcp.stateless.protocol.ServerMetaData
 import org.http4k.ai.mcp.stateless.protocol.ServerProtocolCapability
 import org.http4k.ai.mcp.stateless.protocol.Version
 import org.http4k.ai.mcp.stateless.server.extension.McpTasks
+import org.http4k.ai.mcp.stateless.server.extension.skills.McpSkills
+import org.http4k.ai.mcp.stateless.server.extension.skills.SkillSource
 import org.http4k.ai.mcp.stateless.server.http.HttpMcp
 import org.http4k.ai.mcp.stateless.server.protocol.McpProtocol
 import org.http4k.ai.mcp.stateless.server.protocol.RequestStateCodec
@@ -32,6 +34,7 @@ import org.http4k.server.asServer
  */
 fun McpConformanceServer(): PolyHandler {
     val tasks = McpTasks()
+    val skills = McpSkills(SkillSource.Classpath("/skills"))
 
     return HttpMcp(
         McpProtocol(
@@ -40,11 +43,11 @@ fun McpConformanceServer(): PolyHandler {
                 *ServerProtocolCapability.entries.toTypedArray<ServerProtocolCapability>()
             ),
             ConformanceTools(CondormancePrompts(), tasks),
-            ConformanceResources(),
+            ConformanceResources(skills.resources),
             CondormancePrompts(),
             ConformanceMisc(),
             requestStateCodec = RequestStateCodec.Hmac("http4k-mcp-conformance".toByteArray()),
-            extensions = listOf(tasks),
+            extensions = listOf(tasks, skills),
         ), NoMcpSecurity,
         corsPolicy = CorsPolicy(
             OriginPolicy.AnyOf("http://localhost:4001"),
