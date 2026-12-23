@@ -1,0 +1,17 @@
+{
+  "resultType": "input_required",
+  "inputRequests": {
+    "q": {
+      "params": {
+        "mode": "form",
+        "message": "your name?",
+        "requestedSchema": {
+        }
+      },
+      "method": "elicitation/create"
+    }
+  },
+  "requestState": "state-1",
+  "_meta": {
+  }
+}
