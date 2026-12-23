@@ -1,8 +1,8 @@
 # MCP conformance baseline for the stateless 2026-07-28 server.
 #
 # Run:  ./run-mcp-conformance-tests.sh   (starts the server, runs the alpha suite for 2026-07-28)
-# Baseline captured against @modelcontextprotocol/conformance@0.2.0-alpha.10,
-#   --spec-version 2026-07-28 --suite all   →   102 checks passed, 4 failed.
+# Baseline captured against @modelcontextprotocol/conformance@0.2.0,
+#   --suite all (2026-07-28 plus extensions)   →   198 checks passed, 32 failed.
 #
 # Each entry is a KNOWN failure. Fixing one = deleting its line here.
 # Comments record why a line is still here - nothing else.
@@ -15,3 +15,20 @@ server:
 
   # tool inputSchema must validate as JSON-Schema-2020-12: cuts against the typesafe-args grain.
   - json-schema-2020-12
+
+  # SHOULD: no notifications/prompts/list_changed arrives on the open stream after the prompt list changes.
+  - server-stateless
+
+  # suite reports "not testable": the server returned no inputRequests to restrict.
+  - input-required-result-capability-check
+
+  # tasks fixtures for suite 0.2.0 (greet, slow_compute, failing_job, ...) are not served yet.
+  - tasks-capability-negotiation
+  - tasks-dispatch-and-envelope
+  - tasks-lifecycle
+  - tasks-mrtr-composition
+  - tasks-mrtr-input
+  - tasks-request-headers
+  - tasks-request-state-removal
+  - tasks-required-task-error
+  - tasks-wire-fields
