@@ -22,7 +22,7 @@ object CallToolSpanModifiers : McpOpenTelemetrySpanModifier {
         if (response is McpResponse.Ok && response.message is McpTool.Call.Response) {
             response.message.result.isError?.takeIf { it }?.let {
                 sb.setStatus(StatusCode.ERROR)
-                sb.setAttribute("error.type", "tool_error")
+                sb.setAttribute("error.type", "_OTHER")
             }
         }
     }

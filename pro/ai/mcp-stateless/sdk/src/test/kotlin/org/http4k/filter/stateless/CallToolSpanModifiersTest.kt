@@ -31,6 +31,6 @@ class CallToolSpanModifiersTest {
         CallToolSpanModifiers(span, McpTool.Call.Response(McpTool.Call.Response.Result(isError = true), id = 1).asMcpResponse())
 
         assertThat(spanData.status.statusCode, equalTo(ERROR))
-        assertThat(spanData.attributes.get(stringKey("error.type")), equalTo("tool_error"))
+        assertThat(spanData.attributes.get(stringKey("error.type")), equalTo("_OTHER"))
     }
 }
