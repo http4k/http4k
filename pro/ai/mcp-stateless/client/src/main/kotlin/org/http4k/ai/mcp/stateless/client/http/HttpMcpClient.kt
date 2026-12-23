@@ -210,12 +210,12 @@ class HttpMcpClient(
             http.send<McpTask.Result>(McpTask.Get.Request(McpTask.Get.Request.Params(taskId), nextId()))
 
         override fun update(taskId: TaskId, inputResponses: Map<String, ElicitationResponse>) =
-            http.send<McpTask.Result>(
+            http.send<McpTask.Ack>(
                 McpTask.Update.Request(McpTask.Update.Request.Params(taskId, inputResponses.toWire()), nextId())
-            )
+            ).map { }
 
         override fun cancel(taskId: TaskId) =
-            http.send<McpTask.Result>(McpTask.Cancel.Request(McpTask.Cancel.Request.Params(taskId), nextId()))
+            http.send<McpTask.Ack>(McpTask.Cancel.Request(McpTask.Cancel.Request.Params(taskId), nextId())).map { }
     }
 
     override fun skills() = object : McpClient.Skills {

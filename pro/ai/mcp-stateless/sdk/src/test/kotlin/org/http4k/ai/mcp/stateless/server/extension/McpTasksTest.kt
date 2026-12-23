@@ -157,6 +157,14 @@ class McpTasksTest {
     }
 
     @Test
+    fun `answering a task awaiting input is acknowledged without the task`(approver: Approver) {
+        server(call("asks"))
+        awaitStatus(taskId, "input_required")
+
+        approver.assertApproved(server(update(taskId)).bodyString(), APPLICATION_JSON)
+    }
+
+    @Test
     fun `answering a task which is not awaiting input is rejected`(approver: Approver) {
         server(call("slow"))
 

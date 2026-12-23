@@ -66,6 +66,14 @@ class McpTaskTest {
         approver.assertApproved(
             McpJson.asFormatString(McpTool.Call.Response.Result(isError = false)), APPLICATION_JSON
         )
+
+    @Test
+    fun `a tasks-cancel ack carries no task`(approver: Approver) =
+        approver.roundTrips(McpTask.Cancel.Response(McpTask.Ack(), 1L))
+
+    @Test
+    fun `a tasks-update ack carries no task`(approver: Approver) =
+        approver.roundTrips(McpTask.Update.Response(McpTask.Ack(), 1L))
 }
 
 private inline fun <reified T : Any> Approver.roundTrips(json: String) =
