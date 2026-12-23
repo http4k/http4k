@@ -30,6 +30,13 @@ class McpTaskTest {
         )
 
     @Test
+    fun `a tasks-update request drops an input response which is not an elicitation result`(approver: Approver) =
+        approver.roundTrips<McpTask.Update.Request>(
+            """{"jsonrpc":"2.0","id":1,"method":"tasks/update","params":{"taskId":"task-123",""" +
+                """"inputResponses":{"unknown-key":{"ignored":true},"confirm":{"action":"accept"}}}}"""
+        )
+
+    @Test
     fun `a tasks-cancel request`(approver: Approver) = approver.roundTrips<McpTask.Cancel.Request>(
         """{"jsonrpc":"2.0","id":9,"method":"tasks/cancel","params":{"taskId":"$taskId"}}"""
     )

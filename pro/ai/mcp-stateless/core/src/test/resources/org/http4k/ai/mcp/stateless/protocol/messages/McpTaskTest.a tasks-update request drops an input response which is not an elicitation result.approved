@@ -1,0 +1,17 @@
+{
+  "method": "tasks/update",
+  "params": {
+    "taskId": "task-123",
+    "inputResponses": {
+      "confirm": {
+        "action": "accept",
+        "content": {
+        }
+      }
+    },
+    "_meta": {
+    }
+  },
+  "id": 1,
+  "jsonrpc": "2.0"
+}

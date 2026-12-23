@@ -89,7 +89,7 @@ class HttpMcpClientTasksTest {
     fun `answering a task awaiting input is acknowledged`() {
         client(declaresTasks = true).use { client ->
             val handle = client.tools().call(ToolName.of("asks")).valueOrNull() as ToolResponse.Task
-            generateSequence { client.tasks().get(handle.task.taskId).valueOrNull() }.first { it!!.status == input_required }
+            generateSequence { client.tasks().get(handle.task.taskId).valueOrNull() }.first { it.status == input_required }
 
             assertThat(
                 client.tasks().update(handle.task.taskId, mapOf("name" to ElicitationResponse.Ok(ElicitationAction.accept))),

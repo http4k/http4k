@@ -128,12 +128,15 @@ class McpTasks(
     private fun answer(params: McpTask.Update.Request.Params, id: Any?): McpResponse {
         val record = store[params.taskId] ?: return notFound(id)
         val resume = record.resume ?: return notFound(id)
+        val asked = params.inputResponses.orEmpty().filterKeys { it in record.inputRequests.orEmpty() }
 
-        store[params.taskId] = record.copy(
-            task = record.task.copy(status = working, lastUpdatedAt = clock()),
-            inputRequests = null, resume = null
-        )
-        resume(params.inputResponses.toElicitationResponses())
+        if (asked.isNotEmpty()) {
+            store[params.taskId] = record.copy(
+                task = record.task.copy(status = working, lastUpdatedAt = clock()),
+                inputRequests = null, resume = null
+            )
+            resume(asked.toElicitationResponses())
+        }
 
         return Ok(McpTask.Update.Response(McpTask.Ack(), id))
     }

@@ -165,6 +165,17 @@ class McpTasksTest {
     }
 
     @Test
+    fun `an answer the task did not ask for is acknowledged and leaves the task as it was`(approver: Approver) {
+        server(call("asks"))
+        awaitStatus(taskId, "input_required")
+        now = now.plusSeconds(3600)
+
+        server(update(taskId, mapOf("unasked" to McpElicitation.Result(accept))))
+
+        approver.assertApproved(server(get(taskId)).bodyString(), APPLICATION_JSON)
+    }
+
+    @Test
     fun `answering a task which is not awaiting input is rejected`(approver: Approver) {
         server(call("slow"))
 
@@ -231,15 +242,13 @@ class McpTasksTest {
         McpTask.Cancel.Request(McpTask.Cancel.Request.Params(id, _meta = meta()), "1")
     )
 
-    private fun update(id: TaskId) = post(
+    private fun update(
+        id: TaskId,
+        responses: Map<String, McpElicitation.Result> =
+            mapOf("name" to McpElicitation.Result(accept, McpJson.obj("input" to McpJson.string("Luca"))))
+    ) = post(
         "tasks/update", id.value,
-        McpTask.Update.Request(
-            McpTask.Update.Request.Params(
-                id,
-                mapOf("name" to McpElicitation.Result(accept, McpJson.obj("input" to McpJson.string("Luca")))),
-                _meta = meta()
-            ), "1"
-        )
+        McpTask.Update.Request(McpTask.Update.Request.Params(id, responses, _meta = meta()), "1")
     )
 
     private fun post(method: String, name: String, message: Any) = Request(POST, "/mcp")
