@@ -9,14 +9,13 @@ import com.natpryce.hamkrest.equalTo
 import io.opentelemetry.api.common.AttributeKey.stringKey
 import io.opentelemetry.api.trace.StatusCode.ERROR
 import io.opentelemetry.sdk.trace.ReadableSpan
-import io.opentelemetry.sdk.trace.SdkTracerProvider
 import org.http4k.ai.mcp.stateless.protocol.messages.McpTool
 import org.http4k.ai.model.ToolName
 import org.junit.jupiter.api.Test
 
 class CallToolSpanModifiersTest {
 
-    private val span = SdkTracerProvider.builder().build().get("test").spanBuilder("test").startSpan()
+    private val span = recordingSpan()
     private val spanData get() = (span as ReadableSpan).toSpanData()
 
     @Test
