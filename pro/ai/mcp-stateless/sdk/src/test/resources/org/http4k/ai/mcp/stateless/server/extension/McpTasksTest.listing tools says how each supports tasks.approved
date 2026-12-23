@@ -18,6 +18,22 @@
         }
       },
       {
+        "name": "greets",
+        "description": "asks a name, then greets as a task",
+        "inputSchema": {
+          "type": "object",
+          "required": [
+          ],
+          "properties": {
+          }
+        },
+        "execution": {
+          "taskSupport": "required"
+        },
+        "_meta": {
+        }
+      },
+      {
         "name": "must",
         "description": "only runs as a task",
         "inputSchema": {

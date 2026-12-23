@@ -1,0 +1,35 @@
+{
+  "result": {
+    "resultType": "input_required",
+    "inputRequests": {
+      "name": {
+        "params": {
+          "mode": "form",
+          "message": "Your name?",
+          "requestedSchema": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "title": "Name",
+                "description": "your name"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          }
+        },
+        "method": "elicitation/create"
+      }
+    },
+    "_meta": {
+      "io.modelcontextprotocol/serverInfo": {
+        "name": "tasks-server",
+        "version": "1.0.0"
+      }
+    }
+  },
+  "id": "1",
+  "jsonrpc": "2.0"
+}

@@ -39,11 +39,13 @@ class HttpMcpClientTasksTest {
     private val server = mcp(
         ServerMetaData("tasked", "1.0.0"),
         NoMcpSecurity,
-        tasks.asTask(optional).then(Tool("slow", "takes a while") bind { ToolResponse.Ok("eventually") }),
+        tasks.asTask(optional).then(Tool("slow", "takes a while") bind { tasks.run(it) { ToolResponse.Ok("eventually") } }),
         tasks.asTask(optional).then(Tool("asks", "needs a name") bind {
-            when (it.inputResponses["name"]) {
-                is ElicitationResponse.Ok -> ToolResponse.Ok("thanks")
-                else -> ToolResponse.InputRequired(mapOf("name" to ElicitationRequest.Form("Name?", nameSchema)))
+            tasks.run(it) { req ->
+                when (req.inputResponses["name"]) {
+                    is ElicitationResponse.Ok -> ToolResponse.Ok("thanks")
+                    else -> ToolResponse.InputRequired(mapOf("name" to ElicitationRequest.Form("Name?", nameSchema)))
+                }
             }
         }),
         extensions = listOf(tasks)

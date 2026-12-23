@@ -49,7 +49,8 @@ class McpConformanceServerTest {
                     "failing_job",
                     "protocol_error_job",
                     "confirm_delete",
-                    "multi_input"
+                    "multi_input",
+                    "test_tool_with_task"
                 )
             )
         )

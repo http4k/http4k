@@ -7,8 +7,11 @@ package org.http4k.ai.mcp.stateless.server.extension
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.http4k.ai.mcp.stateless.ElicitationRequest
+import org.http4k.ai.mcp.stateless.ElicitationResponse
 import org.http4k.ai.mcp.stateless.ToolResponse
+import org.http4k.ai.mcp.stateless.model.Elicitation
 import org.http4k.ai.mcp.stateless.model.ElicitationAction.accept
+import org.http4k.ai.mcp.stateless.model.string
 import org.http4k.ai.mcp.stateless.model.Meta
 import org.http4k.ai.mcp.stateless.model.TaskId
 import org.http4k.ai.mcp.stateless.model.TaskSupport.forbidden
@@ -53,32 +56,50 @@ class McpTasksTest {
     private val finished = CountDownLatch(1)
     private var settled = CountDownLatch(1)
 
+    private val userName = Elicitation.string().required("name", "Name", "your name")
+
     private val store = ConcurrentHashMap<TaskId, TaskRecord>()
     private val tasks = McpTasks(store = store, clock = { now }, newTaskId = { taskId })
 
     private val server = McpProtocol(
         ServerMetaData("tasks-server", "1.0.0"),
         tools = tools(
-            tasks.asTask(optional, ttlMs = TtlMs.of(60000), pollIntervalMs = 500)
-                .then(Tool("slow", "takes a while") bind {
+            tasks.asTask(optional).then(Tool("slow", "takes a while") bind { req ->
+                tasks.run(req, ttlMs = TtlMs.of(60000), pollIntervalMs = 500) {
                     blocked.await()
                     finished.countDown()
                     ToolResponse.Ok("all done")
-                }),
-            tasks.asTask(optional).then(Tool("quick", "returns at once") bind { ToolResponse.Ok("immediate") }),
-            tasks.asTask(optional).then(Tool("asks", "needs an answer") bind { req ->
-                settled.countDown()
-                when (req.inputResponses["name"]) {
-                    null -> ToolResponse.InputRequired(
-                        mapOf("name" to ElicitationRequest.Form("Your name?", McpJson.obj())),
-                        requestState = "state-from-the-handler"
-                    )
-
-                    else -> ToolResponse.Ok("hello there")
                 }
-            })
-,
-            tasks.asTask(required).then(Tool("must", "only runs as a task") bind { ToolResponse.Ok("done") }),
+            }),
+            tasks.asTask(optional).then(Tool("quick", "returns at once") bind { req ->
+                tasks.run(req) { ToolResponse.Ok("immediate") }
+            }),
+            tasks.asTask(optional).then(Tool("asks", "needs an answer") bind { req ->
+                tasks.run(req) { work ->
+                    settled.countDown()
+                    when (work.inputResponses["name"]) {
+                        null -> ToolResponse.InputRequired(
+                            mapOf("name" to ElicitationRequest.Form("Your name?", McpJson.obj())),
+                            requestState = "state-from-the-handler"
+                        )
+
+                        else -> ToolResponse.Ok("hello there")
+                    }
+                }
+            }),
+            tasks.asTask(required).then(Tool("must", "only runs as a task") bind { req ->
+                tasks.run(req) { ToolResponse.Ok("done") }
+            }),
+            tasks.asTask(required).then(Tool("greets", "asks a name, then greets as a task") bind { req ->
+                when (val answer = req.inputResponses["name"]) {
+                    is ElicitationResponse.Ok -> tasks.run(req) {
+                        finished.countDown()
+                        ToolResponse.Ok("Hello, ${userName(answer)}!")
+                    }
+
+                    else -> ToolResponse.InputRequired(mapOf("name" to ElicitationRequest.Form("Your name?", userName)))
+                }
+            }),
             tasks.asTask(forbidden).then(Tool("never", "never runs as a task") bind { ToolResponse.Ok("at once") })
         ),
         extensions = listOf(tasks)
@@ -111,6 +132,24 @@ class McpTasksTest {
     @Test
     fun `a client which has not declared the extension is never given a handle`(approver: Approver) {
         approver.assertApproved(server(call("quick", declaresTasks = false)).bodyString(), APPLICATION_JSON)
+    }
+
+    @Test
+    fun `a tool asks for input before it becomes a task`(approver: Approver) {
+        approver.assertApproved(server(call("greets")).bodyString(), APPLICATION_JSON)
+    }
+
+    @Test
+    fun `a tool given the input it asked for becomes a task`(approver: Approver) {
+        approver.assertApproved(server(call("greets", answers = named("Luca"))).bodyString(), APPLICATION_JSON)
+    }
+
+    @Test
+    fun `a task started after gathering input carries that input to its result`(approver: Approver) {
+        server(call("greets", answers = named("Luca")))
+        finished.await()
+
+        approver.assertApproved(awaitStatus(taskId, "completed"), APPLICATION_JSON)
     }
 
     @Test
@@ -258,10 +297,20 @@ class McpTasksTest {
         MetaKey.protocolVersion().toLens()(LATEST_VERSION, Meta.default)
     )
 
-    private fun call(name: String, declaresTasks: Boolean = true) = post(
+    private fun call(
+        name: String,
+        declaresTasks: Boolean = true,
+        answers: Map<String, McpElicitation.Result>? = null
+    ) = post(
         "tools/call", name,
-        McpTool.Call.Request(McpTool.Call.Request.Params(ToolName.of(name), _meta = meta(declaresTasks)), "1")
+        McpTool.Call.Request(
+            McpTool.Call.Request.Params(ToolName.of(name), _meta = meta(declaresTasks), inputResponses = answers),
+            "1"
+        )
     )
+
+    private fun named(name: String) =
+        mapOf("name" to McpElicitation.Result(accept, McpJson.obj("name" to McpJson.string(name))))
 
     private fun listTools() = post(
         "tools/list", "",

@@ -38,7 +38,8 @@ fun ConformanceTools(prompts: Prompts, tasks: McpTasks): Tools {
         failingJobTool(tasks),
         protocolErrorJobTool(tasks),
         confirmDeleteTool(tasks),
-        multiInputTool(tasks)
+        multiInputTool(tasks),
+        toolWithTaskTool(tasks)
     )
     self = tools(mutableToolList)
     return self
