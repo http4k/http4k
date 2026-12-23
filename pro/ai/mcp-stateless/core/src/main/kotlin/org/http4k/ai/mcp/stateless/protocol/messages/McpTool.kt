@@ -4,6 +4,7 @@
  */
 package org.http4k.ai.mcp.stateless.protocol.messages
 
+import org.http4k.ai.mcp.stateless.model.ToolExecution
 import org.http4k.ai.mcp.stateless.model.CacheScope
 import org.http4k.ai.mcp.stateless.model.Content
 import org.http4k.ai.mcp.stateless.model.Cursor
@@ -31,6 +32,7 @@ data class McpTool(
     val outputSchema: Map<String, Any>?,
     val annotations: ToolAnnotations?,
     val icons: kotlin.collections.List<Icon>? = null,
+    val execution: ToolExecution? = null,
     val _meta: Meta = Meta.default
 ) {
     object List {

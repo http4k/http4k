@@ -9,6 +9,8 @@ import org.http4k.ai.mcp.stateless.ElicitationResponse
 import org.http4k.ai.mcp.stateless.ToolResponse
 import org.http4k.ai.mcp.stateless.ToolResponse.Error
 import org.http4k.ai.mcp.stateless.ToolResponse.Ok
+import org.http4k.ai.mcp.stateless.model.TaskSupport.optional
+import org.http4k.ai.mcp.stateless.model.TaskSupport.required
 import org.http4k.ai.mcp.stateless.model.Tool
 import org.http4k.ai.mcp.stateless.model.int
 import org.http4k.ai.mcp.stateless.model.string
@@ -16,10 +18,10 @@ import org.http4k.ai.mcp.stateless.server.capability.then
 import org.http4k.ai.mcp.stateless.server.extension.McpTasks
 import org.http4k.routing.stateless.bind
 
-fun taskTool(tasks: McpTasks) = tasks.asTask()
+fun taskTool(tasks: McpTasks) = tasks.asTask(optional)
     .then(Tool("test_task_tool", "test_task_tool") bind { Ok("task complete") })
 
-fun taskInputRequiredTool(tasks: McpTasks) = tasks.asTask()
+fun taskInputRequiredTool(tasks: McpTasks) = tasks.asTask(optional)
     .then(Tool("test_task_input_required_tool", "test_task_input_required_tool") bind { req ->
         when (val answer = req.inputResponses["user_name"]) {
             is ElicitationResponse.Ok -> Ok("Hello, ${answer.content}")
@@ -38,22 +40,22 @@ private val filename = Tool.Arg.string().optional("filename", "the file to delet
 
 fun greetTool() = Tool("greet", "Greets someone, synchronously", name) bind { Ok("Hello, ${name(it)}!") }
 
-fun slowComputeTool(tasks: McpTasks) = tasks.asTask()
+fun slowComputeTool(tasks: McpTasks) = tasks.asTask(optional)
     .then(Tool("slow_compute", "Works for a number of seconds, then answers", seconds, label) bind {
         Thread.sleep(seconds(it) * 1000L)
         Ok("computed ${label(it).orEmpty()}")
     })
 
-fun failingJobTool(tasks: McpTasks) = tasks.asTask()
+fun failingJobTool(tasks: McpTasks) = tasks.asTask(required)
     .then(Tool("failing_job", "Fails with a tool execution error") bind {
         Thread.sleep(1000)
         Error("the job failed")
     })
 
-fun protocolErrorJobTool(tasks: McpTasks) = tasks.asTask()
+fun protocolErrorJobTool(tasks: McpTasks) = tasks.asTask(optional)
     .then(Tool("protocol_error_job", "Fails with a protocol error") bind { error("the job broke") })
 
-fun confirmDeleteTool(tasks: McpTasks) = tasks.asTask()
+fun confirmDeleteTool(tasks: McpTasks) = tasks.asTask(optional)
     .then(Tool("confirm_delete", "Asks for confirmation, then deletes a file", filename) bind { req ->
         when (req.inputResponses["confirm"]) {
             is ElicitationResponse.Ok -> Ok("deleted ${filename(req).orEmpty()}")
@@ -63,7 +65,7 @@ fun confirmDeleteTool(tasks: McpTasks) = tasks.asTask()
         }
     })
 
-fun multiInputTool(tasks: McpTasks) = tasks.asTask()
+fun multiInputTool(tasks: McpTasks) = tasks.asTask(optional)
     .then(Tool("multi_input", "Asks for two inputs at once") bind { req ->
         val pending = listOf("first", "second").filter { req.inputResponses[it] !is ElicitationResponse.Ok }
         when {

@@ -4,6 +4,9 @@
  */
 package org.http4k.ai.mcp.stateless.server.extension
 
+import org.http4k.ai.mcp.stateless.model.TaskSupport.required
+import org.http4k.ai.mcp.stateless.model.TaskSupport.forbidden
+import org.http4k.ai.mcp.stateless.model.TaskSupport
 import org.http4k.ai.mcp.stateless.ElicitationResponse
 import org.http4k.ai.mcp.stateless.ToolFilter
 import org.http4k.ai.mcp.stateless.ToolHandler
@@ -26,6 +29,7 @@ import org.http4k.ai.mcp.stateless.protocol.messages.McpJsonRpcErrorResponse
 import org.http4k.ai.mcp.stateless.protocol.messages.McpJsonRpcRequest
 import org.http4k.ai.mcp.stateless.protocol.messages.McpTask
 import org.http4k.ai.mcp.stateless.protocol.messages.McpTool
+import org.http4k.ai.mcp.stateless.protocol.McpException
 import org.http4k.ai.mcp.stateless.protocol.messages.MissingRequiredClientCapabilityError
 import org.http4k.ai.mcp.stateless.server.capability.clientCapabilities
 import org.http4k.ai.mcp.stateless.server.capability.toElicitationResponses
@@ -64,8 +68,21 @@ class McpTasks(
     override val config = emptyMap<String, Any>()
     override val methods = setOf(of("tasks/get"), of("tasks/update"), of("tasks/cancel"))
 
-    fun asTask(ttlMs: TtlMs? = null, pollIntervalMs: Long? = null) = ToolFilter { next ->
-        { req -> if (req.declaresTasks()) start(req, next, ttlMs, pollIntervalMs) else next(req) }
+    /**
+     * Runs a tool as a task as [support] says, and declares that support on the tool it wraps.
+     */
+    fun asTask(support: TaskSupport, ttlMs: TtlMs? = null, pollIntervalMs: Long? = null) = TaskFilter(support) { next ->
+        { req ->
+            when {
+                support == forbidden -> next(req)
+                req.declaresTasks() -> start(req, next, ttlMs, pollIntervalMs)
+                support == required -> throw McpException(
+                    MissingRequiredClientCapabilityError(requiredExtensions = listOf(TASKS_EXTENSION))
+                )
+
+                else -> next(req)
+            }
+        }
     }
 
     override fun invoke(mcp: McpRequest) = when (val message = mcp.message) {

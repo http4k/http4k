@@ -61,7 +61,7 @@ fun mcpHttpNonStreaming(
     ).http
 )
 
-infix fun Tool.bind(handler: ToolHandler) = ToolCapability(this, handler)
+infix fun Tool.bind(handler: ToolHandler) = ToolCapability(this, handler = handler)
 infix fun Prompt.bind(handler: PromptHandler) = PromptCapability(this, handler)
 infix fun Resource.bind(handler: ResourceHandler) = ResourceCapability(this, handler)
 infix fun Reference.bind(handler: CompletionHandler) = CompletionCapability(this, handler)

@@ -15,6 +15,7 @@ import org.http4k.ai.mcp.stateless.ToolResponse
 import org.http4k.ai.mcp.stateless.client.http.HttpMcpClient
 import org.http4k.ai.mcp.stateless.model.Content.Text
 import org.http4k.ai.mcp.stateless.model.TaskStatus.completed
+import org.http4k.ai.mcp.stateless.model.TaskSupport.optional
 import org.http4k.ai.mcp.stateless.model.TaskStatus.input_required
 import org.http4k.ai.mcp.stateless.model.Tool
 import org.http4k.ai.mcp.stateless.protocol.ClientCapabilities
@@ -38,8 +39,8 @@ class HttpMcpClientTasksTest {
     private val server = mcp(
         ServerMetaData("tasked", "1.0.0"),
         NoMcpSecurity,
-        tasks.asTask().then(Tool("slow", "takes a while") bind { ToolResponse.Ok("eventually") }),
-        tasks.asTask().then(Tool("asks", "needs a name") bind {
+        tasks.asTask(optional).then(Tool("slow", "takes a while") bind { ToolResponse.Ok("eventually") }),
+        tasks.asTask(optional).then(Tool("asks", "needs a name") bind {
             when (it.inputResponses["name"]) {
                 is ElicitationResponse.Ok -> ToolResponse.Ok("thanks")
                 else -> ToolResponse.InputRequired(mapOf("name" to ElicitationRequest.Form("Name?", nameSchema)))
