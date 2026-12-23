@@ -1,0 +1,28 @@
+{
+  "result": {
+    "resources": [
+      {
+        "uri": "skill://acme/billing/refunds/SKILL.md",
+        "name": "SKILL.md",
+        "mimeType": "text/markdown",
+        "_meta": {
+        }
+      },
+      {
+        "uri": "skill://acme/billing/refunds/examples",
+        "name": "examples",
+        "mimeType": "inode/directory",
+        "_meta": {
+        }
+      }
+    ],
+    "nextCursor": "page-3",
+    "ttlMs": 60000,
+    "cacheScope": "private",
+    "resultType": "complete",
+    "_meta": {
+    }
+  },
+  "id": 3,
+  "jsonrpc": "2.0"
+}

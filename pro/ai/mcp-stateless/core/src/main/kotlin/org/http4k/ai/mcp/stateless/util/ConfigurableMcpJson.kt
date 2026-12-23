@@ -20,6 +20,7 @@ import org.http4k.ai.mcp.stateless.model.PromptName
 import org.http4k.ai.mcp.stateless.model.ResourceName
 import org.http4k.ai.mcp.stateless.model.ResourceUriTemplate
 import org.http4k.ai.mcp.stateless.model.Size
+import org.http4k.ai.mcp.stateless.model.SkillDigest
 import org.http4k.ai.mcp.stateless.model.TaskId
 import org.http4k.ai.mcp.stateless.model.Tool
 import org.http4k.ai.mcp.stateless.model.ToolArgLensSpec
@@ -72,6 +73,7 @@ abstract class ConfigurableMcpJson(
     Moshi.Builder()
         .add(McpJsonFactory)
         .add(MetaAdapter)
+        .add(SkillResourcesAdapter)
         .add(IntegralNumberAdapter)
         .addLast(SchemaNodeJsonAdapterFactory)
         .addLast(ArrayItemsJsonAdapterFactory)
@@ -191,6 +193,7 @@ fun <T> AutoMappingConfiguration<T>.withMcpMappings() = apply {
     value(ResourceName)
     value(ResourceUriTemplate)
     value(Size)
+    value(SkillDigest)
     value(TaskId)
     value(TimeToLive)
     value(TtlMs)

@@ -1,0 +1,21 @@
+{
+  "result": {
+    "skills": [
+      {
+        "uri": "skill://reports/SKILL.md",
+        "frontmatter": {
+          "name": "reports",
+          "description": "Build this week's report"
+        },
+        "resources": "dynamic"
+      }
+    ],
+    "ttlMs": 0,
+    "cacheScope": "public",
+    "resultType": "complete",
+    "_meta": {
+    }
+  },
+  "id": 1,
+  "jsonrpc": "2.0"
+}

@@ -1,0 +1,42 @@
+/*
+ * Copyright (c) 2025-present http4k Ltd. All rights reserved.
+ * Licensed under the http4k Commercial License: https://http4k.org/commercial-license
+ */
+package org.http4k.ai.mcp.stateless.model
+
+import dev.forkhandles.values.StringValue
+import dev.forkhandles.values.StringValueFactory
+import dev.forkhandles.values.regex
+import org.http4k.ai.mcp.stateless.util.McpNodeType
+import se.ansman.kotshi.JsonSerializable
+
+/**
+ * A skill as a skills listing describes it: its `SKILL.md` URI, its frontmatter verbatim, and its files.
+ */
+@JsonSerializable
+data class SkillEntry(
+    val uri: McpUri,
+    val frontmatter: McpNodeType,
+    val resources: SkillResources
+)
+
+/**
+ * The files of a skill: listed with their digests, or `dynamic` when the server generates them.
+ */
+sealed interface SkillResources {
+    data class Files(val files: List<SkillFile>) : SkillResources {
+        constructor(vararg files: SkillFile) : this(files.toList())
+    }
+
+    data object Dynamic : SkillResources
+}
+
+/**
+ * One file of a skill, with the digest and byte size a client checks it against on read.
+ */
+@JsonSerializable
+data class SkillFile(val uri: McpUri, val digest: SkillDigest, val size: Size)
+
+class SkillDigest private constructor(value: String) : StringValue(value) {
+    companion object : StringValueFactory<SkillDigest>(::SkillDigest, "sha256:[0-9a-f]{64}".regex)
+}

@@ -1,0 +1,34 @@
+{
+  "result": {
+    "skills": [
+      {
+        "uri": "skill://git-workflow/SKILL.md",
+        "frontmatter": {
+          "name": "git-workflow",
+          "description": "Follow the team's git conventions",
+          "license": "MIT"
+        },
+        "resources": [
+          {
+            "uri": "skill://git-workflow/SKILL.md",
+            "digest": "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "size": 1204
+          },
+          {
+            "uri": "skill://git-workflow/examples/commit.md",
+            "digest": "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "size": 312
+          }
+        ]
+      }
+    ],
+    "nextCursor": "page-2",
+    "ttlMs": 60000,
+    "cacheScope": "private",
+    "resultType": "complete",
+    "_meta": {
+    }
+  },
+  "id": 1,
+  "jsonrpc": "2.0"
+}

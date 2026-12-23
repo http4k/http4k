@@ -1,0 +1,11 @@
+{
+  "method": "resources/directory/read",
+  "params": {
+    "uri": "skill://acme/billing/refunds",
+    "cursor": "page-2",
+    "_meta": {
+    }
+  },
+  "id": 3,
+  "jsonrpc": "2.0"
+}

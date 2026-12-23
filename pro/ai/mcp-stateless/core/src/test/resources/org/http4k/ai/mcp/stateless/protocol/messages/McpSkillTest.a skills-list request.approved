@@ -1,0 +1,10 @@
+{
+  "method": "skills/list",
+  "params": {
+    "cursor": "page-2",
+    "_meta": {
+    }
+  },
+  "id": 1,
+  "jsonrpc": "2.0"
+}

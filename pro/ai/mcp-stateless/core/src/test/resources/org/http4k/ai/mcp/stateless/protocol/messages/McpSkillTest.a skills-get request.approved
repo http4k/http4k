@@ -1,0 +1,10 @@
+{
+  "method": "skills/get",
+  "params": {
+    "uri": "skill://acme/billing/refunds/SKILL.md",
+    "_meta": {
+    }
+  },
+  "id": 2,
+  "jsonrpc": "2.0"
+}

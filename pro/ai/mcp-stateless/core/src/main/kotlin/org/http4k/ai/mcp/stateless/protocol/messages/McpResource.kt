@@ -131,6 +131,35 @@ data class McpResource internal constructor(
         }
     }
 
+    object DirectoryRead {
+
+        @JsonSerializable
+        @PolymorphicLabel("resources/directory/read")
+        data class Request(override val params: Params, override val id: Any?, val jsonrpc: String = "2.0") : McpJsonRpcRequest() {
+            override val method = of("resources/directory/read")
+
+            @JsonSerializable
+            data class Params(
+                val uri: McpUri,
+                override val cursor: Cursor? = null,
+                override val _meta: Meta = Meta.default
+            ) : PaginatedRequest, HasMeta
+        }
+
+        @JsonSerializable
+        data class Response(val result: Result, override val id: Any?, val jsonrpc: String = "2.0") : McpJsonRpcResponse {
+            @JsonSerializable
+            data class Result(
+                val resources: kotlin.collections.List<McpResource>,
+                override val nextCursor: Cursor? = null,
+                override val ttlMs: TtlMs = TtlMs.of(0),
+                override val cacheScope: CacheScope = CacheScope.public,
+                val resultType: ResultType = ResultType.complete,
+                override val _meta: Meta = Meta.default
+            ) : PaginatedResponse, HasMeta, CacheableResult
+        }
+    }
+
     object ListTemplates {
 
         @JsonSerializable
