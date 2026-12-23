@@ -7,21 +7,69 @@ package org.http4k.ai.mcp.stateless.conformance.server.tools
 import org.http4k.ai.mcp.stateless.ElicitationRequest
 import org.http4k.ai.mcp.stateless.ElicitationResponse
 import org.http4k.ai.mcp.stateless.ToolResponse
+import org.http4k.ai.mcp.stateless.ToolResponse.Error
+import org.http4k.ai.mcp.stateless.ToolResponse.Ok
 import org.http4k.ai.mcp.stateless.model.Tool
+import org.http4k.ai.mcp.stateless.model.int
+import org.http4k.ai.mcp.stateless.model.string
 import org.http4k.ai.mcp.stateless.server.capability.then
 import org.http4k.ai.mcp.stateless.server.extension.McpTasks
 import org.http4k.routing.stateless.bind
 
 fun taskTool(tasks: McpTasks) = tasks.asTask()
-    .then(Tool("test_task_tool", "test_task_tool") bind { ToolResponse.Ok("task complete") })
+    .then(Tool("test_task_tool", "test_task_tool") bind { Ok("task complete") })
 
 fun taskInputRequiredTool(tasks: McpTasks) = tasks.asTask()
     .then(Tool("test_task_input_required_tool", "test_task_input_required_tool") bind { req ->
         when (val answer = req.inputResponses["user_name"]) {
-            is ElicitationResponse.Ok -> ToolResponse.Ok("Hello, ${answer.content}")
+            is ElicitationResponse.Ok -> Ok("Hello, ${answer.content}")
 
             else -> ToolResponse.InputRequired(
                 mapOf("user_name" to ElicitationRequest.Form("What is your name?", elicitationSchema("name")))
+            )
+        }
+    })
+
+private val name = Tool.Arg.string().required("name", "who to greet")
+private val seconds = Tool.Arg.int().required("seconds", "how long to work before answering")
+private val label = Tool.Arg.string().optional("label", "a tag for the run")
+// optional: the header-validation scenario calls the first listed tool, which this is, with no arguments
+private val filename = Tool.Arg.string().optional("filename", "the file to delete")
+
+fun greetTool() = Tool("greet", "Greets someone, synchronously", name) bind { Ok("Hello, ${name(it)}!") }
+
+fun slowComputeTool(tasks: McpTasks) = tasks.asTask()
+    .then(Tool("slow_compute", "Works for a number of seconds, then answers", seconds, label) bind {
+        Thread.sleep(seconds(it) * 1000L)
+        Ok("computed ${label(it).orEmpty()}")
+    })
+
+fun failingJobTool(tasks: McpTasks) = tasks.asTask()
+    .then(Tool("failing_job", "Fails with a tool execution error") bind {
+        Thread.sleep(1000)
+        Error("the job failed")
+    })
+
+fun protocolErrorJobTool(tasks: McpTasks) = tasks.asTask()
+    .then(Tool("protocol_error_job", "Fails with a protocol error") bind { error("the job broke") })
+
+fun confirmDeleteTool(tasks: McpTasks) = tasks.asTask()
+    .then(Tool("confirm_delete", "Asks for confirmation, then deletes a file", filename) bind { req ->
+        when (req.inputResponses["confirm"]) {
+            is ElicitationResponse.Ok -> Ok("deleted ${filename(req).orEmpty()}")
+            else -> ToolResponse.InputRequired(
+                mapOf("confirm" to ElicitationRequest.Form("Delete ${filename(req) ?: "the file"}?", elicitationSchema("confirm", "boolean")))
+            )
+        }
+    })
+
+fun multiInputTool(tasks: McpTasks) = tasks.asTask()
+    .then(Tool("multi_input", "Asks for two inputs at once") bind { req ->
+        val pending = listOf("first", "second").filter { req.inputResponses[it] !is ElicitationResponse.Ok }
+        when {
+            pending.isEmpty() -> Ok("both inputs received")
+            else -> ToolResponse.InputRequired(
+                pending.associateWith { ElicitationRequest.Form("Provide the $it input", elicitationSchema("name")) }
             )
         }
     })

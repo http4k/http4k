@@ -43,7 +43,13 @@ class McpConformanceServerTest {
                     "test_trigger_tool_change",
                     "test_trigger_prompt_change",
                     "test_task_tool",
-                    "test_task_input_required_tool"
+                    "test_task_input_required_tool",
+                    "greet",
+                    "slow_compute",
+                    "failing_job",
+                    "protocol_error_job",
+                    "confirm_delete",
+                    "multi_input"
                 )
             )
         )

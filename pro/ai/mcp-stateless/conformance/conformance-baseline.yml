@@ -22,13 +22,11 @@ server:
   # suite reports "not testable": the server returned no inputRequests to restrict.
   - input-required-result-capability-check
 
-  # tasks fixtures for suite 0.2.0 (greet, slow_compute, failing_job, ...) are not served yet.
-  - tasks-capability-negotiation
+  # tasks SDK gaps against suite 0.2.0: acks carry the task envelope, unknown inputResponses are rejected,
+  # no required task support, ttlMs omitted when null, no MRTR-then-task composition.
   - tasks-dispatch-and-envelope
   - tasks-lifecycle
   - tasks-mrtr-composition
   - tasks-mrtr-input
-  - tasks-request-headers
-  - tasks-request-state-removal
   - tasks-required-task-error
   - tasks-wire-fields
