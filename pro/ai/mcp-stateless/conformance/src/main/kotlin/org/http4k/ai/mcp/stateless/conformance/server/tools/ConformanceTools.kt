@@ -32,7 +32,13 @@ fun ConformanceTools(prompts: Prompts, tasks: McpTasks): Tools {
         testTriggerToolChangeTool { self },
         testTriggerPromptChangeTool(prompts),
         taskTool(tasks),
-        taskInputRequiredTool(tasks)
+        taskInputRequiredTool(tasks),
+        greetTool(),
+        slowComputeTool(tasks),
+        failingJobTool(tasks),
+        protocolErrorJobTool(tasks),
+        confirmDeleteTool(tasks),
+        multiInputTool(tasks)
     )
     self = tools(mutableToolList)
     return self
