@@ -6,11 +6,16 @@ package org.http4k.ai.mcp.stateless.client
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
+import dev.forkhandles.result4k.Success
 import dev.forkhandles.result4k.valueOrNull
+import org.http4k.ai.mcp.stateless.ElicitationRequest
+import org.http4k.ai.mcp.stateless.ElicitationResponse
+import org.http4k.ai.mcp.stateless.model.ElicitationAction
 import org.http4k.ai.mcp.stateless.ToolResponse
 import org.http4k.ai.mcp.stateless.client.http.HttpMcpClient
 import org.http4k.ai.mcp.stateless.model.Content.Text
 import org.http4k.ai.mcp.stateless.model.TaskStatus.completed
+import org.http4k.ai.mcp.stateless.model.TaskStatus.input_required
 import org.http4k.ai.mcp.stateless.model.Tool
 import org.http4k.ai.mcp.stateless.protocol.ClientCapabilities
 import org.http4k.ai.mcp.stateless.protocol.ClientProtocolCapability.ElicitationForm
@@ -19,6 +24,7 @@ import org.http4k.ai.mcp.stateless.server.capability.then
 import org.http4k.ai.mcp.stateless.server.extension.McpTasks
 import org.http4k.ai.mcp.stateless.server.extension.TASKS_EXTENSION
 import org.http4k.ai.mcp.stateless.server.security.NoMcpSecurity
+import org.http4k.ai.mcp.stateless.util.McpJson
 import org.http4k.ai.model.ToolName
 import org.http4k.core.Uri
 import org.http4k.routing.stateless.bind
@@ -33,6 +39,12 @@ class HttpMcpClientTasksTest {
         ServerMetaData("tasked", "1.0.0"),
         NoMcpSecurity,
         tasks.asTask().then(Tool("slow", "takes a while") bind { ToolResponse.Ok("eventually") }),
+        tasks.asTask().then(Tool("asks", "needs a name") bind {
+            when (it.inputResponses["name"]) {
+                is ElicitationResponse.Ok -> ToolResponse.Ok("thanks")
+                else -> ToolResponse.InputRequired(mapOf("name" to ElicitationRequest.Form("Name?", nameSchema)))
+            }
+        }),
         extensions = listOf(tasks)
     )
 
@@ -63,4 +75,28 @@ class HttpMcpClientTasksTest {
             assertThat((response as ToolResponse.Ok).content, equalTo(listOf(Text("eventually"))))
         }
     }
+
+    @Test
+    fun `cancelling a task is acknowledged`() {
+        client(declaresTasks = true).use { client ->
+            val handle = client.tools().call(ToolName.of("slow")).valueOrNull() as ToolResponse.Task
+
+            assertThat(client.tasks().cancel(handle.task.taskId), equalTo(Success(Unit)))
+        }
+    }
+
+    @Test
+    fun `answering a task awaiting input is acknowledged`() {
+        client(declaresTasks = true).use { client ->
+            val handle = client.tools().call(ToolName.of("asks")).valueOrNull() as ToolResponse.Task
+            generateSequence { client.tasks().get(handle.task.taskId).valueOrNull() }.first { it!!.status == input_required }
+
+            assertThat(
+                client.tasks().update(handle.task.taskId, mapOf("name" to ElicitationResponse.Ok(ElicitationAction.accept))),
+                equalTo(Success(Unit))
+            )
+        }
+    }
 }
+
+private val nameSchema = McpJson { obj("type" to string("object"), "properties" to obj("name" to obj("type" to string("string")))) }

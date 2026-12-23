@@ -89,7 +89,7 @@ class McpTasks(
 
     private fun cancel(taskId: TaskId, id: Any?): McpResponse {
         update(taskId, cancelled) { it }
-        return store[taskId]?.let { Ok(McpTask.Cancel.Response(it.asResult(), id)) } ?: notFound(id)
+        return store[taskId]?.let { Ok(McpTask.Cancel.Response(McpTask.Ack(), id)) } ?: notFound(id)
     }
 
     private fun start(req: ToolRequest, next: ToolHandler, ttlMs: TtlMs?, pollIntervalMs: Long?): ToolResponse {
@@ -135,7 +135,7 @@ class McpTasks(
         )
         resume(params.inputResponses.toElicitationResponses())
 
-        return store[params.taskId]?.let { Ok(McpTask.Update.Response(it.asResult(), id)) } ?: notFound(id)
+        return Ok(McpTask.Update.Response(McpTask.Ack(), id))
     }
 
     private fun complete(taskId: TaskId, outcome: ToolResponse) = update(taskId, completed) {

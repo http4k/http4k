@@ -105,8 +105,8 @@ interface McpClient : AutoCloseable {
     interface Tasks {
         fun get(taskId: TaskId): McpResult<McpTask.Result>
 
-        fun update(taskId: TaskId, inputResponses: Map<String, ElicitationResponse>): McpResult<McpTask.Result>
+        fun update(taskId: TaskId, inputResponses: Map<String, ElicitationResponse>): McpResult<Unit>
 
-        fun cancel(taskId: TaskId): McpResult<McpTask.Result>
+        fun cancel(taskId: TaskId): McpResult<Unit>
     }
 }

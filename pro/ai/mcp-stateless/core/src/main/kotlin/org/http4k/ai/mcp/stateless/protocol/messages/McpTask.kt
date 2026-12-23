@@ -40,6 +40,18 @@ object McpTask {
             copy(_meta = MetaKey.serverInfo().toLens()(info, _meta))
     }
 
+    /**
+     * The reply to `tasks/update` and `tasks/cancel`: an acknowledgement only. The task's state comes from `tasks/get`.
+     */
+    @JsonSerializable
+    data class Ack(
+        val resultType: ResultType = ResultType.complete,
+        override val _meta: Meta = Meta.default,
+    ) : HasMeta {
+        fun withServerInfo(info: VersionedMcpEntity) =
+            copy(_meta = MetaKey.serverInfo().toLens()(info, _meta))
+    }
+
     object Get {
         @JsonSerializable
         @PolymorphicLabel("tasks/get")
@@ -80,7 +92,7 @@ object McpTask {
         }
 
         @JsonSerializable
-        data class Response(val result: Result, override val id: Any?, val jsonrpc: String = "2.0") :
+        data class Response(val result: Ack, override val id: Any?, val jsonrpc: String = "2.0") :
             McpJsonRpcResponse, HasServerInfo {
             override fun withServerInfo(info: VersionedMcpEntity) = copy(result = result.withServerInfo(info))
         }
@@ -101,7 +113,7 @@ object McpTask {
         }
 
         @JsonSerializable
-        data class Response(val result: Result, override val id: Any?, val jsonrpc: String = "2.0") :
+        data class Response(val result: Ack, override val id: Any?, val jsonrpc: String = "2.0") :
             McpJsonRpcResponse, HasServerInfo {
             override fun withServerInfo(info: VersionedMcpEntity) = copy(result = result.withServerInfo(info))
         }
