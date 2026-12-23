@@ -18,6 +18,8 @@ import org.http4k.lens.stateless.serverInfo
 import se.ansman.kotshi.JsonSerializable
 import se.ansman.kotshi.PolymorphicLabel
 
+const val SKILLS_EXTENSION = "io.modelcontextprotocol/skills"
+
 /**
  * Messages of the `io.modelcontextprotocol/skills` extension (SEP-2640).
  */

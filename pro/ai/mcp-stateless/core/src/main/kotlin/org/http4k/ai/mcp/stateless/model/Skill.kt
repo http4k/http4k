@@ -7,7 +7,10 @@ package org.http4k.ai.mcp.stateless.model
 import dev.forkhandles.values.StringValue
 import dev.forkhandles.values.StringValueFactory
 import dev.forkhandles.values.regex
+import org.http4k.ai.mcp.stateless.util.McpJson
 import org.http4k.ai.mcp.stateless.util.McpNodeType
+import org.http4k.format.MoshiYaml
+import java.security.MessageDigest
 import se.ansman.kotshi.JsonSerializable
 
 /**
@@ -38,5 +41,14 @@ sealed interface SkillResources {
 data class SkillFile(val uri: McpUri, val digest: SkillDigest, val size: Size)
 
 class SkillDigest private constructor(value: String) : StringValue(value) {
-    companion object : StringValueFactory<SkillDigest>(::SkillDigest, "sha256:[0-9a-f]{64}".regex)
+    companion object : StringValueFactory<SkillDigest>(::SkillDigest, "sha256:[0-9a-f]{64}".regex) {
+        fun sha256(bytes: ByteArray) =
+            of("sha256:" + MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) })
+    }
 }
+
+/**
+ * The YAML frontmatter at the head of a `SKILL.md`, as the JSON object a skills listing carries.
+ */
+fun skillFrontmatter(skillMd: String): McpNodeType =
+    McpJson.asJsonObject(MoshiYaml.asA(skillMd.removePrefix("---\n").substringBefore("\n---"), Map::class))

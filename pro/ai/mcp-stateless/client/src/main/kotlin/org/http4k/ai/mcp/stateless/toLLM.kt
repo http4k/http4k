@@ -25,6 +25,7 @@ fun McpError.toLLM(): LLMError = when (this) {
     is McpError.Internal -> Internal(cause)
     is Protocol -> Custom(error)
     is McpError.Timeout -> Timeout
+    is McpError.Skill -> Custom(mismatch)
 }
 
 fun org.http4k.ai.mcp.stateless.ToolResponse.toLLM(request: ToolRequest): LLMResult<ToolResponse> = when (this) {

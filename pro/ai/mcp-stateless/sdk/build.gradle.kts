@@ -11,7 +11,6 @@ dependencies {
     api(project(":http4k-ai-mcp-stateless-client"))
     api(project(":http4k-security-oauth"))
     implementation(project(":http4k-ops-opentelemetry"))
-    implementation(project(":http4k-format-moshi-yaml"))
     implementation(project(":http4k-template-core"))
 
     testImplementation(testFixtures(project(":http4k-ops-opentelemetry")))
