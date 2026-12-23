@@ -2,7 +2,7 @@
 #
 # Run:  ./run-mcp-conformance-tests.sh   (starts the server, runs the alpha suite for 2026-07-28)
 # Baseline captured against @modelcontextprotocol/conformance@0.2.0,
-#   --suite all (2026-07-28 plus extensions)   →   222 checks passed, 9 failed.
+#   --suite all (2026-07-28 plus extensions)   →   223 checks passed, 8 failed.
 #
 # Each entry is a KNOWN failure. Fixing one = deleting its line here.
 # Comments record why a line is still here - nothing else.
@@ -22,9 +22,8 @@ server:
   # suite reports "not testable": the server returned no inputRequests to restrict.
   - input-required-result-capability-check
 
-  # tasks SDK gaps against suite 0.2.0: unknown inputResponses are rejected, no required task support,
-  # ttlMs omitted when null, no MRTR-then-task composition.
-  - tasks-dispatch-and-envelope
+  # tasks SDK gaps against suite 0.2.0: no required task support, ttlMs omitted when null,
+  # no MRTR-then-task composition.
   - tasks-mrtr-composition
   - tasks-required-task-error
   - tasks-wire-fields

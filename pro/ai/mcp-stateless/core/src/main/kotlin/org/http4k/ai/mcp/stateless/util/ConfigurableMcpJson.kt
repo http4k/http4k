@@ -74,6 +74,7 @@ abstract class ConfigurableMcpJson(
         .add(McpJsonFactory)
         .add(MetaAdapter)
         .add(SkillResourcesAdapter)
+        .add(InputResponsesAdapter)
         .add(IntegralNumberAdapter)
         .addLast(SchemaNodeJsonAdapterFactory)
         .addLast(ArrayItemsJsonAdapterFactory)
