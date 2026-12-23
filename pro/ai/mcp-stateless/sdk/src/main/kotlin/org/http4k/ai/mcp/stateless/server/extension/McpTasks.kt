@@ -5,7 +5,6 @@
 package org.http4k.ai.mcp.stateless.server.extension
 
 import org.http4k.ai.mcp.stateless.model.TaskSupport.required
-import org.http4k.ai.mcp.stateless.model.TaskSupport.forbidden
 import org.http4k.ai.mcp.stateless.model.TaskSupport
 import org.http4k.ai.mcp.stateless.ElicitationResponse
 import org.http4k.ai.mcp.stateless.ToolFilter
@@ -70,24 +69,32 @@ class McpTasks(
     override val methods = setOf(of("tasks/get"), of("tasks/update"), of("tasks/cancel"))
 
     /**
-     * Runs a tool as a task as [support] says, and declares that support on the tool it wraps.
+     * Declares how the tool it wraps supports tasks, and rejects a client which has not declared them when
+     * [support] is required. The tool's handler starts the task itself, with [run].
      */
-    fun asTask(
-        support: TaskSupport,
-        ttlMs: TtlMs = TtlMs.of(Duration.ofHours(1).toMillis()),
-        pollIntervalMs: Long? = null
-    ) = TaskFilter(support) { next ->
+    fun asTask(support: TaskSupport) = TaskFilter(support) { next ->
         { req ->
             when {
-                support == forbidden -> next(req)
-                req.declaresTasks() -> start(req, next, ttlMs, pollIntervalMs)
-                support == required -> throw McpException(
+                support == required && !req.declaresTasks() -> throw McpException(
                     MissingRequiredClientCapabilityError(requiredExtensions = listOf(TASKS_EXTENSION))
                 )
 
                 else -> next(req)
             }
         }
+    }
+
+    /**
+     * Runs [work] as a task and answers with its handle when the client has declared tasks; otherwise runs it now.
+     */
+    fun run(
+        req: ToolRequest,
+        ttlMs: TtlMs = TtlMs.of(Duration.ofHours(1).toMillis()),
+        pollIntervalMs: Long? = null,
+        work: ToolHandler
+    ) = when {
+        req.declaresTasks() -> start(req, work, ttlMs, pollIntervalMs)
+        else -> work(req)
     }
 
     override fun invoke(mcp: McpRequest) = when (val message = mcp.message) {
@@ -118,7 +125,7 @@ class McpTasks(
         val now = clock()
         val task = Task(newTaskId(), working, now, now, ttlMs = ttlMs, pollIntervalMs = pollIntervalMs)
         store[task.taskId] = TaskRecord(task)
-        resume(task.taskId, req, next, emptyMap())
+        resume(task.taskId, req, next, req.inputResponses)
 
         return ToolResponse.Task(task)
     }
