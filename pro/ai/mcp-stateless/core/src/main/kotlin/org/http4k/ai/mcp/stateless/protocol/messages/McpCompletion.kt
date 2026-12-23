@@ -4,6 +4,7 @@
  */
 package org.http4k.ai.mcp.stateless.protocol.messages
 
+import org.http4k.ai.mcp.stateless.model.ResultType
 import org.http4k.ai.mcp.stateless.model.Completion
 import org.http4k.ai.mcp.stateless.model.CompletionArgument
 import org.http4k.ai.mcp.stateless.model.CompletionContext
@@ -34,6 +35,7 @@ object McpCompletion {
         @JsonSerializable
         data class Result(
             val completion: Completion,
+            val resultType: ResultType = ResultType.complete,
             override val _meta: Meta = Meta.default
         ) : HasMeta
     }
