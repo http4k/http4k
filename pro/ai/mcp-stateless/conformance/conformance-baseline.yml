@@ -9,18 +9,17 @@
 
 server:
   # MRTR sampling/roots are deprecated by SEP-2577; a new implementation does not re-add them.
+  # capability-check needs a sampling input request to have anything to restrict.
   - input-required-result-basic-sampling
   - input-required-result-basic-list-roots
   - input-required-result-multiple-input-requests
+  - input-required-result-capability-check
 
-  # tool inputSchema must validate as JSON-Schema-2020-12: cuts against the typesafe-args grain.
+  # accepted: needs a raw, hand-written inputSchema on a tool; ours is built from typed arg lenses.
   - json-schema-2020-12
 
   # SHOULD: no notifications/prompts/list_changed arrives on the open stream after the prompt list changes.
   - server-stateless
-
-  # suite reports "not testable": the server returned no inputRequests to restrict.
-  - input-required-result-capability-check
 
   # tasks SDK gap against suite 0.2.0: no MRTR-then-task composition.
   - tasks-mrtr-composition
