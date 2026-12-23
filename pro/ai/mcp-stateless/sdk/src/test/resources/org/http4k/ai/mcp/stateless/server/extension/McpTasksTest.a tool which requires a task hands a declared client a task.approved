@@ -4,6 +4,7 @@
     "status": "working",
     "createdAt": "2026-01-01T12:00:00Z",
     "lastUpdatedAt": "2026-01-01T12:00:00Z",
+    "ttlMs": 3600000,
     "resultType": "task",
     "_meta": {
       "io.modelcontextprotocol/serverInfo": {

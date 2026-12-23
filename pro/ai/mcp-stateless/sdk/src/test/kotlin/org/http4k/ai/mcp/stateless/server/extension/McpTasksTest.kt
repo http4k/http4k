@@ -114,6 +114,11 @@ class McpTasksTest {
     }
 
     @Test
+    fun `a task created without a ttl carries the default ttl`(approver: Approver) {
+        approver.assertApproved(server(call("quick")).bodyString(), APPLICATION_JSON)
+    }
+
+    @Test
     fun `a tool which requires a task rejects a client which has not declared the extension`(approver: Approver) {
         approver.assertApproved(server(call("must", declaresTasks = false)).bodyString(), APPLICATION_JSON)
     }
@@ -194,7 +199,7 @@ class McpTasksTest {
     fun `an answer the task did not ask for is acknowledged and leaves the task as it was`(approver: Approver) {
         server(call("asks"))
         awaitStatus(taskId, "input_required")
-        now = now.plusSeconds(3600)
+        now = now.plusSeconds(60)
 
         server(update(taskId, mapOf("unasked" to McpElicitation.Result(accept))))
 

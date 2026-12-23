@@ -44,6 +44,7 @@ import org.http4k.ai.mcp.stateless.util.McpNodeType
 import org.http4k.jsonrpc.ErrorMessage
 import org.http4k.jsonrpc.ErrorMessage.Companion.InternalError
 import org.http4k.jsonrpc.ErrorMessage.Companion.InvalidParams
+import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 
@@ -71,7 +72,11 @@ class McpTasks(
     /**
      * Runs a tool as a task as [support] says, and declares that support on the tool it wraps.
      */
-    fun asTask(support: TaskSupport, ttlMs: TtlMs? = null, pollIntervalMs: Long? = null) = TaskFilter(support) { next ->
+    fun asTask(
+        support: TaskSupport,
+        ttlMs: TtlMs = TtlMs.of(Duration.ofHours(1).toMillis()),
+        pollIntervalMs: Long? = null
+    ) = TaskFilter(support) { next ->
         { req ->
             when {
                 support == forbidden -> next(req)
@@ -109,7 +114,7 @@ class McpTasks(
         return store[taskId]?.let { Ok(McpTask.Cancel.Response(McpTask.Ack(), id)) } ?: notFound(id)
     }
 
-    private fun start(req: ToolRequest, next: ToolHandler, ttlMs: TtlMs?, pollIntervalMs: Long?): ToolResponse {
+    private fun start(req: ToolRequest, next: ToolHandler, ttlMs: TtlMs, pollIntervalMs: Long?): ToolResponse {
         val now = clock()
         val task = Task(newTaskId(), working, now, now, ttlMs = ttlMs, pollIntervalMs = pollIntervalMs)
         store[task.taskId] = TaskRecord(task)
