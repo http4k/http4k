@@ -1,0 +1,25 @@
+{
+  "result": {
+    "skill": {
+      "uri": "skill://acme/billing/refunds/SKILL.md",
+      "frontmatter": {
+        "name": "refunds",
+        "description": "Process a customer refund"
+      },
+      "resources": [
+        {
+          "uri": "skill://acme/billing/refunds/SKILL.md",
+          "digest": "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+          "size": 845
+        }
+      ]
+    },
+    "ttlMs": 300000,
+    "cacheScope": "private",
+    "resultType": "complete",
+    "_meta": {
+    }
+  },
+  "id": 2,
+  "jsonrpc": "2.0"
+}
