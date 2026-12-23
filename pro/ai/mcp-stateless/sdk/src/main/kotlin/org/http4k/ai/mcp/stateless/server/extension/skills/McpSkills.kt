@@ -16,10 +16,8 @@ import org.http4k.ai.mcp.stateless.protocol.messages.McpJsonRpcErrorResponse
 import org.http4k.ai.mcp.stateless.protocol.messages.McpResource
 import org.http4k.ai.mcp.stateless.protocol.messages.McpSkill
 import org.http4k.ai.mcp.stateless.protocol.messages.SKILLS_EXTENSION
-import org.http4k.ai.mcp.stateless.server.capability.CapabilityPack
 import org.http4k.ai.mcp.stateless.server.capability.DirectoryResources.Companion.DEFAULT_TEXT_TYPES
 import org.http4k.ai.mcp.stateless.server.capability.ResourceCapability
-import org.http4k.ai.mcp.stateless.server.capability.ServerCapability
 import org.http4k.ai.mcp.stateless.server.protocol.McpRequest
 import org.http4k.ai.mcp.stateless.server.protocol.McpResponse
 import org.http4k.ai.mcp.stateless.server.protocol.McpResponse.Accepted
@@ -50,7 +48,7 @@ class McpSkills(private val source: SkillSource) : McpServerExtension {
     /**
      * The skill files, served through `resources/read`.
      */
-    val resources: ServerCapability get() = CapabilityPack(*files.toTypedArray())
+    val resources: List<ResourceCapability> get() = files
 
     private val files by lazy { skillFiles().map(::bound) }
 

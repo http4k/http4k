@@ -52,6 +52,11 @@ sealed interface SkillMismatch {
     data class NotListed(override val uri: McpUri) : SkillMismatch
 
     /**
+     * The entry lists this URI, but the server sent no contents for it.
+     */
+    data class NoContents(override val uri: McpUri) : SkillMismatch
+
+    /**
      * The file's byte length is not the size the entry lists.
      */
     data class Size(override val uri: McpUri, val listed: Int, val received: Int) : SkillMismatch
