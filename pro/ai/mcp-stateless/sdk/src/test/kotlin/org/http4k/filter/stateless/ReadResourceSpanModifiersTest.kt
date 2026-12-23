@@ -8,14 +8,13 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import io.opentelemetry.api.common.AttributeKey.stringKey
 import io.opentelemetry.sdk.trace.ReadableSpan
-import io.opentelemetry.sdk.trace.SdkTracerProvider
 import org.http4k.ai.mcp.stateless.model.McpUri
 import org.http4k.ai.mcp.stateless.protocol.messages.McpResource
 import org.junit.jupiter.api.Test
 
 class ReadResourceSpanModifiersTest {
 
-    private val span = SdkTracerProvider.builder().build().get("test").spanBuilder("test").startSpan()
+    private val span = recordingSpan()
     private val spanData get() = (span as ReadableSpan).toSpanData()
 
     @Test
