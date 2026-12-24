@@ -168,6 +168,28 @@ class ClientCookiesTest {
         assertThat(response, hasBody("yes"))
     }
 
+    @Test
+    fun `expired cookie does not remove cookies with the same name from other hosts or paths`() {
+        val server = { request: Request ->
+            when (request.uri.path) {
+                "/login" -> Response(OK).cookie(Cookie("session", request.uri.host, path = "/"))
+                "/admin/login" -> Response(OK).cookie(Cookie("session", "admin", path = "/admin"))
+                "/admin/logout" -> Response(OK).cookie(Cookie("session", "", maxAge = 0, path = "/admin"))
+                else -> Response(OK).body(request.cookie("session")?.value ?: "none")
+            }
+        }
+
+        val client = ClientFilters.Cookies(storage = DefaultCookieStorage()).then(server)
+
+        client(Request(GET, "https://site-a.com/login"))
+        client(Request(GET, "https://site-b.com/login"))
+        client(Request(GET, "https://site-a.com/admin/login"))
+        client(Request(GET, "https://site-a.com/admin/logout"))
+
+        assertThat(client(Request(GET, "https://site-a.com/admin/page")), hasBody("site-a.com"))
+        assertThat(client(Request(GET, "https://site-b.com/")), hasBody("site-b.com"))
+    }
+
     fun Request.counterCookie() = cookie("counter")?.value?.toInt() ?: 0
     fun Response.counterCookie(value: Int) = cookie(Cookie("counter", value.toString()))
 }
