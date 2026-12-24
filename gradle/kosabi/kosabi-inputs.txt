@@ -1,0 +1,3 @@
+# Runtime dependencies of kosabi-gradle-plugin.jar: group name version sha256 url
+org.jetbrains.kotlin kotlin-metadata-jvm 2.4.20 98d9b1847908adfde7a8b2d4cc35708d7ddccae0698cec56bcb506bcf9392595 https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-metadata-jvm/2.4.20/kotlin-metadata-jvm-2.4.20.jar
+org.ow2.asm asm 9.7 adf46d5e34940bdf148ecdd26a9ee8eea94496a72034ff7141066b3eea5c4e9d https://repo1.maven.org/maven2/org/ow2/asm/asm/9.7/asm-9.7.jar

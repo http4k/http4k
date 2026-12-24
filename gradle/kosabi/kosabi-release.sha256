@@ -1,0 +1,5 @@
+# sha256, release asset, file in the plugin directory
+# Pinned to meta/buck2 main commit 0e8e582249b6c4c59810e5877cffb608a443a617 (latest release).
+a9f4d2bc1c2ef88753ab23e4cc9606c629c761942638573465a19ad97461bbff kosabi-k2-jvm-abi-gen-2.4.20.jar k2-jvm-abi-gen.jar
+831283b8c0909f9bc409dea479f1be03947d24a5a471dab44af972ce6758d9c8 kosabi-stubsgen-k2-2.4.20.jar stubsgen_k2.jar
+3d7689cf03deb42f71637523270d5fe7e2d127ed5a539cc2e90608a8d668eaec kosabi-gradle-plugin.jar kosabi-gradle-plugin.jar
