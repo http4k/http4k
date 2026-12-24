@@ -95,6 +95,8 @@ data class MapHolder(val value: Map<Any, Any>)
 
 data class JacksonFieldAnnotated(@JsonProperty("OTHERNAME") val uri: Uri = Uri.of("foobar"))
 
+data class JacksonFieldWithLowerCasePrefix(val rKg: Int = 1)
+
 data class JacksonFieldWithMetadata(
     @JsonPropertyDescription("Field 1 description")
     val field1: String = "field1",

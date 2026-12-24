@@ -1,0 +1,23 @@
+{
+  "node": {
+    "$ref": "#/locationPrefix/org.http4k.contract.jsonschema.v3.JacksonFieldWithLowerCasePrefix"
+  },
+  "definitions": {
+    "org.http4k.contract.jsonschema.v3.JacksonFieldWithLowerCasePrefix": {
+      "properties": {
+        "rKg": {
+          "example": 1,
+          "format": "int32",
+          "type": "integer"
+        }
+      },
+      "example": {
+        "rKg": 1
+      },
+      "type": "object",
+      "required": [
+        "rKg"
+      ]
+    }
+  }
+}

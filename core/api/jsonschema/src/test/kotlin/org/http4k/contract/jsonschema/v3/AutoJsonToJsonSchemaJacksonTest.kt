@@ -106,6 +106,11 @@ class AutoJsonToJsonSchemaJacksonTest : AutoJsonToJsonSchemaContract<JsonNode>()
     }
 
     @Test
+    fun `renders schema for field with single lower-case letter prefix`(approver: Approver) {
+        approver.assertApproved(JacksonFieldWithLowerCasePrefix())
+    }
+
+    @Test
     fun `renders schema for when cannot find entry`(approver: Approver) {
         approver.assertApproved(JacksonFieldAnnotated())
     }
