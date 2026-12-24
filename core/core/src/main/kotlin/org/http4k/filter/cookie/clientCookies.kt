@@ -21,6 +21,7 @@ data class LocalCookie(val cookie: Cookie, val created: Instant, val origin: Uri
 interface CookieStorage {
     fun store(cookies: List<LocalCookie>)
     fun remove(name: String)
+    fun remove(cookie: LocalCookie) = remove(cookie.cookie.name)
     fun retrieve(uri: Uri): List<LocalCookie>
 }
 
@@ -116,6 +117,10 @@ class DefaultCookieStorage(private val cookieDomains: CookieDomains) : CookieSto
 
     override fun remove(name: String) {
         storage.keys.removeIf { it.name == name }
+    }
+
+    override fun remove(cookie: LocalCookie) {
+        storage.values.removeIf { it === cookie }
     }
 
     private fun effectivePath(cookiePath: String?, requestPath: String?): String {

@@ -276,4 +276,26 @@ class DefaultCookieStorageTest {
         store(Cookie("sid", "ATTACKER", domain = "co.uk"), "https://evil.co.uk/", storage)
         assertThat(cookiesFor("https://bank.co.uk/", storage), isEmpty)
     }
+
+    @Test
+    fun `removing a stored cookie leaves cookies with the same name in other scopes`() {
+        store(Cookie("sid", "abc"), "https://a.example.com/")
+        store(Cookie("sid", "abc"), "https://b.example.com/")
+
+        storage.remove(storage.retrieve(Uri.of("https://a.example.com/")).single())
+
+        assertThat(cookiesFor("https://a.example.com/"), isEmpty)
+        assertThat(cookiesFor("https://b.example.com/"), equalTo(listOf("sid")))
+    }
+
+    @Test
+    fun `removing by name removes the cookie from every scope`() {
+        store(Cookie("sid", "abc"), "https://a.example.com/")
+        store(Cookie("sid", "abc"), "https://b.example.com/")
+
+        storage.remove("sid")
+
+        assertThat(cookiesFor("https://a.example.com/"), isEmpty)
+        assertThat(cookiesFor("https://b.example.com/"), isEmpty)
+    }
 }
