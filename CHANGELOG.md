@@ -10,6 +10,8 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 ### v6.72.1.0-ee (uncut)
 - **http4k-***: Upgrade versions
 - **http4k-core**: [Fix] `ClientFilters.Cookies` removes an expired cookie only from its own domain and path. H/T @dmitriybabichev
+- **http4k-core**: [Fix] ContentType.accepted(): match Accept values separated by a comma without a space. H/T @amalsaidov
+- **http4k-core**: [Fix] UriTemplate: extract the right value when a parameter regex has groups or alternatives. H/T @ardazeybek-dev
 
 ### v6.72.0.0-ee
 - **http4k-***: Upgrade versions
