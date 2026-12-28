@@ -18,7 +18,7 @@ data class QualifiedContent(val content: ContentType, val priority: Double = 1.0
 
 fun ContentType.accepted() = { req: Request ->
     (req.headerValues("Accept").filterNotNull()
-        .flatMap { it.split(", ") })
+        .flatMap { it.split(",") })
         .map { it.substringBefore(";").trim() }
         .any { it == withNoDirectives().toHeaderValue() }
 }.asRouter("Accepts $this")
