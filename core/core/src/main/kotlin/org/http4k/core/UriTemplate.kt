@@ -16,6 +16,11 @@ data class UriTemplate private constructor(private val template: String) {
     private val matches = URI_TEMPLATE_FORMAT.findAll(template)
     private val parameterNames = matches.map { it.groupValues[1] }.toList()
 
+    // a parameter regex can contain groups of its own, so the group of a parameter is not always the next one
+    private val parameterGroups = matches
+        .runningFold(1) { group, match -> group + 1 + match.groupValues[2].toPattern().matcher("").groupCount() }
+        .toList()
+
     companion object {
         private val URI_TEMPLATE_FORMAT = "\\{([^:}]+)(?::((?:[^{}]|\\{[^{}]*\\})+))?\\}".toRegex() // ignore redundant warning #100
         fun from(template: String) = UriTemplate(template.trimSlashes())
@@ -37,7 +42,9 @@ data class UriTemplate private constructor(private val template: String) {
     fun prefixed(prefix: String): UriTemplate = from("$prefix/$template")
 
     private fun Regex.findParameterValues(uri: String): List<String> =
-        findAll(uri).first().groupValues.drop(1).map { it.toPathSegmentDecoded() }
+        (matchEntire(uri) ?: findAll(uri).first()).groupValues.let { groups ->
+            parameterNames.indices.map { groups[parameterGroups[it]].toPathSegmentDecoded() }
+        }
 
     private fun String.replace(regex: Regex, notMatched: (String) -> String, matched: (MatchResult) -> String): String {
         val matches = regex.findAll(this)
