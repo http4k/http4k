@@ -165,6 +165,22 @@ class UriTemplateTest {
     }
 
     @Test
+    fun regexWithCapturingGroupDoesNotShiftOtherParameters() {
+        val template = from("/{type:(cat|dog)s?}/{id:(\\d+)(-\\d+)?}/{name}")
+        assertThat(
+            template.extract("/cats/12/felix"),
+            equalTo(mapOf("type" to "cats", "id" to "12", "name" to "felix"))
+        )
+    }
+
+    @Test
+    fun regexWithAlternationExtractsWholeSegment() {
+        val template = from("/pets/{id:\\d+|\\d+-\\d+}")
+        assertThat(template.matches("/pets/12-34"), equalTo(true))
+        assertThat(template.extract("/pets/12-34").getValue("id"), equalTo("12-34"))
+    }
+
+    @Test
     fun `emits supplementary-plane characters as UTF-8 percent-escapes`() {
         val mathematicalDoubleStruckSmallL = "x\uD835\uDD5Dy" // U+1D55D
         assertThat(
