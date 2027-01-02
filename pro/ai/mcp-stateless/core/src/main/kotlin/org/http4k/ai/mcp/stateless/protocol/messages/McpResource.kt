@@ -1,6 +1,7 @@
 /*
  * Copyright (c) 2025-present http4k Ltd. All rights reserved.
  * Licensed under the http4k Commercial License: https://http4k.org/commercial-license
+ * SPDX-License-Identifier: LicenseRef-http4k-Commercial
  */
 package org.http4k.ai.mcp.stateless.protocol.messages
 
@@ -18,9 +19,9 @@ import org.http4k.ai.mcp.stateless.model.Size
 import org.http4k.ai.mcp.stateless.model.TtlMs
 import org.http4k.ai.mcp.stateless.protocol.McpRpcMethod.Companion.of
 import org.http4k.ai.mcp.stateless.protocol.VersionedMcpEntity
+import org.http4k.connect.model.MimeType
 import org.http4k.lens.stateless.MetaKey
 import org.http4k.lens.stateless.serverInfo
-import org.http4k.connect.model.MimeType
 import se.ansman.kotshi.JsonSerializable
 import se.ansman.kotshi.PolymorphicLabel
 

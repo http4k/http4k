@@ -1,6 +1,7 @@
 /*
  * Copyright (c) 2025-present http4k Ltd. All rights reserved.
  * Licensed under the http4k Commercial License: https://http4k.org/commercial-license
+ * SPDX-License-Identifier: LicenseRef-http4k-Commercial
  */
 package org.http4k.ai.mcp.stateless.client
 
@@ -10,13 +11,13 @@ import dev.forkhandles.result4k.Success
 import dev.forkhandles.result4k.valueOrNull
 import org.http4k.ai.mcp.stateless.ElicitationRequest
 import org.http4k.ai.mcp.stateless.ElicitationResponse
-import org.http4k.ai.mcp.stateless.model.ElicitationAction
 import org.http4k.ai.mcp.stateless.ToolResponse
 import org.http4k.ai.mcp.stateless.client.http.HttpMcpClient
 import org.http4k.ai.mcp.stateless.model.Content.Text
+import org.http4k.ai.mcp.stateless.model.ElicitationAction
 import org.http4k.ai.mcp.stateless.model.TaskStatus.completed
-import org.http4k.ai.mcp.stateless.model.TaskSupport.optional
 import org.http4k.ai.mcp.stateless.model.TaskStatus.input_required
+import org.http4k.ai.mcp.stateless.model.TaskSupport.optional
 import org.http4k.ai.mcp.stateless.model.Tool
 import org.http4k.ai.mcp.stateless.protocol.ClientCapabilities
 import org.http4k.ai.mcp.stateless.protocol.ClientProtocolCapability.ElicitationForm

@@ -1,6 +1,7 @@
 /*
  * Copyright (c) 2025-present http4k Ltd. All rights reserved.
  * Licensed under the http4k Commercial License: https://http4k.org/commercial-license
+ * SPDX-License-Identifier: LicenseRef-http4k-Commercial
  */
 package org.http4k.ai.mcp.stateless.client
 
@@ -17,13 +18,13 @@ import org.http4k.ai.mcp.stateless.ToolResponse
 import org.http4k.ai.mcp.stateless.model.LogMessage
 import org.http4k.ai.mcp.stateless.model.McpUri
 import org.http4k.ai.mcp.stateless.model.Progress
-import org.http4k.ai.mcp.stateless.model.Resource
 import org.http4k.ai.mcp.stateless.model.PromptName
 import org.http4k.ai.mcp.stateless.model.Reference
+import org.http4k.ai.mcp.stateless.model.Resource
+import org.http4k.ai.mcp.stateless.model.SkillEntry
 import org.http4k.ai.mcp.stateless.model.TaskId
 import org.http4k.ai.mcp.stateless.protocol.VersionedMcpEntity
 import org.http4k.ai.mcp.stateless.protocol.messages.McpPrompt
-import org.http4k.ai.mcp.stateless.model.SkillEntry
 import org.http4k.ai.mcp.stateless.protocol.messages.McpResource
 import org.http4k.ai.mcp.stateless.protocol.messages.McpTask
 import org.http4k.ai.mcp.stateless.protocol.messages.McpTool

@@ -1,17 +1,10 @@
 /*
  * Copyright (c) 2025-present http4k Ltd. All rights reserved.
  * Licensed under the http4k Commercial License: https://http4k.org/commercial-license
+ * SPDX-License-Identifier: LicenseRef-http4k-Commercial
  */
 package org.http4k.ai.mcp.stateless.client
 
-import org.http4k.ai.mcp.stateless.ResourceRequest
-import org.http4k.lens.contentType
-import org.http4k.ai.mcp.stateless.util.McpJson
-import org.http4k.ai.mcp.stateless.protocol.messages.McpJsonRpcRequest
-import org.http4k.core.ContentType.Companion.APPLICATION_JSON
-import org.http4k.core.Status.Companion.OK
-import org.http4k.core.Response
-import org.http4k.core.HttpHandler
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import dev.forkhandles.result4k.Failure
@@ -20,9 +13,9 @@ import dev.forkhandles.result4k.map
 import dev.forkhandles.result4k.valueOrNull
 import org.http4k.ai.mcp.stateless.McpError
 import org.http4k.ai.mcp.stateless.McpError.Protocol
+import org.http4k.ai.mcp.stateless.ResourceRequest
 import org.http4k.ai.mcp.stateless.SkillMismatch
 import org.http4k.ai.mcp.stateless.client.http.HttpMcpClient
-import org.http4k.ai.mcp.stateless.protocol.messages.McpResource
 import org.http4k.ai.mcp.stateless.model.McpUri
 import org.http4k.ai.mcp.stateless.model.Resource
 import org.http4k.ai.mcp.stateless.model.Size
@@ -32,14 +25,22 @@ import org.http4k.ai.mcp.stateless.model.SkillFile
 import org.http4k.ai.mcp.stateless.model.SkillResources.Files
 import org.http4k.ai.mcp.stateless.model.skillFrontmatter
 import org.http4k.ai.mcp.stateless.protocol.ServerMetaData
+import org.http4k.ai.mcp.stateless.protocol.messages.McpJsonRpcRequest
+import org.http4k.ai.mcp.stateless.protocol.messages.McpResource
 import org.http4k.ai.mcp.stateless.server.extension.skills.McpSkills
 import org.http4k.ai.mcp.stateless.server.extension.skills.SkillSource
 import org.http4k.ai.mcp.stateless.server.security.NoMcpSecurity
+import org.http4k.ai.mcp.stateless.util.McpJson
 import org.http4k.ai.mcp.stateless.util.McpNodeType
 import org.http4k.connect.model.MimeType
+import org.http4k.core.ContentType.Companion.APPLICATION_JSON
+import org.http4k.core.HttpHandler
 import org.http4k.core.Request
+import org.http4k.core.Response
+import org.http4k.core.Status.Companion.OK
 import org.http4k.core.Uri
 import org.http4k.jsonrpc.ErrorMessage.Companion.MethodNotFound
+import org.http4k.lens.contentType
 import org.http4k.routing.stateless.mcp
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir

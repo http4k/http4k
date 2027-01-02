@@ -1,6 +1,7 @@
 /*
  * Copyright (c) 2025-present http4k Ltd. All rights reserved.
  * Licensed under the http4k Commercial License: https://http4k.org/commercial-license
+ * SPDX-License-Identifier: LicenseRef-http4k-Commercial
  */
 package org.http4k.ai.mcp.stateless.client.internal
 
@@ -9,9 +10,9 @@ import dev.forkhandles.result4k.Success
 import org.http4k.ai.mcp.stateless.McpError
 import org.http4k.ai.mcp.stateless.McpResult
 import org.http4k.ai.mcp.stateless.SkillMismatch
+import org.http4k.ai.mcp.stateless.model.McpUri
 import org.http4k.ai.mcp.stateless.model.Resource
 import org.http4k.ai.mcp.stateless.model.SkillDigest
-import org.http4k.ai.mcp.stateless.model.McpUri
 import org.http4k.ai.mcp.stateless.model.SkillEntry
 import org.http4k.ai.mcp.stateless.model.SkillFile
 import org.http4k.ai.mcp.stateless.model.SkillResources.Dynamic
@@ -28,6 +29,7 @@ import java.util.Base64
  */
 internal fun SkillEntry.listedFile(uri: McpUri): McpResult<SkillFile?> = when (val resources = resources) {
     is Dynamic -> Success(null)
+
     is Files -> resources.files.firstOrNull { it.uri == uri }
         ?.let(::Success) ?: Failure(McpError.Skill(SkillMismatch.NotListed(uri)))
 }

@@ -1,6 +1,7 @@
 /*
  * Copyright (c) 2025-present http4k Ltd. All rights reserved.
  * Licensed under the http4k Commercial License: https://http4k.org/commercial-license
+ * SPDX-License-Identifier: LicenseRef-http4k-Commercial
  */
 package org.http4k.ai.mcp.stateless.client.http
 
@@ -13,7 +14,6 @@ import org.http4k.ai.mcp.stateless.CompletionRequest
 import org.http4k.ai.mcp.stateless.CompletionResponse
 import org.http4k.ai.mcp.stateless.ElicitationResponse
 import org.http4k.ai.mcp.stateless.McpError
-import org.http4k.ai.mcp.stateless.SkillMismatch
 import org.http4k.ai.mcp.stateless.McpError.Http
 import org.http4k.ai.mcp.stateless.McpError.Protocol
 import org.http4k.ai.mcp.stateless.McpResult
@@ -21,15 +21,16 @@ import org.http4k.ai.mcp.stateless.PromptRequest
 import org.http4k.ai.mcp.stateless.PromptResponse
 import org.http4k.ai.mcp.stateless.ResourceRequest
 import org.http4k.ai.mcp.stateless.ResourceResponse
+import org.http4k.ai.mcp.stateless.SkillMismatch
 import org.http4k.ai.mcp.stateless.ToolRequest
 import org.http4k.ai.mcp.stateless.ToolResponse
 import org.http4k.ai.mcp.stateless.client.McpClient
 import org.http4k.ai.mcp.stateless.client.internal.SubscriptionSpec
 import org.http4k.ai.mcp.stateless.client.internal.asOrFailure
 import org.http4k.ai.mcp.stateless.client.internal.checkedAgainst
+import org.http4k.ai.mcp.stateless.client.internal.domainErrorOr
 import org.http4k.ai.mcp.stateless.client.internal.listedFile
 import org.http4k.ai.mcp.stateless.client.internal.readsSkillDirectories
-import org.http4k.ai.mcp.stateless.client.internal.domainErrorOr
 import org.http4k.ai.mcp.stateless.client.internal.serverInfoOrNull
 import org.http4k.ai.mcp.stateless.client.internal.toElicitationRequest
 import org.http4k.ai.mcp.stateless.client.internal.toHttpRequest
@@ -63,8 +64,8 @@ import org.http4k.ai.mcp.stateless.protocol.messages.McpLogging
 import org.http4k.ai.mcp.stateless.protocol.messages.McpProgress
 import org.http4k.ai.mcp.stateless.protocol.messages.McpPrompt
 import org.http4k.ai.mcp.stateless.protocol.messages.McpResource
-import org.http4k.ai.mcp.stateless.protocol.messages.McpSubscriptions
 import org.http4k.ai.mcp.stateless.protocol.messages.McpSkill
+import org.http4k.ai.mcp.stateless.protocol.messages.McpSubscriptions
 import org.http4k.ai.mcp.stateless.protocol.messages.McpTask
 import org.http4k.ai.mcp.stateless.protocol.messages.McpTool
 import org.http4k.ai.mcp.stateless.util.McpJson
@@ -79,10 +80,10 @@ import org.http4k.core.ContentType.Companion.TEXT_EVENT_STREAM
 import org.http4k.core.HttpHandler
 import org.http4k.core.Response
 import org.http4k.core.Uri
-import org.http4k.jsonrpc.ErrorMessage.Companion.MethodNotFound
 import org.http4k.core.then
 import org.http4k.format.MoshiObject
 import org.http4k.jsonrpc.ErrorMessage
+import org.http4k.jsonrpc.ErrorMessage.Companion.MethodNotFound
 import org.http4k.lens.accept
 import org.http4k.lens.contentType
 import org.http4k.lens.stateless.MetaKey

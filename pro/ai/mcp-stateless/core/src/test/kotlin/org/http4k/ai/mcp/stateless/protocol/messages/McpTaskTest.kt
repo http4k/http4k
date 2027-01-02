@@ -1,6 +1,7 @@
 /*
  * Copyright (c) 2025-present http4k Ltd. All rights reserved.
  * Licensed under the http4k Commercial License: https://http4k.org/commercial-license
+ * SPDX-License-Identifier: LicenseRef-http4k-Commercial
  */
 package org.http4k.ai.mcp.stateless.protocol.messages
 
@@ -8,10 +9,10 @@ import org.http4k.ai.mcp.stateless.model.Content.Text
 import org.http4k.ai.mcp.stateless.model.ElicitationAction.accept
 import org.http4k.ai.mcp.stateless.model.ResultType
 import org.http4k.ai.mcp.stateless.model.TaskId
-import org.http4k.ai.mcp.stateless.model.TaskSupport
 import org.http4k.ai.mcp.stateless.model.TaskStatus.completed
 import org.http4k.ai.mcp.stateless.model.TaskStatus.failed
 import org.http4k.ai.mcp.stateless.model.TaskStatus.working
+import org.http4k.ai.mcp.stateless.model.TaskSupport
 import org.http4k.ai.mcp.stateless.model.ToolExecution
 import org.http4k.ai.mcp.stateless.model.TtlMs
 import org.http4k.ai.mcp.stateless.util.McpJson
