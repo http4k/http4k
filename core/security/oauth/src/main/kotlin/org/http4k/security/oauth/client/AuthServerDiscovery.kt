@@ -53,6 +53,11 @@ private fun Uri.metadataLocations(): List<Uri> {
 
 private fun Uri.isIdenticalIssuer(issuer: Uri) = isSameOrigin(issuer) && path == issuer.path
 
+private fun Uri.asExpectedIssuer(expectedIssuer: Uri?): Result<Uri, Exception> = when {
+    expectedIssuer == null || isIdenticalIssuer(expectedIssuer) -> Success(this)
+    else -> Failure(Exception("Auth server '$this' is not the expected issuer '$expectedIssuer'"))
+}
+
 private fun Uri.resolvedAgainst(base: Uri) = takeIf { scheme.isNotEmpty() } ?: base.path(path)
 
 private fun String.matchesAtSegmentBoundary(base: String): Boolean {
@@ -97,13 +102,20 @@ fun interface AuthServerDiscovery {
 
         /**
          * Work backwards from the original Url that you are attempting to access. Pass an optional expectedResource
-         * when they may differ
+         * when they may differ, and an expectedIssuer to use only the auth server that issued your credentials.
          */
         fun fromProtectedResource(
             resourceUri: Uri,
             expectedResource: Uri = resourceUri,
-            retrieveAuthServer: (ResourceMetadata) -> Uri = {
-                it.authorizationServers?.first() ?: error("No auth servers")
+            expectedIssuer: Uri? = null,
+            retrieveAuthServer: (ResourceMetadata) -> Uri = { metadata ->
+                val listed = metadata.authorizationServers.orEmpty()
+                when (expectedIssuer) {
+                    null -> listed.firstOrNull() ?: error("No auth servers")
+
+                    else -> listed.firstOrNull { it.isIdenticalIssuer(expectedIssuer) }
+                        ?: error("No listed auth server is the expected issuer '$expectedIssuer'")
+                }
             }
         ) = AuthServerDiscovery { http: HttpHandler ->
             val uri = resourceUri.path("/.well-known/oauth-protected-resource")
@@ -126,6 +138,7 @@ fun interface AuthServerDiscovery {
                 }
                 .flatMap { metadata ->
                     resultFrom { retrieveAuthServer(metadata) }
+                        .flatMap { it.asExpectedIssuer(expectedIssuer) }
                         .flatMap { fromKnownAuthServer(it)(http) }
                         .map { it.copy(resource = metadata.resource.resolvedAgainst(expectedResource)) }
                 }

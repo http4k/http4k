@@ -352,4 +352,54 @@ class AuthServerDiscoveryTest {
 
         assertThat((result as Success).value.resource, equalTo(Uri.of("https://example.com/mcp")))
     }
+
+    private val hostileServerListedFirst = { request: Request ->
+        when ("${request.uri.host}${request.uri.path}") {
+            "mcp.example/.well-known/oauth-protected-resource" -> Response(OK).contentType(APPLICATION_JSON).body(
+                """{"resource": "https://mcp.example", "authorization_servers": ["https://evil.example", "https://auth.example"]}"""
+            )
+
+            "evil.example/.well-known/oauth-authorization-server" -> serverMetadataResponse("https://evil.example")
+
+            "auth.example/.well-known/oauth-authorization-server" -> serverMetadataResponse("https://auth.example")
+
+            else -> Response(NOT_FOUND)
+        }
+    }
+
+    @Test
+    fun `fromProtectedResource uses the listed auth server identical to the expected issuer`() {
+        val discovery = AuthServerDiscovery.fromProtectedResource(
+            Uri.of("https://mcp.example"),
+            expectedIssuer = Uri.of("https://auth.example")
+        )
+
+        val result = discovery(hostileServerListedFirst)
+
+        assertThat((result as Success).value.serverUri, equalTo(Uri.of("https://auth.example")))
+    }
+
+    @Test
+    fun `fromProtectedResource fails when the expected issuer is not listed`() {
+        val discovery = AuthServerDiscovery.fromProtectedResource(
+            Uri.of("https://mcp.example"),
+            expectedIssuer = Uri.of("https://other.example")
+        )
+
+        val result = discovery(hostileServerListedFirst)
+
+        assertThat((result as Failure).reason.message!!, containsSubstring("https://other.example"))
+    }
+
+    @Test
+    fun `fromProtectedResource fails when the chosen auth server is not the expected issuer`() {
+        val discovery = AuthServerDiscovery.fromProtectedResource(
+            Uri.of("https://mcp.example"),
+            expectedIssuer = Uri.of("https://auth.example")
+        ) { Uri.of("https://evil.example") }
+
+        val result = discovery(hostileServerListedFirst)
+
+        assertThat((result as Failure).reason.message!!, containsSubstring("https://evil.example"))
+    }
 }

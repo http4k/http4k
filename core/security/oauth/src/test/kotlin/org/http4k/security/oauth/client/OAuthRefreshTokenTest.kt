@@ -10,6 +10,7 @@ import org.http4k.core.Status
 import org.http4k.core.then
 import org.http4k.filter.ClientFilters
 import org.http4k.security.oauth.core.RefreshToken
+import org.http4k.security.oauth.metadata.AuthMethod.client_secret_basic
 import org.junit.jupiter.api.Test
 
 class OAuthRefreshTokenTest {
@@ -49,5 +50,19 @@ class OAuthRefreshTokenTest {
                     "&refresh_token=goodbye"
             )
         )
+    }
+
+    @Test
+    fun `sends the secret in a basic auth header`() {
+        val app = ClientFilters.OAuthRefreshToken(
+            Credentials("hello", "world"),
+            RefreshToken("goodbye"),
+            authMethod = client_secret_basic
+        ).then { req: Request -> Response(Status.OK).header("auth", req.header("Authorization")).body(req.bodyString()) }
+
+        val response = app(Request(Method.POST, ""))
+
+        assertThat(response.header("auth"), equalTo("Basic aGVsbG86d29ybGQ="))
+        assertThat(response.bodyString(), equalTo("grant_type=refresh_token&refresh_token=goodbye"))
     }
 }

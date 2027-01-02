@@ -192,28 +192,11 @@ fun ClientFilters.OAuthClientCredentials(
     scopes: List<String> = emptyList(),
     resource: Uri? = null,
     authMethod: AuthMethod = client_secret_post,
-): Filter {
-    require(authMethod == client_secret_post || authMethod == client_secret_basic) {
-        "client_credentials supports client_secret_post or client_secret_basic, not $authMethod"
-    }
-    val secretInForm = authMethod == client_secret_post
-    val grant = Filter { next ->
-        {
-            next(
-                it.with(
-                    requestForm of WebForm().with(
-                        grantType of "client_credentials",
-                        clientId of clientCredentials.user.takeIf { secretInForm },
-                        clientSecret of clientCredentials.password.takeIf { secretInForm },
-                        OAuthWebForms.resource of resource,
-                        scope of scopes.takeIf { scopes -> scopes.isNotEmpty() }?.joinToString(separator = " ")
-                    )
-                )
-            )
-        }
-    }
-    return if (secretInForm) grant else ClientFilters.BasicAuth(clientCredentials).then(grant)
-}
+) = clientAuthenticatedTokenRequest(
+    "client_credentials", clientCredentials, authMethod,
+    OAuthWebForms.resource of resource,
+    scope of scopes.takeIf { scopes -> scopes.isNotEmpty() }?.joinToString(separator = " ")
+)
 
 /**
  * OAuth JWT Bearer assertion grant (RFC 7523). Used for enterprise auth flows where the client
@@ -245,27 +228,47 @@ fun ClientFilters.OAuthRefreshToken(
     resource: Uri? = null,
 ) = OAuthRefreshToken(config.credentials, token, scopes, resource)
 
+/**
+ * OAuth refresh_token grant. [authMethod] says where the secret goes, as for [OAuthClientCredentials].
+ */
 fun ClientFilters.OAuthRefreshToken(
     clientCredentials: Credentials,
     token: RefreshToken,
     scopes: List<String> = emptyList(),
     resource: Uri? = null,
-) = Filter { next ->
-    {
-        next(
-            it.with(
-                requestForm of WebForm().with(
-                    grantType of "refresh_token",
-                    clientId of clientCredentials.user,
-                    clientSecret of clientCredentials.password,
-                    refreshToken of token,
-                    OAuthWebForms.resource of resource,
-                    scopes.takeIf { scopes -> scopes.isNotEmpty() }
-                        .let { scopes -> scope of scopes?.joinToString(separator = " ") }
+    authMethod: AuthMethod = client_secret_post,
+) = clientAuthenticatedTokenRequest(
+    "refresh_token", clientCredentials, authMethod,
+    refreshToken of token,
+    OAuthWebForms.resource of resource,
+    scope of scopes.takeIf { scopes -> scopes.isNotEmpty() }?.joinToString(separator = " ")
+)
+
+private fun clientAuthenticatedTokenRequest(
+    grant: String,
+    clientCredentials: Credentials,
+    authMethod: AuthMethod,
+    vararg fields: (WebForm) -> WebForm,
+): Filter {
+    require(authMethod == client_secret_post || authMethod == client_secret_basic) {
+        "$grant supports client_secret_post or client_secret_basic, not $authMethod"
+    }
+    val secretInForm = authMethod == client_secret_post
+    val tokenRequest = Filter { next ->
+        {
+            next(
+                it.with(
+                    requestForm of WebForm().with(
+                        grantType of grant,
+                        clientId of clientCredentials.user.takeIf { secretInForm },
+                        clientSecret of clientCredentials.password.takeIf { secretInForm },
+                        *fields
+                    )
                 )
             )
-        )
+        }
     }
+    return if (secretInForm) tokenRequest else ClientFilters.BasicAuth(clientCredentials).then(tokenRequest)
 }
 
 fun ClientFilters.OAuthOffline(
