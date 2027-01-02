@@ -3,6 +3,7 @@ package org.http4k.security.oauth.client
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.containsSubstring
 import com.natpryce.hamkrest.equalTo
+import com.natpryce.hamkrest.throws
 import dev.forkhandles.result4k.Failure
 import dev.forkhandles.result4k.Success
 import org.http4k.core.ContentType.Companion.APPLICATION_JSON
@@ -401,5 +402,15 @@ class AuthServerDiscoveryTest {
         val result = discovery(hostileServerListedFirst)
 
         assertThat((result as Failure).reason.message!!, containsSubstring("https://evil.example"))
+    }
+
+    @Test
+    fun `fromProtectedResource rejects an expected issuer that is not a whole URL`() {
+        listOf("auth.example", "/tenant1", "https://auth.example?tenant=1", "https://auth.example#tenant").forEach {
+            assertThat(
+                { AuthServerDiscovery.fromProtectedResource(Uri.of("https://mcp.example"), expectedIssuer = Uri.of(it)) },
+                throws<IllegalArgumentException>()
+            )
+        }
     }
 }

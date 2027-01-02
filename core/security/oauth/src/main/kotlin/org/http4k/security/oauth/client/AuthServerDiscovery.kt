@@ -53,6 +53,8 @@ private fun Uri.metadataLocations(): List<Uri> {
 
 private fun Uri.isIdenticalIssuer(issuer: Uri) = isSameOrigin(issuer) && path == issuer.path
 
+private fun Uri.isIssuerIdentifier() = scheme.isNotEmpty() && host.isNotEmpty() && query.isEmpty() && fragment.isEmpty()
+
 private fun Uri.asExpectedIssuer(expectedIssuer: Uri?): Result<Uri, Exception> = when {
     expectedIssuer == null || isIdenticalIssuer(expectedIssuer) -> Success(this)
     else -> Failure(Exception("Auth server '$this' is not the expected issuer '$expectedIssuer'"))
@@ -117,31 +119,36 @@ fun interface AuthServerDiscovery {
                         ?: error("No listed auth server is the expected issuer '$expectedIssuer'")
                 }
             }
-        ) = AuthServerDiscovery { http: HttpHandler ->
-            val uri = resourceUri.path("/.well-known/oauth-protected-resource")
-            val response = http(Request(GET, uri))
-            when {
-                response.status.successful -> Success(OAuthMoshi.asA(response.bodyString(), ResourceMetadata::class))
-                else -> Failure(Exception("Failed to discover OAuth endpoints from $uri (got ${response.status})"))
+        ): AuthServerDiscovery {
+            require(expectedIssuer?.isIssuerIdentifier() ?: true) {
+                "expectedIssuer must be a whole URL with no query or fragment, not '$expectedIssuer' (RFC 8414 §2)"
             }
-                .flatMap { metadata ->
-                    when {
-                        metadata.resource.matchesResource(expectedResource) -> Success(metadata)
+            return AuthServerDiscovery { http: HttpHandler ->
+                val uri = resourceUri.path("/.well-known/oauth-protected-resource")
+                val response = http(Request(GET, uri))
+                when {
+                    response.status.successful -> Success(OAuthMoshi.asA(response.bodyString(), ResourceMetadata::class))
+                    else -> Failure(Exception("Failed to discover OAuth endpoints from $uri (got ${response.status})"))
+                }
+                    .flatMap { metadata ->
+                        when {
+                            metadata.resource.matchesResource(expectedResource) -> Success(metadata)
 
-                        else -> Failure(
-                            Exception(
-                                "Resource metadata validation failed: metadata claims resource='${metadata.resource}' " +
-                                    "but expected '$expectedResource' (RFC 9728 §3.3)"
+                            else -> Failure(
+                                Exception(
+                                    "Resource metadata validation failed: metadata claims resource='${metadata.resource}' " +
+                                        "but expected '$expectedResource' (RFC 9728 §3.3)"
+                                )
                             )
-                        )
+                        }
                     }
-                }
-                .flatMap { metadata ->
-                    resultFrom { retrieveAuthServer(metadata) }
-                        .flatMap { it.asExpectedIssuer(expectedIssuer) }
-                        .flatMap { fromKnownAuthServer(it)(http) }
-                        .map { it.copy(resource = metadata.resource.resolvedAgainst(expectedResource)) }
-                }
+                    .flatMap { metadata ->
+                        resultFrom { retrieveAuthServer(metadata) }
+                            .flatMap { it.asExpectedIssuer(expectedIssuer) }
+                            .flatMap { fromKnownAuthServer(it)(http) }
+                            .map { it.copy(resource = metadata.resource.resolvedAgainst(expectedResource)) }
+                    }
+            }
         }
     }
 }
