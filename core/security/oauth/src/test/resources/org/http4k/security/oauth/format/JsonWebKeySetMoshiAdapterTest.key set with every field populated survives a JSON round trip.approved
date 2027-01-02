@@ -1,0 +1,35 @@
+{
+  "keys": [
+    {
+      "kty": "RSA",
+      "use": "sig",
+      "kid": "rsa-1",
+      "alg": "RS256",
+      "key_ops": [
+        "verify"
+      ],
+      "n": "n-value",
+      "e": "AQAB",
+      "x5c": [
+        "cert1",
+        "cert2"
+      ],
+      "x5t": "thumb1",
+      "x5t#S256": "thumb256"
+    },
+    {
+      "kty": "EC",
+      "kid": "ec-1",
+      "alg": "ES256",
+      "crv": "P-256",
+      "x": "x-value",
+      "y": "y-value"
+    },
+    {
+      "kty": "AKP",
+      "kid": "pq-1",
+      "alg": "ML-DSA-65",
+      "pub": "pub-value"
+    }
+  ]
+}

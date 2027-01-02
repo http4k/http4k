@@ -27,7 +27,7 @@ object ServerMetadataMoshiAdapter : TypedJsonAdapterFactory<ServerMetadata>(Serv
                         "token_endpoint_auth_signing_alg_values_supported",
                         token_endpoint_auth_signing_alg_values_supported
                     )
-                    list("response_types_supported", response_types_supported.map { it.name })
+                    list("response_types_supported", response_types_supported.map { it.queryParameterValue })
                     list("scopes_supported", scopes_supported)
                     ui_locales_supported?.also { list("ui_locales_supported", it.map { it.toLanguageTag() }) }
                     string("userinfo_endpoint", userinfo_endpoint?.toString())
@@ -66,13 +66,13 @@ object ServerMetadataMoshiAdapter : TypedJsonAdapterFactory<ServerMetadata>(Serv
                     "token_endpoint" -> tokenEndpoint = Uri.of(nextString())
 
                     "token_endpoint_auth_methods_supported" -> tokenEndpointAuthMethods =
-                        readStringArray().map { AuthMethod.valueOf(it) }
+                        readStringArray().mapNotNull { method -> AuthMethod.entries.find { it.name == method } }
 
                     "token_endpoint_auth_signing_alg_values_supported" -> tokenEndpointAuthSigningAlgs =
                         readStringArray().toList()
 
                     "response_types_supported" -> responseTypesSupported =
-                        readStringArray().map { ResponseType.valueOf(it) }
+                        readStringArray().mapNotNull { type -> ResponseType.entries.find { it.queryParameterValue == type } }
 
                     "scopes_supported" -> scopesSupported = readStringArray().toList()
 

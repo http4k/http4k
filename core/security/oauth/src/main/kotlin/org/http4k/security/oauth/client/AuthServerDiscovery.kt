@@ -29,6 +29,25 @@ private fun Uri.matchesResource(resourceUri: Uri): Boolean {
     }
 }
 
+private fun Uri.metadataLocations(): List<Uri> {
+    val issuerPath = path.trimEnd('/')
+    val origin = copy(path = "", query = "", fragment = "")
+    return when {
+        issuerPath.isEmpty() -> listOf(
+            origin.path("/.well-known/oauth-authorization-server"),
+            origin.path("/.well-known/openid-configuration"),
+        )
+
+        else -> listOf(
+            origin.path("/.well-known/oauth-authorization-server$issuerPath"),
+            origin.path("/.well-known/openid-configuration$issuerPath"),
+            origin.path("$issuerPath/.well-known/openid-configuration"),
+        )
+    }
+}
+
+private fun Uri.isIdenticalIssuer(issuer: Uri) = isSameOrigin(issuer) && path == issuer.path
+
 private fun String.matchesAtSegmentBoundary(base: String): Boolean {
     val normalizedBase = base.trimEnd('/')
     return this == base || this == normalizedBase || startsWith("$normalizedBase/")
@@ -41,29 +60,32 @@ fun interface AuthServerDiscovery {
     operator fun invoke(http: HttpHandler): Result<OAuthAuthorizationServer, Exception>
 
     companion object {
+        /**
+         * Fetch the metadata of a known issuer from the locations RFC 8414 and the MCP authorization spec give, in
+         * order, and use the first that answers. Its issuer must be identical to [serverUri].
+         */
         fun fromKnownAuthServer(serverUri: Uri) = AuthServerDiscovery { http: HttpHandler ->
-            val uri = serverUri.path("/.well-known/oauth-authorization-server")
-            val response = http(Request(GET, uri))
+            val locations = serverUri.metadataLocations()
+            locations.asSequence()
+                .map { http(Request(GET, it)) }
+                .firstOrNull { it.status.successful }
+                ?.let { response ->
+                    resultFrom { OAuthMoshi.asA(response.bodyString(), ServerMetadata::class) }
+                        .flatMap { metadata ->
+                            when {
+                                serverUri.isIdenticalIssuer(Uri.of(metadata.issuer)) ->
+                                    Success(OAuthAuthorizationServer(serverUri, metadata))
 
-            when {
-                response.status.successful -> resultFrom {
-                    OAuthMoshi.asA(response.bodyString(), ServerMetadata::class)
-                }.flatMap { metadata ->
-                    when {
-                        serverUri.isSameOrigin(Uri.of(metadata.issuer)) ->
-                            Success(OAuthAuthorizationServer(serverUri, metadata))
-
-                        else -> Failure(
-                            Exception(
-                                "OAuth issuer validation failed: metadata claims issuer='${metadata.issuer}' " +
-                                    "but was fetched from '$serverUri' (RFC 8414 §3.3)"
-                            )
-                        )
-                    }
+                                else -> Failure(
+                                    Exception(
+                                        "OAuth issuer validation failed: metadata claims issuer='${metadata.issuer}' " +
+                                            "but was fetched for '$serverUri' (RFC 8414 §3.3)"
+                                    )
+                                )
+                            }
+                        }
                 }
-
-                else -> Failure(Exception("Failed to discover OAuth endpoints from $uri (got ${response.status})"))
-            }
+                ?: Failure(Exception("Failed to discover OAuth endpoints from ${locations.joinToString()}"))
         }
 
         /**

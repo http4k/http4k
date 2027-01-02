@@ -2,17 +2,23 @@ package org.http4k.security.oauth.format
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
+import org.http4k.core.ContentType.Companion.APPLICATION_JSON
 import org.http4k.core.Uri
 import org.http4k.security.oauth.metadata.BearerMethod.body
 import org.http4k.security.oauth.metadata.BearerMethod.header
 import org.http4k.security.oauth.metadata.BearerMethod.query
 import org.http4k.security.oauth.metadata.ResourceMetadata
+import org.http4k.testing.Approver
+import org.http4k.testing.JsonApprovalTest
+import org.http4k.testing.assertApproved
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 
+@ExtendWith(JsonApprovalTest::class)
 class ResourceMetadataMoshiAdapterTest {
 
     @Test
-    fun `metadata with every field populated survives a JSON round trip`() {
+    fun `metadata with every field populated survives a JSON round trip`(approver: Approver) {
         val metadata = ResourceMetadata(
             resource = Uri.of("https://example.com/resource"),
             authorizationServers = listOf(Uri.of("https://example.com/as1"), Uri.of("https://example.com/as2")),
@@ -31,14 +37,10 @@ class ResourceMetadataMoshiAdapterTest {
             signedMetadata = "a-signature"
         )
 
-        assertThat(OAuthMoshi.asA<ResourceMetadata>(OAuthMoshi.asFormatString(metadata)), equalTo(metadata))
-    }
+        val json = OAuthMoshi.asFormatString(metadata)
 
-    @Test
-    fun `metadata with only the required resource survives a JSON round trip`() {
-        val metadata = ResourceMetadata(resource = Uri.of("https://example.com/resource"))
-
-        assertThat(OAuthMoshi.asA<ResourceMetadata>(OAuthMoshi.asFormatString(metadata)), equalTo(metadata))
+        approver.assertApproved(json, APPLICATION_JSON)
+        assertThat(OAuthMoshi.asA<ResourceMetadata>(json), equalTo(metadata))
     }
 
     @Test

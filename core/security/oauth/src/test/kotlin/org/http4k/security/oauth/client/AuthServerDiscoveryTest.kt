@@ -8,6 +8,7 @@ import dev.forkhandles.result4k.Success
 import org.http4k.core.ContentType.Companion.APPLICATION_JSON
 import org.http4k.core.Request
 import org.http4k.core.Response
+import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Status.Companion.OK
 import org.http4k.core.Uri
 import org.http4k.lens.contentType
@@ -221,5 +222,125 @@ class AuthServerDiscoveryTest {
         )
 
         assertThat(server.tokenUri, equalTo(Uri.of("https://example.com/token")))
+    }
+
+    @Test
+    fun `fetches the metadata of an issuer with a path by inserting the well-known path`() {
+        val requested = mutableListOf<String>()
+        val discovery = AuthServerDiscovery.fromKnownAuthServer(Uri.of("https://example.com/tenant1"))
+
+        val result = discovery { request: Request ->
+            requested += request.uri.path
+            when (request.uri.path) {
+                "/.well-known/oauth-authorization-server/tenant1" -> serverMetadataResponse("https://example.com/tenant1")
+                "/.well-known/oauth-authorization-server" -> serverMetadataResponse("https://example.com")
+                else -> Response(NOT_FOUND)
+            }
+        }
+
+        assertThat((result as Success).value.serverMetadata.issuer, equalTo("https://example.com/tenant1"))
+        assertThat(requested, equalTo(listOf("/.well-known/oauth-authorization-server/tenant1")))
+    }
+
+    @Test
+    fun `falls back to OpenID Connect discovery for an issuer with a path, in the MCP order`() {
+        val requested = mutableListOf<String>()
+        val discovery = AuthServerDiscovery.fromKnownAuthServer(Uri.of("https://example.com/tenant1/"))
+
+        val result = discovery { request: Request ->
+            requested += request.uri.path
+            when (request.uri.path) {
+                "/tenant1/.well-known/openid-configuration" -> serverMetadataResponse("https://example.com/tenant1/")
+                else -> Response(NOT_FOUND)
+            }
+        }
+
+        assertThat(result is Success, equalTo(true))
+        assertThat(
+            requested, equalTo(
+                listOf(
+                    "/.well-known/oauth-authorization-server/tenant1",
+                    "/.well-known/openid-configuration/tenant1",
+                    "/tenant1/.well-known/openid-configuration"
+                )
+            )
+        )
+    }
+
+    @Test
+    fun `falls back to OpenID Connect discovery for an issuer without a path`() {
+        val requested = mutableListOf<String>()
+        val discovery = AuthServerDiscovery.fromKnownAuthServer(Uri.of("https://example.com"))
+
+        val result = discovery { request: Request ->
+            requested += request.uri.path
+            when (request.uri.path) {
+                "/.well-known/openid-configuration" -> serverMetadataResponse("https://example.com")
+                else -> Response(NOT_FOUND)
+            }
+        }
+
+        assertThat(result is Success, equalTo(true))
+        assertThat(requested, equalTo(listOf("/.well-known/oauth-authorization-server", "/.well-known/openid-configuration")))
+    }
+
+    @Test
+    fun `fails when the metadata names another issuer on the same host`() {
+        val discovery = AuthServerDiscovery.fromKnownAuthServer(Uri.of("https://example.com/tenant1"))
+
+        val result = discovery { serverMetadataResponse("https://example.com/tenant2") }
+
+        assertThat((result as Failure).reason.message!!, containsSubstring("RFC 8414"))
+    }
+
+    @Test
+    fun `fails when issuer differs only by a trailing slash`() {
+        val discovery = AuthServerDiscovery.fromKnownAuthServer(Uri.of("https://example.com"))
+
+        val result = discovery { serverMetadataResponse("https://example.com/") }
+
+        assertThat(result is Failure, equalTo(true))
+    }
+
+    @Test
+    fun `fails when no metadata location answers`() {
+        val discovery = AuthServerDiscovery.fromKnownAuthServer(Uri.of("https://example.com/tenant1"))
+
+        val result = discovery { Response(NOT_FOUND) }
+
+        assertThat(
+            (result as Failure).reason.message!!,
+            containsSubstring("https://example.com/tenant1/.well-known/openid-configuration")
+        )
+    }
+
+    @Test
+    fun `reads a real OpenID Connect discovery document`() {
+        val discovery = AuthServerDiscovery.fromKnownAuthServer(Uri.of("https://idp.example.com/realms/acme"))
+
+        val result = discovery { request: Request ->
+            when (request.uri.path) {
+                "/realms/acme/.well-known/openid-configuration" -> Response(OK).contentType(APPLICATION_JSON).body(
+                    """
+                    {
+                        "issuer": "https://idp.example.com/realms/acme",
+                        "authorization_endpoint": "https://idp.example.com/realms/acme/protocol/openid-connect/auth",
+                        "token_endpoint": "https://idp.example.com/realms/acme/protocol/openid-connect/token",
+                        "jwks_uri": "https://idp.example.com/realms/acme/protocol/openid-connect/certs",
+                        "response_types_supported": ["code", "none", "id_token", "token", "id_token token", "code id_token", "code token", "code id_token token"],
+                        "subject_types_supported": ["public", "pairwise"],
+                        "id_token_signing_alg_values_supported": ["RS256", "ES256"],
+                        "token_endpoint_auth_methods_supported": ["private_key_jwt", "client_secret_basic", "client_secret_post", "tls_client_auth", "client_secret_jwt"],
+                        "grant_types_supported": ["authorization_code", "client_credentials", "refresh_token"],
+                        "code_challenge_methods_supported": ["plain", "S256"]
+                    }
+                    """.trimIndent()
+                )
+
+                else -> Response(NOT_FOUND)
+            }
+        }
+
+        assertThat(result is Success, equalTo(true))
     }
 }

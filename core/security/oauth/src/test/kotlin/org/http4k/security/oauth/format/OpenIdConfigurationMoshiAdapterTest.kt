@@ -2,18 +2,24 @@ package org.http4k.security.oauth.format
 
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
+import org.http4k.core.ContentType.Companion.APPLICATION_JSON
 import org.http4k.core.Uri
 import org.http4k.security.ResponseType.Code
 import org.http4k.security.ResponseType.CodeIdToken
 import org.http4k.security.ResponseType.CodeToken
 import org.http4k.security.ResponseType.Token
 import org.http4k.security.oauth.metadata.OpenIdConfiguration
+import org.http4k.testing.Approver
+import org.http4k.testing.JsonApprovalTest
+import org.http4k.testing.assertApproved
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 
+@ExtendWith(JsonApprovalTest::class)
 class OpenIdConfigurationMoshiAdapterTest {
 
     @Test
-    fun `configuration with every field populated survives a JSON round trip`() {
+    fun `configuration with every field populated survives a JSON round trip`(approver: Approver) {
         val configuration = OpenIdConfiguration(
             issuer = Uri.of("https://example.com"),
             authorizationEndpoint = Uri.of("https://example.com/auth"),
@@ -57,8 +63,9 @@ class OpenIdConfigurationMoshiAdapterTest {
             backchannelLogoutSessionSupported = false
         )
 
-        val roundTripped = OAuthMoshi.asA<OpenIdConfiguration>(OAuthMoshi.asFormatString(configuration))
+        val json = OAuthMoshi.asFormatString(configuration)
 
-        assertThat(roundTripped, equalTo(configuration))
+        approver.assertApproved(json, APPLICATION_JSON)
+        assertThat(OAuthMoshi.asA<OpenIdConfiguration>(json), equalTo(configuration))
     }
 }

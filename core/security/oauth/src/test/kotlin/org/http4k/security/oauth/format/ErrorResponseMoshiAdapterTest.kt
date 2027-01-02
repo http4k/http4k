@@ -3,24 +3,26 @@ package org.http4k.security.oauth.format
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import com.squareup.moshi.JsonDataException
+import org.http4k.core.ContentType.Companion.APPLICATION_JSON
 import org.http4k.security.oauth.server.ErrorResponse
+import org.http4k.testing.Approver
+import org.http4k.testing.JsonApprovalTest
+import org.http4k.testing.assertApproved
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.extension.ExtendWith
 
+@ExtendWith(JsonApprovalTest::class)
 class ErrorResponseMoshiAdapterTest {
 
     @Test
-    fun `error with every field populated survives a JSON round trip`() {
+    fun `error with every field populated survives a JSON round trip`(approver: Approver) {
         val error = ErrorResponse("invalid_request", "a description", "https://example.com/error")
 
-        assertThat(OAuthMoshi.asA<ErrorResponse>(OAuthMoshi.asFormatString(error)), equalTo(error))
-    }
+        val json = OAuthMoshi.asFormatString(error)
 
-    @Test
-    fun `error without an error_uri survives a JSON round trip`() {
-        val error = ErrorResponse("invalid_request", "a description", null)
-
-        assertThat(OAuthMoshi.asA<ErrorResponse>(OAuthMoshi.asFormatString(error)), equalTo(error))
+        approver.assertApproved(json, APPLICATION_JSON)
+        assertThat(OAuthMoshi.asA<ErrorResponse>(json), equalTo(error))
     }
 
     @Test

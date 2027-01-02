@@ -6,14 +6,24 @@
     "client_secret_basic"
   ],
   "token_endpoint_auth_signing_alg_values_supported": [
-    "RS256"
+    "RS256",
+    "ES256"
   ],
   "response_types_supported": [
-    "Code"
+    "code",
+    "code id_token"
   ],
   "scopes_supported": [
+    "openid",
+    "email"
   ],
   "ui_locales_supported": [
-    "en-GB"
-  ]
+    "en-GB",
+    "fr-FR"
+  ],
+  "userinfo_endpoint": "https://example.com/userinfo",
+  "jwks_uri": "https://example.com/jwks",
+  "registration_endpoint": "https://example.com/register",
+  "service_documentation": "https://example.com/docs",
+  "signed_metadata": "some-signature"
 }

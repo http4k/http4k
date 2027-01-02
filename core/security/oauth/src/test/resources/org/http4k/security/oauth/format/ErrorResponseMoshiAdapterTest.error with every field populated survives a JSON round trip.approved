@@ -1,0 +1,5 @@
+{
+  "error": "invalid_request",
+  "error_description": "a description",
+  "error_uri": "https://example.com/error"
+}
