@@ -1,0 +1,25 @@
+{
+  "method": "tools/list",
+  "params": {
+    "_meta": {
+      "io.modelcontextprotocol/clientCapabilities": {
+        "roots": {
+          "listChanged": false
+        },
+        "elicitation": {
+          "form": {
+          },
+          "url": {
+          }
+        }
+      },
+      "io.modelcontextprotocol/clientInfo": {
+        "name": "my-client",
+        "version": "9.9.9"
+      },
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+    }
+  },
+  "id": 1,
+  "jsonrpc": "2.0"
+}

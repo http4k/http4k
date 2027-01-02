@@ -4,6 +4,7 @@
  */
 package org.http4k.ai.mcp.stateless.client
 
+import dev.forkhandles.result4k.onFailure
 import org.http4k.core.Credentials
 import org.http4k.core.Filter
 import org.http4k.core.HttpHandler
@@ -15,25 +16,32 @@ import org.http4k.core.isSameOrigin
 import org.http4k.core.then
 import org.http4k.filter.ClientFilters
 import org.http4k.lens.Header.WWW_AUTHENTICATE
+import org.http4k.security.oauth.client.AuthServerDiscovery
 import org.http4k.security.oauth.client.AuthServerDiscovery.Companion.fromProtectedResource
-import org.http4k.security.oauth.client.AutoDiscoveryOAuthToken
+import org.http4k.security.oauth.client.OAuthAuthorizationServer
 import org.http4k.security.oauth.client.OAuthClientCredentials
 import org.http4k.security.oauth.client.OAuthRefreshToken
+import org.http4k.security.oauth.client.RefreshingOAuthToken
 import org.http4k.security.oauth.core.RefreshToken
+import org.http4k.security.oauth.metadata.AuthMethod.client_secret_basic
+import org.http4k.security.oauth.metadata.AuthMethod.client_secret_post
 import java.time.Clock
 
 /**
  * MCP OAuth Client filter using the standard client_credentials grant. Suitable for machine-to-machine
  * scenarios where the client has a client ID and secret. Discovers the authorization server automatically
- * from the MCP resource server's WWW-Authenticate header or .well-known endpoint (SEP-985 fallback).
+ * from the MCP resource server's WWW-Authenticate header or .well-known endpoint (SEP-985 fallback), then
+ * requests a token for the discovered resource, sending the secret as the authorization server advertises.
  */
 fun ClientFilters.DiscoveredMcpOAuth(
     clientCredentials: Credentials,
     scopes: List<String> = emptyList(),
     clock: Clock = Clock.systemUTC()
-) = DiscoveredMcpOAuth(
-    clientCredentials,
-    ClientFilters.OAuthClientCredentials(clientCredentials, scopes),
+): Filter = discoveredMcpOAuth(
+    { server ->
+        ClientFilters.OAuthClientCredentials(clientCredentials, scopes, server.resource, server.clientSecretMethod())
+    },
+    { _, refreshToken -> ClientFilters.OAuthRefreshToken(clientCredentials, refreshToken) },
     clock
 )
 
@@ -61,6 +69,19 @@ fun ClientFilters.DiscoveredMcpOAuth(
     oAuthFlowFilter: Filter,
     oAuthRefreshFilter: (RefreshToken) -> Filter,
     clock: Clock = Clock.systemUTC()
+): Filter = discoveredMcpOAuth({ oAuthFlowFilter }, { _, refreshToken -> oAuthRefreshFilter(refreshToken) }, clock)
+
+private fun OAuthAuthorizationServer.clientSecretMethod() =
+    if (client_secret_basic in serverMetadata.token_endpoint_auth_methods_supported) {
+        client_secret_basic
+    } else {
+        client_secret_post
+    }
+
+private fun discoveredMcpOAuth(
+    grant: (OAuthAuthorizationServer) -> Filter,
+    refresh: (OAuthAuthorizationServer, RefreshToken) -> Filter,
+    clock: Clock
 ) = object : Filter {
     private var auth = Filter.NoOp
 
@@ -91,21 +112,20 @@ fun ClientFilters.DiscoveredMcpOAuth(
 
         if (!resolvedMetadataUri.isSameOrigin(resourceUri)) return authFromWellKnown(next, resourceUri)
 
-        return ClientFilters.AutoDiscoveryOAuthToken(
-            fromProtectedResource(resolvedMetadataUri, resourceUri),
-            next,
-            oAuthFlowFilter,
-            oAuthRefreshFilter,
-            clock,
-        )
+        return tokenFrom(fromProtectedResource(resolvedMetadataUri, resourceUri), next)
     }
 
     private fun authFromWellKnown(next: HttpHandler, resourceUri: Uri) =
-        ClientFilters.AutoDiscoveryOAuthToken(
-            fromProtectedResource(resourceUri.path("/.well-known/oauth-protected-resource"), resourceUri),
-            next,
-            oAuthFlowFilter,
-            oAuthRefreshFilter,
-            clock,
+        tokenFrom(fromProtectedResource(resourceUri.path("/.well-known/oauth-protected-resource"), resourceUri), next)
+
+    private fun tokenFrom(discovery: AuthServerDiscovery, next: HttpHandler): Filter {
+        val server = discovery(next).onFailure { throw it.reason }
+        return ClientFilters.RefreshingOAuthToken(
+            tokenUri = server.tokenUri,
+            backend = next,
+            oAuthFlowFilter = grant(server),
+            oAuthRefreshFilter = { refresh(server, it) },
+            clock = clock,
         )
+    }
 }

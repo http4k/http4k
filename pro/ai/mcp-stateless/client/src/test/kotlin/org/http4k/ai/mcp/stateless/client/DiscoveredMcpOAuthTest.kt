@@ -161,4 +161,75 @@ class DiscoveredMcpOAuthTest : PortBasedTest {
             assertThat(it.tools().call(ToolName.of("hello")).valueOrNull(), equalTo(Ok("helloworld1")))
         }
     }
+
+    @Test
+    fun `client credentials send the discovered resource, authenticated as the auth server advertises`() {
+        val tokenRequests = mutableListOf<Request>()
+        val network = fakeMcpAndAuthServer(authMethods = "\"client_secret_basic\"", tokenRequests)
+
+        val response = ClientFilters.DiscoveredMcpOAuth(Credentials("id", "secret"), listOf("read"))
+            .then(network)(Request(GET, "https://mcp.example/mcp"))
+
+        assertThat(response.bodyString(), equalTo("Bearer test-token"))
+        with(tokenRequests.single()) {
+            assertThat(uri, equalTo(Uri.of("https://auth.example/oauth/token")))
+            assertThat(header("Authorization"), equalTo("Basic aWQ6c2VjcmV0"))
+            assertThat(bodyString(), equalTo("grant_type=client_credentials&resource=https%3A%2F%2Fmcp.example%2Fmcp&scope=read"))
+        }
+    }
+
+    @Test
+    fun `client credentials send the secret in the form when the auth server takes only that`() {
+        val tokenRequests = mutableListOf<Request>()
+        val network = fakeMcpAndAuthServer(authMethods = "\"client_secret_post\"", tokenRequests)
+
+        ClientFilters.DiscoveredMcpOAuth(Credentials("id", "secret")).then(network)(Request(GET, "https://mcp.example/mcp"))
+
+        with(tokenRequests.single()) {
+            assertThat(header("Authorization"), equalTo(null))
+            assertThat(
+                bodyString(),
+                equalTo("grant_type=client_credentials&client_id=id&client_secret=secret&resource=https%3A%2F%2Fmcp.example%2Fmcp")
+            )
+        }
+    }
+
+    private fun fakeMcpAndAuthServer(authMethods: String, tokenRequests: MutableList<Request>) = { req: Request ->
+        when (req.uri.host) {
+            "mcp.example" -> when (req.uri.path) {
+                "/.well-known/oauth-protected-resource" -> Response(OK).contentType(APPLICATION_JSON)
+                    .body("""{"resource": "https://mcp.example/mcp", "authorization_servers": ["https://auth.example"]}""")
+
+                else -> req.header("Authorization")
+                    ?.let { Response(OK).body(it) }
+                    ?: Response(UNAUTHORIZED).header(
+                        "WWW-Authenticate",
+                        """Bearer resource_metadata="https://mcp.example/.well-known/oauth-protected-resource""""
+                    )
+            }
+
+            "auth.example" -> when (req.uri.path) {
+                "/.well-known/oauth-authorization-server" -> Response(OK).contentType(APPLICATION_JSON).body(
+                    """
+                    {
+                        "issuer": "https://auth.example",
+                        "authorization_endpoint": "https://auth.example/oauth/authorize",
+                        "token_endpoint": "https://auth.example/oauth/token",
+                        "token_endpoint_auth_methods_supported": [$authMethods]
+                    }
+                    """.trimIndent()
+                )
+
+                "/oauth/token" -> {
+                    tokenRequests += req
+                    Response(OK).contentType(APPLICATION_JSON)
+                        .body("""{"access_token": "test-token", "token_type": "bearer", "expires_in": 3600}""")
+                }
+
+                else -> Response(NOT_FOUND)
+            }
+
+            else -> Response(NOT_FOUND)
+        }
+    }
 }

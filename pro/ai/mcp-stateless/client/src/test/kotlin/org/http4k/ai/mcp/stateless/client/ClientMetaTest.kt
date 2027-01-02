@@ -4,22 +4,28 @@
  */
 package org.http4k.ai.mcp.stateless.client
 
-import com.natpryce.hamkrest.assertion.assertThat
-import com.natpryce.hamkrest.containsSubstring
 import org.http4k.ai.mcp.stateless.client.http.HttpMcpClient
 import org.http4k.ai.mcp.stateless.model.McpEntity
-import org.http4k.ai.mcp.stateless.protocol.ProtocolVersion.Companion.LATEST_VERSION
+import org.http4k.ai.mcp.stateless.model.auth.OAuthClientCredentials
+import org.http4k.ai.mcp.stateless.protocol.ClientCapabilities
 import org.http4k.ai.mcp.stateless.protocol.Version
+import org.http4k.ai.mcp.stateless.protocol.withExtensions
+import org.http4k.core.ContentType.Companion.APPLICATION_JSON
 import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
 import org.http4k.core.Uri
+import org.http4k.testing.Approver
+import org.http4k.testing.JsonApprovalTest
+import org.http4k.testing.assertApproved
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import java.util.concurrent.atomic.AtomicReference
 
+@ExtendWith(JsonApprovalTest::class)
 class ClientMetaTest {
 
     @Test
-    fun `each request self-describes via reserved _meta`() {
+    fun `each request self-describes via reserved _meta`(approver: Approver) {
         val captured = AtomicReference<String>()
         val client = HttpMcpClient(
             Uri.of("/mcp"),
@@ -30,12 +36,20 @@ class ClientMetaTest {
 
         client.tools().list()
 
-        val body = captured.get()
-        assertThat(body, containsSubstring("io.modelcontextprotocol/protocolVersion"))
-        assertThat(body, containsSubstring(LATEST_VERSION.value))
-        assertThat(body, containsSubstring("io.modelcontextprotocol/clientInfo"))
-        assertThat(body, containsSubstring("my-client"))
-        assertThat(body, containsSubstring("io.modelcontextprotocol/clientCapabilities"))
-        assertThat(body, containsSubstring("elicitation"))
+        approver.assertApproved(captured.get(), APPLICATION_JSON)
+    }
+
+    @Test
+    fun `a client declares the client credentials extension`(approver: Approver) {
+        val captured = AtomicReference<String>()
+        val client = HttpMcpClient(
+            Uri.of("/mcp"),
+            http = { req -> captured.set(req.bodyString()); Response(OK).body("""{"jsonrpc":"2.0","id":"1","result":{"tools":[]}}""") },
+            capabilities = ClientCapabilities().withExtensions(OAuthClientCredentials)
+        )
+
+        client.tools().list()
+
+        approver.assertApproved(captured.get(), APPLICATION_JSON)
     }
 }

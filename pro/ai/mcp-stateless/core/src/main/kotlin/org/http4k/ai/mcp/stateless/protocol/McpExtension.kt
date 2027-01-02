@@ -21,3 +21,7 @@ fun ServerMetaData.withExtensions(vararg extensions: McpExtension): ServerMetaDa
 fun ServerCapabilities.withExtensions(vararg extensions: McpExtension) = extensions.fold(this) { acc, ext ->
     acc.withExtensions(ext.name to ext.config)
 }
+
+fun ClientCapabilities.withExtensions(vararg extensions: McpExtension) = extensions.fold(this) { acc, ext ->
+    acc.withExtensions(ext.name to ext.config)
+}
