@@ -11,11 +11,11 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 - **http4k-***: Upgrade versions
 - **http4k-security-oauth**: [Behaviour change] Auth server discovery requires the metadata `issuer` to be identical to the issuer it was fetched for, including its path and any trailing slash.
 - **http4k-security-oauth**: [Fix] `AutoDiscoveryOAuthToken` sends the token request to the token endpoint's own host.
-- **http4k-security-oauth**: [Fix] Auth server metadata supports every registered token endpoint auth method.
-- **http4k-security-oauth**: [Fix] Auth server discovery finds the metadata of an issuer with a path, and falls back to OpenID Connect discovery.
+- **http4k-security-oauth**: [Fix] Auth server metadata reads and writes response types by their wire values, such as `code`, and skips response types and auth methods it does not know.
 - **http4k-core**: [Fix] `ClientFilters.Cookies` removes an expired cookie only from its own domain and path. H/T @dmitriybabichev
 - **http4k-core**: [Fix] ContentType.accepted(): match Accept values separated by a comma without a space. H/T @amalsaidov
 - **http4k-core**: [Fix] UriTemplate: extract the right value when a parameter regex has groups or alternatives. H/T @ardazeybek-dev
+- **http4k-security-oauth**: Auth server discovery finds the metadata of an issuer with a path, and falls back to OpenID Connect discovery.
 
 ### v6.72.0.0-ee
 - **http4k-***: Upgrade versions

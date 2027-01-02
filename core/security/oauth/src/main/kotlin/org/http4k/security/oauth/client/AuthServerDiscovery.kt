@@ -4,6 +4,7 @@ import dev.forkhandles.result4k.Failure
 import dev.forkhandles.result4k.Result
 import dev.forkhandles.result4k.Success
 import dev.forkhandles.result4k.flatMap
+import dev.forkhandles.result4k.map
 import dev.forkhandles.result4k.resultFrom
 import org.http4k.core.HttpHandler
 import org.http4k.core.Method.GET
@@ -15,7 +16,11 @@ import org.http4k.security.oauth.format.OAuthMoshi
 import org.http4k.security.oauth.metadata.ResourceMetadata
 import org.http4k.security.oauth.metadata.ServerMetadata
 
-data class OAuthAuthorizationServer(val serverUri: Uri, val serverMetadata: ServerMetadata) {
+data class OAuthAuthorizationServer(
+    val serverUri: Uri,
+    val serverMetadata: ServerMetadata,
+    val resource: Uri? = null,
+) {
     val tokenUri: Uri
         get() = serverMetadata.token_endpoint.takeIf { it.host.isNotEmpty() }
             ?: serverUri.extend(serverMetadata.token_endpoint)
@@ -47,6 +52,8 @@ private fun Uri.metadataLocations(): List<Uri> {
 }
 
 private fun Uri.isIdenticalIssuer(issuer: Uri) = isSameOrigin(issuer) && path == issuer.path
+
+private fun Uri.resolvedAgainst(base: Uri) = takeIf { scheme.isNotEmpty() } ?: base.path(path)
 
 private fun String.matchesAtSegmentBoundary(base: String): Boolean {
     val normalizedBase = base.trimEnd('/')
@@ -117,8 +124,11 @@ fun interface AuthServerDiscovery {
                         )
                     }
                 }
-                .flatMap { resultFrom { retrieveAuthServer(it) } }
-                .flatMap { fromKnownAuthServer(it)(http) }
+                .flatMap { metadata ->
+                    resultFrom { retrieveAuthServer(metadata) }
+                        .flatMap { fromKnownAuthServer(it)(http) }
+                        .map { it.copy(resource = metadata.resource.resolvedAgainst(expectedResource)) }
+                }
         }
     }
 }

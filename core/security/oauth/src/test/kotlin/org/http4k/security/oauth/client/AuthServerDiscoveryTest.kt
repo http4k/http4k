@@ -343,4 +343,13 @@ class AuthServerDiscoveryTest {
 
         assertThat(result is Success, equalTo(true))
     }
+
+    @Test
+    fun `fromProtectedResource keeps the resource the metadata names`() {
+        val discovery = AuthServerDiscovery.fromProtectedResource(Uri.of("https://example.com/mcp"))
+
+        val result = discovery(discoveryBackend("https://example.com/mcp"))
+
+        assertThat((result as Success).value.resource, equalTo(Uri.of("https://example.com/mcp")))
+    }
 }

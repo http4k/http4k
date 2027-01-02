@@ -30,6 +30,9 @@ import org.http4k.security.OAuthWebForms.scope
 import org.http4k.security.OAuthWebForms.username
 import org.http4k.security.Refreshing
 import org.http4k.security.oauth.core.RefreshToken
+import org.http4k.security.oauth.metadata.AuthMethod
+import org.http4k.security.oauth.metadata.AuthMethod.client_secret_basic
+import org.http4k.security.oauth.metadata.AuthMethod.client_secret_post
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant.MAX
@@ -180,24 +183,36 @@ fun ClientFilters.OAuthClientCredentials(
     resourceUri: Uri? = null,
 ) = OAuthClientCredentials(config.credentials, scopes, resourceUri)
 
+/**
+ * OAuth client_credentials grant. [authMethod] says where the secret goes: `client_secret_post` in the form, or
+ * `client_secret_basic` in an Authorization header.
+ */
 fun ClientFilters.OAuthClientCredentials(
     clientCredentials: Credentials,
     scopes: List<String> = emptyList(),
     resource: Uri? = null,
-) = Filter { next ->
-    {
-        next(
-            it.with(
-                requestForm of WebForm().with(
-                    grantType of "client_credentials",
-                    clientId of clientCredentials.user,
-                    clientSecret of clientCredentials.password,
-                    OAuthWebForms.resource of resource,
-                    scope of scopes.takeIf { scopes -> scopes.isNotEmpty() }?.joinToString(separator = " ")
+    authMethod: AuthMethod = client_secret_post,
+): Filter {
+    require(authMethod == client_secret_post || authMethod == client_secret_basic) {
+        "client_credentials supports client_secret_post or client_secret_basic, not $authMethod"
+    }
+    val secretInForm = authMethod == client_secret_post
+    val grant = Filter { next ->
+        {
+            next(
+                it.with(
+                    requestForm of WebForm().with(
+                        grantType of "client_credentials",
+                        clientId of clientCredentials.user.takeIf { secretInForm },
+                        clientSecret of clientCredentials.password.takeIf { secretInForm },
+                        OAuthWebForms.resource of resource,
+                        scope of scopes.takeIf { scopes -> scopes.isNotEmpty() }?.joinToString(separator = " ")
+                    )
                 )
             )
-        )
+        }
     }
+    return if (secretInForm) grant else ClientFilters.BasicAuth(clientCredentials).then(grant)
 }
 
 /**
