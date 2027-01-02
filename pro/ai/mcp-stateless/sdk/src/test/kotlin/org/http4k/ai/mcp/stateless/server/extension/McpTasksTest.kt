@@ -1,6 +1,7 @@
 /*
  * Copyright (c) 2025-present http4k Ltd. All rights reserved.
  * Licensed under the http4k Commercial License: https://http4k.org/commercial-license
+ * SPDX-License-Identifier: LicenseRef-http4k-Commercial
  */
 package org.http4k.ai.mcp.stateless.server.extension
 
@@ -11,7 +12,6 @@ import org.http4k.ai.mcp.stateless.ElicitationResponse
 import org.http4k.ai.mcp.stateless.ToolResponse
 import org.http4k.ai.mcp.stateless.model.Elicitation
 import org.http4k.ai.mcp.stateless.model.ElicitationAction.accept
-import org.http4k.ai.mcp.stateless.model.string
 import org.http4k.ai.mcp.stateless.model.Meta
 import org.http4k.ai.mcp.stateless.model.TaskId
 import org.http4k.ai.mcp.stateless.model.TaskSupport.forbidden
@@ -19,6 +19,7 @@ import org.http4k.ai.mcp.stateless.model.TaskSupport.optional
 import org.http4k.ai.mcp.stateless.model.TaskSupport.required
 import org.http4k.ai.mcp.stateless.model.Tool
 import org.http4k.ai.mcp.stateless.model.TtlMs
+import org.http4k.ai.mcp.stateless.model.string
 import org.http4k.ai.mcp.stateless.protocol.ClientCapabilities
 import org.http4k.ai.mcp.stateless.protocol.ProtocolVersion.Companion.LATEST_VERSION
 import org.http4k.ai.mcp.stateless.protocol.ServerMetaData

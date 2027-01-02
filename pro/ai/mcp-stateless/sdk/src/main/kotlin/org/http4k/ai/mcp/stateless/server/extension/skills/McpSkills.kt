@@ -1,25 +1,26 @@
 /*
  * Copyright (c) 2025-present http4k Ltd. All rights reserved.
  * Licensed under the http4k Commercial License: https://http4k.org/commercial-license
+ * SPDX-License-Identifier: LicenseRef-http4k-Commercial
  */
 package org.http4k.ai.mcp.stateless.server.extension.skills
 
-import org.http4k.ai.mcp.stateless.model.CacheScope
-import org.http4k.ai.mcp.stateless.protocol.messages.ResourceNotFoundError
-import org.http4k.ai.mcp.stateless.protocol.McpException
-import org.http4k.ai.mcp.stateless.model.SkillResources
 import org.http4k.ai.mcp.stateless.ResourceRequest
 import org.http4k.ai.mcp.stateless.ResourceResponse
+import org.http4k.ai.mcp.stateless.model.CacheScope
 import org.http4k.ai.mcp.stateless.model.McpUri
 import org.http4k.ai.mcp.stateless.model.Resource
 import org.http4k.ai.mcp.stateless.model.ResourceName
 import org.http4k.ai.mcp.stateless.model.SkillEntry
 import org.http4k.ai.mcp.stateless.model.SkillFile
+import org.http4k.ai.mcp.stateless.model.SkillResources
 import org.http4k.ai.mcp.stateless.model.SkillResources.Files
+import org.http4k.ai.mcp.stateless.protocol.McpException
 import org.http4k.ai.mcp.stateless.protocol.McpRpcMethod.Companion.of
 import org.http4k.ai.mcp.stateless.protocol.messages.McpJsonRpcErrorResponse
 import org.http4k.ai.mcp.stateless.protocol.messages.McpResource
 import org.http4k.ai.mcp.stateless.protocol.messages.McpSkill
+import org.http4k.ai.mcp.stateless.protocol.messages.ResourceNotFoundError
 import org.http4k.ai.mcp.stateless.protocol.messages.SKILLS_EXTENSION
 import org.http4k.ai.mcp.stateless.server.capability.DirectoryResources.Companion.DEFAULT_TEXT_TYPES
 import org.http4k.ai.mcp.stateless.server.capability.ResourceCapability
@@ -35,7 +36,6 @@ import org.http4k.core.ContentType
 import org.http4k.core.MimeTypes
 import org.http4k.jsonrpc.ErrorMessage.Companion.InvalidParams
 import org.http4k.routing.stateless.bind
-
 
 private val TEXT_MARKDOWN = ContentType("text/markdown")
 private val INODE_DIRECTORY = ContentType("inode/directory")
@@ -61,6 +61,7 @@ class McpSkills(private vararg val sources: SkillSource) : McpServerExtension {
 
     override fun invoke(mcp: McpRequest): McpResponse = when (val message = mcp.message) {
         is McpSkill.List.Request -> Ok(McpSkill.List.Response(McpSkill.List.Response.Result(skills()), message.id))
+
         is McpSkill.Get.Request -> skills().firstOrNull { it.uri == message.params.uri }
             ?.let { Ok(McpSkill.Get.Response(McpSkill.Get.Response.Result(it), message.id)) }
             ?: invalidParams(message.id)
@@ -69,6 +70,7 @@ class McpSkills(private vararg val sources: SkillSource) : McpServerExtension {
             .takeIf { it.isNotEmpty() }
             ?.let { Ok(McpResource.DirectoryRead.Response(McpResource.DirectoryRead.Response.Result(it), message.id)) }
             ?: invalidParams(message.id)
+
         else -> Accepted
     }
 

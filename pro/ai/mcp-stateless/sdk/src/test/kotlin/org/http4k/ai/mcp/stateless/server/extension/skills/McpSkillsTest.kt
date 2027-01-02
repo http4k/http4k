@@ -1,13 +1,13 @@
 /*
  * Copyright (c) 2025-present http4k Ltd. All rights reserved.
  * Licensed under the http4k Commercial License: https://http4k.org/commercial-license
+ * SPDX-License-Identifier: LicenseRef-http4k-Commercial
  */
 package org.http4k.ai.mcp.stateless.server.extension.skills
 
-import org.http4k.ai.mcp.stateless.model.skillFrontmatter
-import org.http4k.ai.mcp.stateless.server.capability.resources
 import org.http4k.ai.mcp.stateless.model.McpUri
 import org.http4k.ai.mcp.stateless.model.Meta
+import org.http4k.ai.mcp.stateless.model.skillFrontmatter
 import org.http4k.ai.mcp.stateless.protocol.ClientCapabilities
 import org.http4k.ai.mcp.stateless.protocol.ProtocolVersion.Companion.LATEST_VERSION
 import org.http4k.ai.mcp.stateless.protocol.ServerMetaData
@@ -16,14 +16,15 @@ import org.http4k.ai.mcp.stateless.protocol.messages.McpJsonRpcRequest
 import org.http4k.ai.mcp.stateless.protocol.messages.McpResource
 import org.http4k.ai.mcp.stateless.protocol.messages.McpSkill
 import org.http4k.ai.mcp.stateless.protocol.messages.mirroredName
+import org.http4k.ai.mcp.stateless.server.capability.resources
 import org.http4k.ai.mcp.stateless.server.protocol.McpProtocol
 import org.http4k.ai.mcp.stateless.util.McpJson
 import org.http4k.core.ContentType.Companion.APPLICATION_JSON
+import org.http4k.core.Method.POST
+import org.http4k.core.Request
 import org.http4k.lens.stateless.MetaKey
 import org.http4k.lens.stateless.clientCapabilities
 import org.http4k.lens.stateless.protocolVersion
-import org.http4k.core.Method.POST
-import org.http4k.core.Request
 import org.http4k.testing.Approver
 import org.http4k.testing.JsonApprovalTest
 import org.http4k.testing.assertApproved

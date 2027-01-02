@@ -1,6 +1,7 @@
 /*
  * Copyright (c) 2025-present http4k Ltd. All rights reserved.
  * Licensed under the http4k Commercial License: https://http4k.org/commercial-license
+ * SPDX-License-Identifier: LicenseRef-http4k-Commercial
  */
 package org.http4k.filter.stateless
 
@@ -34,6 +35,7 @@ internal fun McpJsonRpcRequest.targetAttributes(): Attributes = when (this) {
     )
 
     is McpPrompt.Get.Request -> Attributes.of(stringKey("gen_ai.prompt.name"), params.name.value)
+
     else -> Attributes.empty()
 }
 

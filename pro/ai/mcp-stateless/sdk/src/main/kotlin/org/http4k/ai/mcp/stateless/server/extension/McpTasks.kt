@@ -1,11 +1,10 @@
 /*
  * Copyright (c) 2025-present http4k Ltd. All rights reserved.
  * Licensed under the http4k Commercial License: https://http4k.org/commercial-license
+ * SPDX-License-Identifier: LicenseRef-http4k-Commercial
  */
 package org.http4k.ai.mcp.stateless.server.extension
 
-import org.http4k.ai.mcp.stateless.model.TaskSupport.required
-import org.http4k.ai.mcp.stateless.model.TaskSupport
 import org.http4k.ai.mcp.stateless.ElicitationResponse
 import org.http4k.ai.mcp.stateless.ToolFilter
 import org.http4k.ai.mcp.stateless.ToolHandler
@@ -21,14 +20,16 @@ import org.http4k.ai.mcp.stateless.model.TaskStatus.completed
 import org.http4k.ai.mcp.stateless.model.TaskStatus.failed
 import org.http4k.ai.mcp.stateless.model.TaskStatus.input_required
 import org.http4k.ai.mcp.stateless.model.TaskStatus.working
+import org.http4k.ai.mcp.stateless.model.TaskSupport
+import org.http4k.ai.mcp.stateless.model.TaskSupport.required
 import org.http4k.ai.mcp.stateless.model.TtlMs
+import org.http4k.ai.mcp.stateless.protocol.McpException
 import org.http4k.ai.mcp.stateless.protocol.McpRpcMethod.Companion.of
 import org.http4k.ai.mcp.stateless.protocol.messages.McpElicitation
 import org.http4k.ai.mcp.stateless.protocol.messages.McpJsonRpcErrorResponse
 import org.http4k.ai.mcp.stateless.protocol.messages.McpJsonRpcRequest
 import org.http4k.ai.mcp.stateless.protocol.messages.McpTask
 import org.http4k.ai.mcp.stateless.protocol.messages.McpTool
-import org.http4k.ai.mcp.stateless.protocol.McpException
 import org.http4k.ai.mcp.stateless.protocol.messages.MissingRequiredClientCapabilityError
 import org.http4k.ai.mcp.stateless.server.capability.clientCapabilities
 import org.http4k.ai.mcp.stateless.server.capability.toElicitationResponses

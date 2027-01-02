@@ -1,12 +1,13 @@
 /*
  * Copyright (c) 2025-present http4k Ltd. All rights reserved.
  * Licensed under the http4k Commercial License: https://http4k.org/commercial-license
+ * SPDX-License-Identifier: LicenseRef-http4k-Commercial
  */
 package org.http4k.ai.mcp.stateless.server.extension.skills
 
-import org.http4k.ai.mcp.stateless.ResourceRequest
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
+import org.http4k.ai.mcp.stateless.ResourceRequest
 import org.http4k.ai.mcp.stateless.model.McpUri
 import org.http4k.ai.mcp.stateless.model.Size
 import org.http4k.ai.mcp.stateless.model.SkillDigest
@@ -105,7 +106,9 @@ class JarClasspathSkillSourceTest : SkillSourceContract() {
                     if (isRegularFile(it)) {
                         out.putNextEntry(JarEntry(name))
                         out.write(it.readBytes())
-                    } else out.putNextEntry(JarEntry("$name/"))
+                    } else {
+                        out.putNextEntry(JarEntry("$name/"))
+                    }
                     out.closeEntry()
                 }
             }

@@ -1,14 +1,15 @@
 /*
  * Copyright (c) 2025-present http4k Ltd. All rights reserved.
  * Licensed under the http4k Commercial License: https://http4k.org/commercial-license
+ * SPDX-License-Identifier: LicenseRef-http4k-Commercial
  */
 package org.http4k.ai.mcp.stateless.server.extension.skills
 
-import org.http4k.ai.mcp.stateless.util.McpNodeType
-import org.http4k.ai.mcp.stateless.model.SkillResources
 import org.http4k.ai.mcp.stateless.ResourceRequest
 import org.http4k.ai.mcp.stateless.model.McpUri
 import org.http4k.ai.mcp.stateless.model.SkillEntry
+import org.http4k.ai.mcp.stateless.model.SkillResources
+import org.http4k.ai.mcp.stateless.util.McpNodeType
 import java.nio.file.FileSystemNotFoundException
 import java.nio.file.FileSystems
 import java.nio.file.Path

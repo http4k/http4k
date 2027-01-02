@@ -1,6 +1,7 @@
 /*
  * Copyright (c) 2025-present http4k Ltd. All rights reserved.
  * Licensed under the http4k Commercial License: https://http4k.org/commercial-license
+ * SPDX-License-Identifier: LicenseRef-http4k-Commercial
  */
 package org.http4k.filter.stateless
 
@@ -12,6 +13,7 @@ import io.opentelemetry.api.common.AttributeKey.stringKey
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.sdk.metrics.SdkMeterProvider
 import io.opentelemetry.sdk.testing.exporter.InMemoryMetricReader
+import org.http4k.ai.mcp.stateless.model.PromptName
 import org.http4k.ai.mcp.stateless.protocol.ProtocolVersion.Companion.LATEST_VERSION
 import org.http4k.ai.mcp.stateless.protocol.messages.McpJsonRpcEmptyResponse
 import org.http4k.ai.mcp.stateless.protocol.messages.McpJsonRpcErrorResponse
@@ -22,7 +24,6 @@ import org.http4k.ai.mcp.stateless.server.protocol.McpRequest
 import org.http4k.ai.mcp.stateless.server.protocol.McpResponse
 import org.http4k.ai.mcp.stateless.server.protocol.then
 import org.http4k.ai.mcp.stateless.util.McpJson
-import org.http4k.ai.mcp.stateless.model.PromptName
 import org.http4k.ai.model.ToolName
 import org.http4k.core.Method.POST
 import org.http4k.core.Request

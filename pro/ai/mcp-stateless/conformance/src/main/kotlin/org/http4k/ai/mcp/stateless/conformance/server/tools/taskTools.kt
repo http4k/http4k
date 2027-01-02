@@ -1,15 +1,16 @@
 /*
  * Copyright (c) 2025-present http4k Ltd. All rights reserved.
  * Licensed under the http4k Commercial License: https://http4k.org/commercial-license
+ * SPDX-License-Identifier: LicenseRef-http4k-Commercial
  */
 package org.http4k.ai.mcp.stateless.conformance.server.tools
 
-import org.http4k.ai.mcp.stateless.model.Elicitation
 import org.http4k.ai.mcp.stateless.ElicitationRequest
 import org.http4k.ai.mcp.stateless.ElicitationResponse
 import org.http4k.ai.mcp.stateless.ToolResponse
 import org.http4k.ai.mcp.stateless.ToolResponse.Error
 import org.http4k.ai.mcp.stateless.ToolResponse.Ok
+import org.http4k.ai.mcp.stateless.model.Elicitation
 import org.http4k.ai.mcp.stateless.model.TaskSupport.optional
 import org.http4k.ai.mcp.stateless.model.TaskSupport.required
 import org.http4k.ai.mcp.stateless.model.Tool
@@ -39,7 +40,6 @@ fun toolWithTaskTool(tasks: McpTasks) = tasks.asTask(required)
     .then(Tool("test_tool_with_task", "test_tool_with_task") bind { req ->
         when (val answer = req.inputResponses["user_name"]) {
             is ElicitationResponse.Ok -> tasks.run(req) { Ok("Hello, ${userName(answer)}!") }
-
             else -> ToolResponse.InputRequired(mapOf("user_name" to ElicitationRequest.Form("What is your name?", userName)))
         }
     })
@@ -49,6 +49,7 @@ private val userName = Elicitation.string().required("name", "Name", "your name"
 private val name = Tool.Arg.string().required("name", "who to greet")
 private val seconds = Tool.Arg.int().required("seconds", "how long to work before answering")
 private val label = Tool.Arg.string().optional("label", "a tag for the run")
+
 // optional: the header-validation scenario calls the first listed tool, which this is, with no arguments
 private val filename = Tool.Arg.string().optional("filename", "the file to delete")
 
@@ -78,6 +79,7 @@ fun confirmDeleteTool(tasks: McpTasks) = tasks.asTask(optional)
         tasks.run(it) { req ->
             when (req.inputResponses["confirm"]) {
                 is ElicitationResponse.Ok -> Ok("deleted ${filename(req).orEmpty()}")
+
                 else -> ToolResponse.InputRequired(
                     mapOf("confirm" to ElicitationRequest.Form("Delete ${filename(req) ?: "the file"}?", elicitationSchema("confirm", "boolean")))
                 )
@@ -91,6 +93,7 @@ fun multiInputTool(tasks: McpTasks) = tasks.asTask(optional)
             val pending = listOf("first", "second").filter { key -> req.inputResponses[key] !is ElicitationResponse.Ok }
             when {
                 pending.isEmpty() -> Ok("both inputs received")
+
                 else -> ToolResponse.InputRequired(
                     pending.associateWith { key -> ElicitationRequest.Form("Provide the $key input", elicitationSchema("name")) }
                 )

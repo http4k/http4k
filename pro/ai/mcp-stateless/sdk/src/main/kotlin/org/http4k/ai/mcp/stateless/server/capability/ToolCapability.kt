@@ -1,10 +1,10 @@
 /*
  * Copyright (c) 2025-present http4k Ltd. All rights reserved.
  * Licensed under the http4k Commercial License: https://http4k.org/commercial-license
+ * SPDX-License-Identifier: LicenseRef-http4k-Commercial
  */
 package org.http4k.ai.mcp.stateless.server.capability
 
-import org.http4k.ai.mcp.stateless.model.ToolExecution
 import dev.forkhandles.result4k.get
 import dev.forkhandles.result4k.map
 import dev.forkhandles.result4k.mapFailure
@@ -20,6 +20,7 @@ import org.http4k.ai.mcp.stateless.ToolResponse.Task
 import org.http4k.ai.mcp.stateless.model.Meta
 import org.http4k.ai.mcp.stateless.model.ResultType
 import org.http4k.ai.mcp.stateless.model.Tool
+import org.http4k.ai.mcp.stateless.model.ToolExecution
 import org.http4k.ai.mcp.stateless.model.mirroredHeaderArgs
 import org.http4k.ai.mcp.stateless.protocol.McpException
 import org.http4k.ai.mcp.stateless.protocol.decodeMcpHeaderValue
