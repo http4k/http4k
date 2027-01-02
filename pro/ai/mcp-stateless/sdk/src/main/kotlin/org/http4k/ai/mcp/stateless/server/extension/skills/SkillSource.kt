@@ -28,9 +28,12 @@ interface SkillSource {
         fun Directory(root: Path): SkillSource = SkillTree(root)
 
         /**
-         * Every `SKILL.md` folder under a classpath root, in a directory or inside a jar.
+         * Every `SKILL.md` folder under a classpath root of [classLoader], in a directory or inside a jar.
          */
-        fun Classpath(root: String = "/skills"): SkillSource = SkillTree(classpathPath(root))
+        fun Classpath(
+            root: String = "/skills",
+            classLoader: ClassLoader = SkillSource::class.java.classLoader
+        ): SkillSource = SkillTree(classpathPath(root, classLoader))
 
         /**
          * One skill whose files are made when they are read, by [read]. It is listed with `resources: "dynamic"`.
@@ -43,8 +46,8 @@ interface SkillSource {
     }
 }
 
-private fun classpathPath(root: String): Path {
-    val uri = requireNotNull(SkillSource::class.java.getResource(root)) { "no classpath skills at $root" }.toURI()
+private fun classpathPath(root: String, classLoader: ClassLoader): Path {
+    val uri = requireNotNull(classLoader.getResource(root.removePrefix("/"))) { "no classpath skills at $root" }.toURI()
     if (uri.scheme == "jar") {
         try {
             FileSystems.getFileSystem(uri)
