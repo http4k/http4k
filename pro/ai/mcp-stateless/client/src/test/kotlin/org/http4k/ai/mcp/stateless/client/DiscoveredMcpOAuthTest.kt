@@ -6,6 +6,7 @@
 package org.http4k.ai.mcp.stateless.client
 
 import com.natpryce.hamkrest.assertion.assertThat
+import com.natpryce.hamkrest.containsSubstring
 import com.natpryce.hamkrest.equalTo
 import dev.forkhandles.result4k.valueOrNull
 import org.http4k.ai.mcp.stateless.ToolResponse.Ok
@@ -96,7 +97,7 @@ class DiscoveredMcpOAuthTest : PortBasedTest {
         }
 
         runCatching {
-            ClientFilters.DiscoveredMcpOAuth(Credentials("id", "secret")).then(routing)(Request(GET, resourceUri))
+            ClientFilters.DiscoveredMcpOAuth(Credentials("id", "secret"), Uri.of("http://localhost")).then(routing)(Request(GET, resourceUri))
         }
 
         assertThat(attackerCalls.size, equalTo(0))
@@ -124,7 +125,7 @@ class DiscoveredMcpOAuthTest : PortBasedTest {
         }
 
         runCatching {
-            ClientFilters.DiscoveredMcpOAuth(Credentials("id", "secret")).then(routing)(Request(GET, resourceUri))
+            ClientFilters.DiscoveredMcpOAuth(Credentials("id", "secret"), Uri.of("http://localhost")).then(routing)(Request(GET, resourceUri))
         }
 
         assertThat(attackerCalls.size, equalTo(0))
@@ -156,7 +157,7 @@ class DiscoveredMcpOAuthTest : PortBasedTest {
         HttpMcpClient(
             Uri.of("http://localhost:${mcpServer.port()}/mcp"),
             McpEntity.of("client"), Version.of("1.0.0"),
-            ClientFilters.DiscoveredMcpOAuth(Credentials("123", "123"), listOf("read", "write")).then(http),
+            ClientFilters.DiscoveredMcpOAuth(Credentials("123", "123"), Uri.of("http://localhost:$authPort"), listOf("read", "write")).then(http),
         ).use {
             assertThat(it.tools().call(ToolName.of("hello")).valueOrNull(), equalTo(Ok("helloworld0")))
             assertThat(it.tools().call(ToolName.of("hello")).valueOrNull(), equalTo(Ok("helloworld1")))
@@ -168,7 +169,7 @@ class DiscoveredMcpOAuthTest : PortBasedTest {
         val tokenRequests = mutableListOf<Request>()
         val network = fakeMcpAndAuthServer(authMethods = "\"client_secret_basic\"", tokenRequests)
 
-        val response = ClientFilters.DiscoveredMcpOAuth(Credentials("id", "secret"), listOf("read"))
+        val response = ClientFilters.DiscoveredMcpOAuth(Credentials("id", "secret"), Uri.of("https://auth.example"), listOf("read"))
             .then(network)(Request(GET, "https://mcp.example/mcp"))
 
         assertThat(response.bodyString(), equalTo("Bearer test-token"))
@@ -184,7 +185,7 @@ class DiscoveredMcpOAuthTest : PortBasedTest {
         val tokenRequests = mutableListOf<Request>()
         val network = fakeMcpAndAuthServer(authMethods = "\"client_secret_post\"", tokenRequests)
 
-        ClientFilters.DiscoveredMcpOAuth(Credentials("id", "secret")).then(network)(Request(GET, "https://mcp.example/mcp"))
+        ClientFilters.DiscoveredMcpOAuth(Credentials("id", "secret"), Uri.of("https://auth.example")).then(network)(Request(GET, "https://mcp.example/mcp"))
 
         with(tokenRequests.single()) {
             assertThat(header("Authorization"), equalTo(null))
@@ -195,7 +196,48 @@ class DiscoveredMcpOAuthTest : PortBasedTest {
         }
     }
 
-    private fun fakeMcpAndAuthServer(authMethods: String, tokenRequests: MutableList<Request>) = { req: Request ->
+    @Test
+    fun `client credentials refuse an auth server that is not the expected issuer`() {
+        val authServerRequests = mutableListOf<Request>()
+        val network = fakeMcpAndAuthServer("\"client_secret_basic\"", mutableListOf())
+            .let { fake -> { req: Request -> fake(req).also { if (req.uri.host == "auth.example") authServerRequests += req } } }
+
+        val result = runCatching {
+            ClientFilters.DiscoveredMcpOAuth(Credentials("id", "secret"), Uri.of("https://other.example"))
+                .then(network)(Request(GET, "https://mcp.example/mcp"))
+        }
+
+        assertThat(result.exceptionOrNull()?.message.orEmpty(), containsSubstring("https://other.example"))
+        assertThat(authServerRequests, equalTo(emptyList()))
+    }
+
+    @Test
+    fun `client credentials refresh with the discovered resource, authenticated as the auth server advertises`() {
+        val tokenRequests = mutableListOf<Request>()
+        val network = fakeMcpAndAuthServer(
+            "\"client_secret_basic\"",
+            tokenRequests,
+            """{"access_token": "test-token", "token_type": "bearer", "expires_in": 1, "refresh_token": "refresh-me"}"""
+        )
+        val client = ClientFilters.DiscoveredMcpOAuth(Credentials("id", "secret"), Uri.of("https://auth.example"))
+            .then(network)
+
+        client(Request(GET, "https://mcp.example/mcp"))
+        client(Request(GET, "https://mcp.example/mcp"))
+
+        val refresh = tokenRequests.last()
+        assertThat(refresh.header("Authorization"), equalTo("Basic aWQ6c2VjcmV0"))
+        assertThat(
+            refresh.bodyString(),
+            equalTo("grant_type=refresh_token&refresh_token=refresh-me&resource=https%3A%2F%2Fmcp.example%2Fmcp")
+        )
+    }
+
+    private fun fakeMcpAndAuthServer(
+        authMethods: String,
+        tokenRequests: MutableList<Request>,
+        tokenBody: String = """{"access_token": "test-token", "token_type": "bearer", "expires_in": 3600}"""
+    ) = { req: Request ->
         when (req.uri.host) {
             "mcp.example" -> when (req.uri.path) {
                 "/.well-known/oauth-protected-resource" -> Response(OK).contentType(APPLICATION_JSON)
@@ -223,8 +265,7 @@ class DiscoveredMcpOAuthTest : PortBasedTest {
 
                 "/oauth/token" -> {
                     tokenRequests += req
-                    Response(OK).contentType(APPLICATION_JSON)
-                        .body("""{"access_token": "test-token", "token_type": "bearer", "expires_in": 3600}""")
+                    Response(OK).contentType(APPLICATION_JSON).body(tokenBody)
                 }
 
                 else -> Response(NOT_FOUND)

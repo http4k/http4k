@@ -33,17 +33,27 @@ import java.time.Clock
  * scenarios where the client has a client ID and secret. Discovers the authorization server automatically
  * from the MCP resource server's WWW-Authenticate header or .well-known endpoint (SEP-985 fallback), then
  * requests a token for the discovered resource, sending the secret as the authorization server advertises.
+ * The secret goes only to [expectedIssuer], the authorization server that issued the credentials.
  */
 fun ClientFilters.DiscoveredMcpOAuth(
     clientCredentials: Credentials,
+    expectedIssuer: Uri,
     scopes: List<String> = emptyList(),
     clock: Clock = Clock.systemUTC()
 ): Filter = discoveredMcpOAuth(
     { server ->
         ClientFilters.OAuthClientCredentials(clientCredentials, scopes, server.resource, server.clientSecretMethod())
     },
-    { _, refreshToken -> ClientFilters.OAuthRefreshToken(clientCredentials, refreshToken) },
-    clock
+    { server, refreshToken ->
+        ClientFilters.OAuthRefreshToken(
+            clientCredentials,
+            refreshToken,
+            resource = server.resource,
+            authMethod = server.clientSecretMethod()
+        )
+    },
+    clock,
+    expectedIssuer
 )
 
 /**
@@ -70,7 +80,7 @@ fun ClientFilters.DiscoveredMcpOAuth(
     oAuthFlowFilter: Filter,
     oAuthRefreshFilter: (RefreshToken) -> Filter,
     clock: Clock = Clock.systemUTC()
-): Filter = discoveredMcpOAuth({ oAuthFlowFilter }, { _, refreshToken -> oAuthRefreshFilter(refreshToken) }, clock)
+): Filter = discoveredMcpOAuth({ oAuthFlowFilter }, { _, refreshToken -> oAuthRefreshFilter(refreshToken) }, clock, null)
 
 private fun OAuthAuthorizationServer.clientSecretMethod() =
     if (client_secret_basic in serverMetadata.token_endpoint_auth_methods_supported) {
@@ -82,7 +92,8 @@ private fun OAuthAuthorizationServer.clientSecretMethod() =
 private fun discoveredMcpOAuth(
     grant: (OAuthAuthorizationServer) -> Filter,
     refresh: (OAuthAuthorizationServer, RefreshToken) -> Filter,
-    clock: Clock
+    clock: Clock,
+    expectedIssuer: Uri?
 ) = object : Filter {
     private var auth = Filter.NoOp
 
@@ -113,11 +124,14 @@ private fun discoveredMcpOAuth(
 
         if (!resolvedMetadataUri.isSameOrigin(resourceUri)) return authFromWellKnown(next, resourceUri)
 
-        return tokenFrom(fromProtectedResource(resolvedMetadataUri, resourceUri), next)
+        return tokenFrom(fromProtectedResource(resolvedMetadataUri, resourceUri, expectedIssuer), next)
     }
 
     private fun authFromWellKnown(next: HttpHandler, resourceUri: Uri) =
-        tokenFrom(fromProtectedResource(resourceUri.path("/.well-known/oauth-protected-resource"), resourceUri), next)
+        tokenFrom(
+            fromProtectedResource(resourceUri.path("/.well-known/oauth-protected-resource"), resourceUri, expectedIssuer),
+            next
+        )
 
     private fun tokenFrom(discovery: AuthServerDiscovery, next: HttpHandler): Filter {
         val server = discovery(next).onFailure { throw it.reason }
