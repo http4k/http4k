@@ -11,18 +11,14 @@ import io.opentelemetry.api.trace.SpanKind.SERVER
 import io.opentelemetry.api.trace.StatusCode.ERROR
 import io.opentelemetry.context.Context
 import io.opentelemetry.context.propagation.TextMapGetter
-import org.http4k.ai.mcp.stateless.protocol.messages.McpJsonRpcErrorResponse
 import org.http4k.ai.mcp.stateless.protocol.messages.McpJsonRpcRequest
 import org.http4k.ai.mcp.stateless.protocol.messages.McpPrompt
 import org.http4k.ai.mcp.stateless.protocol.messages.McpTool
 import org.http4k.ai.mcp.stateless.server.protocol.McpFilter
-import org.http4k.ai.mcp.stateless.server.protocol.McpResponse
 import org.http4k.ai.mcp.stateless.util.McpJson
 import org.http4k.ai.mcp.stateless.util.McpNodeType
 import org.http4k.ai.mcp.stateless.util.errorCode
 import org.http4k.ai.mcp.stateless.util.errorMessage
-import org.http4k.lens.Header
-import org.http4k.lens.stateless.MCP_PROTOCOL_VERSION
 import org.http4k.metrics.Http4kOpenTelemetry.INSTRUMENTATION_NAME
 
 /**
@@ -47,11 +43,7 @@ fun McpFilters.OpenTelemetryTracing(
                     )
                 )
                 .setSpanKind(SERVER)
-                .setAttribute("mcp.method.name", method.value)
-                .setAttribute("mcp.protocol.version", Header.MCP_PROTOCOL_VERSION(req.http).value)
-                .setAttribute("network.transport", "tcp")
-                .setAttribute("network.protocol.name", "http")
-                .setAttribute("network.protocol.version", req.http.version.substringAfter("/"))
+                .setAllAttributes(req.operationAttributes())
                 .apply {
                     req.message.id?.let { setAttribute("jsonrpc.request.id", it.toString()) }
                     req.http.source?.let {
@@ -69,17 +61,16 @@ fun McpFilters.OpenTelemetryTracing(
                     .also { resp ->
                         spanModifiers.forEach { it(span, resp) }
 
-                        if (resp is McpResponse.Ok && resp.message is McpJsonRpcErrorResponse) {
-                            resp.message.error.errorCode()?.let { code ->
-                                span.setAttribute("error.type", code.toString())
-                                span.setAttribute("rpc.status_code", code.toString())
-                                if (code !in CALLER_FAULT_CODES) span.setStatus(ERROR, resp.message.error.errorMessage().orEmpty())
+                        resp.jsonRpcError()?.let { error ->
+                            error.errorCode()?.let { code ->
+                                span.setAllAttributes(resp.errorAttributes())
+                                if (code !in CALLER_FAULT_CODES) span.setStatus(ERROR, error.errorMessage().orEmpty())
                             }
                         }
                     }
             } catch (e: Throwable) {
                 span.setStatus(ERROR)
-                span.setAttribute("error.type", e.javaClass.name)
+                span.setAttribute(ERROR_TYPE, e.javaClass.name)
                 throw e
             } finally {
                 span.end()

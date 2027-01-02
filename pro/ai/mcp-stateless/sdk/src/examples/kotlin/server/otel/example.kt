@@ -7,6 +7,7 @@ package server.otel
 import org.http4k.ai.mcp.stateless.model.McpEntity
 import org.http4k.ai.mcp.stateless.protocol.ServerMetaData
 import org.http4k.ai.mcp.stateless.protocol.Version
+import org.http4k.ai.mcp.stateless.server.protocol.then
 import org.http4k.ai.mcp.stateless.server.security.NoMcpSecurity
 import org.http4k.client.JavaHttpClient
 import org.http4k.core.ContentType.Companion.APPLICATION_JSON
@@ -14,6 +15,7 @@ import org.http4k.core.Method.POST
 import org.http4k.core.Request
 import org.http4k.filter.debug
 import org.http4k.filter.stateless.McpFilters
+import org.http4k.filter.stateless.OpenTelemetryMetrics
 import org.http4k.filter.stateless.OpenTelemetryTracing
 import org.http4k.lens.contentType
 import org.http4k.routing.stateless.mcp
@@ -24,7 +26,7 @@ import server.resources
 import server.tools
 
 /**
- * This example demonstrates how to create an MCP server with OpenTelemetry tracing enabled.
+ * This example demonstrates how to create an MCP server with OpenTelemetry tracing and metrics enabled.
  */
 fun main() {
     val mcpServer = mcp(
@@ -33,7 +35,7 @@ fun main() {
         tools(),
         resources(),
         prompts(),
-        mcpFilter = McpFilters.OpenTelemetryTracing(),
+        mcpFilter = McpFilters.OpenTelemetryTracing().then(McpFilters.OpenTelemetryMetrics()),
     )
 
     mcpServer.asServer(JettyLoom(4001)).start()

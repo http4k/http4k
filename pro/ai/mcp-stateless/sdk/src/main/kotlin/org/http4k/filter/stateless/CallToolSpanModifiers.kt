@@ -13,17 +13,14 @@ import org.http4k.ai.mcp.stateless.server.protocol.McpResponse
 object CallToolSpanModifiers : McpOpenTelemetrySpanModifier {
     override operator fun invoke(sb: Span, request: McpRequest) {
         if (request.message is McpTool.Call.Request) {
-            sb.setAttribute("gen_ai.operation.name", "execute_tool")
-            sb.setAttribute("gen_ai.tool.name", request.message.params.name.value)
+            sb.setAllAttributes(request.message.targetAttributes())
         }
     }
 
     override operator fun invoke(sb: Span, response: McpResponse) {
-        if (response is McpResponse.Ok && response.message is McpTool.Call.Response) {
-            response.message.result.isError?.takeIf { it }?.let {
-                sb.setStatus(StatusCode.ERROR)
-                sb.setAttribute("error.type", "_OTHER")
-            }
+        if (response.isToolError()) {
+            sb.setStatus(StatusCode.ERROR)
+            sb.setAllAttributes(response.errorAttributes())
         }
     }
 }
