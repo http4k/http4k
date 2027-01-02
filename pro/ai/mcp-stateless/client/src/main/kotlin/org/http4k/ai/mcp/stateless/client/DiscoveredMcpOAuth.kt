@@ -17,6 +17,8 @@ import org.http4k.core.isSameOrigin
 import org.http4k.core.then
 import org.http4k.filter.ClientFilters
 import org.http4k.lens.Header.WWW_AUTHENTICATE
+import org.http4k.security.ClientAuthentication
+import org.http4k.security.PrivateKeyJwt
 import org.http4k.security.oauth.client.AuthServerDiscovery
 import org.http4k.security.oauth.client.AuthServerDiscovery.Companion.fromProtectedResource
 import org.http4k.security.oauth.client.OAuthAuthorizationServer
@@ -24,8 +26,7 @@ import org.http4k.security.oauth.client.OAuthClientCredentials
 import org.http4k.security.oauth.client.OAuthRefreshToken
 import org.http4k.security.oauth.client.RefreshingOAuthToken
 import org.http4k.security.oauth.core.RefreshToken
-import org.http4k.security.oauth.metadata.AuthMethod.client_secret_basic
-import org.http4k.security.oauth.metadata.AuthMethod.client_secret_post
+import org.http4k.security.signing.Signer
 import java.time.Clock
 
 /**
@@ -40,20 +41,24 @@ fun ClientFilters.DiscoveredMcpOAuth(
     expectedIssuer: Uri,
     scopes: List<String> = emptyList(),
     clock: Clock = Clock.systemUTC()
-): Filter = discoveredMcpOAuth(
-    { server ->
-        ClientFilters.OAuthClientCredentials(clientCredentials, scopes, server.resource, server.clientSecretMethod())
-    },
-    { server, refreshToken ->
-        ClientFilters.OAuthRefreshToken(
-            clientCredentials,
-            refreshToken,
-            resource = server.resource,
-            authMethod = server.clientSecretMethod()
-        )
-    },
-    clock,
-    expectedIssuer
+): Filter = clientCredentialsMcpOAuth({ it.clientSecretAuthentication(clientCredentials) }, expectedIssuer, scopes, clock)
+
+/**
+ * MCP OAuth Client filter using the client_credentials grant, authenticated with a JWT signed by [signer]
+ * (`private_key_jwt`). Its audience is the discovered authorization server's issuer, which must be [expectedIssuer].
+ */
+fun ClientFilters.DiscoveredMcpOAuth(
+    clientId: String,
+    signer: Signer,
+    expectedIssuer: Uri,
+    scopes: List<String> = emptyList(),
+    options: PrivateKeyJwt.Options = PrivateKeyJwt.Options(),
+    clock: Clock = Clock.systemUTC()
+): Filter = clientCredentialsMcpOAuth(
+    { PrivateKeyJwt(clientId, signer, Uri.of(it.serverMetadata.issuer), options, clock) },
+    expectedIssuer,
+    scopes,
+    clock
 )
 
 /**
@@ -82,12 +87,19 @@ fun ClientFilters.DiscoveredMcpOAuth(
     clock: Clock = Clock.systemUTC()
 ): Filter = discoveredMcpOAuth({ oAuthFlowFilter }, { _, refreshToken -> oAuthRefreshFilter(refreshToken) }, clock, null)
 
-private fun OAuthAuthorizationServer.clientSecretMethod() =
-    if (client_secret_basic in serverMetadata.token_endpoint_auth_methods_supported) {
-        client_secret_basic
-    } else {
-        client_secret_post
-    }
+private fun clientCredentialsMcpOAuth(
+    clientAuthentication: (OAuthAuthorizationServer) -> ClientAuthentication,
+    expectedIssuer: Uri,
+    scopes: List<String>,
+    clock: Clock
+) = discoveredMcpOAuth(
+    { server -> ClientFilters.OAuthClientCredentials(clientAuthentication(server), scopes, server.resource) },
+    { server, refreshToken ->
+        ClientFilters.OAuthRefreshToken(clientAuthentication(server), refreshToken, resource = server.resource)
+    },
+    clock,
+    expectedIssuer
+)
 
 private fun discoveredMcpOAuth(
     grant: (OAuthAuthorizationServer) -> Filter,
