@@ -68,11 +68,11 @@ fun ClientFilters.AutoDiscoveryOAuthToken(
     clock: Clock = Clock.systemUTC(),
     gracePeriod: Duration = Duration.ofSeconds(10),
 ): Filter {
-    val (authServerUri, metadata) = authServerDiscovery(backend)
+    val authServer = authServerDiscovery(backend)
         .onFailure { throw it.reason }
 
     return ClientFilters.RefreshingOAuthToken(
-        tokenUri = Uri.of(authServerUri.toString() + metadata.token_endpoint.path),
+        tokenUri = authServer.tokenUri,
         backend = backend,
         oAuthFlowFilter = oAuthFlowFilter,
         oAuthRefreshFilter = oAuthRefreshFilter,

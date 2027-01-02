@@ -9,12 +9,17 @@ import org.http4k.core.HttpHandler
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
 import org.http4k.core.Uri
+import org.http4k.core.extend
 import org.http4k.core.isSameOrigin
 import org.http4k.security.oauth.format.OAuthMoshi
 import org.http4k.security.oauth.metadata.ResourceMetadata
 import org.http4k.security.oauth.metadata.ServerMetadata
 
-data class OAuthAuthorizationServer(val serverUri: Uri, val serverMetadata: ServerMetadata)
+data class OAuthAuthorizationServer(val serverUri: Uri, val serverMetadata: ServerMetadata) {
+    val tokenUri: Uri
+        get() = serverMetadata.token_endpoint.takeIf { it.host.isNotEmpty() }
+            ?: serverUri.extend(serverMetadata.token_endpoint)
+}
 
 private fun Uri.matchesResource(resourceUri: Uri): Boolean {
     val pathMatches = resourceUri.path.matchesAtSegmentBoundary(path)

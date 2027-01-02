@@ -12,6 +12,8 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 - **http4k-core**: [Fix] `ClientFilters.Cookies` removes an expired cookie only from its own domain and path. H/T @dmitriybabichev
 - **http4k-core**: [Fix] ContentType.accepted(): match Accept values separated by a comma without a space. H/T @amalsaidov
 - **http4k-core**: [Fix] UriTemplate: extract the right value when a parameter regex has groups or alternatives. H/T @ardazeybek-dev
+- **http4k-security-oauth**: [Fix] `AutoDiscoveryOAuthToken` sends the token request to the token endpoint's own host.
+- **http4k-security-oauth**: [Fix] Auth server metadata supports every registered token endpoint auth method.
 
 ### v6.72.0.0-ee
 - **http4k-***: Upgrade versions

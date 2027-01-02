@@ -11,11 +11,16 @@ import org.http4k.core.Response
 import org.http4k.core.Status.Companion.OK
 import org.http4k.core.Uri
 import org.http4k.lens.contentType
+import org.http4k.security.ResponseType
+import org.http4k.security.oauth.metadata.AuthMethod
+import org.http4k.security.oauth.metadata.AuthMethod.client_secret_basic
+import org.http4k.security.oauth.metadata.AuthMethod.private_key_jwt
+import org.http4k.security.oauth.metadata.ServerMetadata
 import org.junit.jupiter.api.Test
 
 class AuthServerDiscoveryTest {
 
-    private fun serverMetadataResponse(issuer: String) = Response(OK)
+    private fun serverMetadataResponse(issuer: String, authMethods: String = "\"client_secret_basic\"") = Response(OK)
         .contentType(APPLICATION_JSON)
         .body(
             """
@@ -23,7 +28,7 @@ class AuthServerDiscoveryTest {
                 "issuer": "$issuer",
                 "authorization_endpoint": "https://example.com/auth",
                 "token_endpoint": "https://example.com/token",
-                "token_endpoint_auth_methods_supported": ["client_secret_basic"]
+                "token_endpoint_auth_methods_supported": [$authMethods]
             }
             """.trimIndent()
         )
@@ -189,5 +194,32 @@ class AuthServerDiscoveryTest {
         val result = discovery(discoveryBackend("https://example.com/api/"))
 
         assertThat(result is Success, equalTo(true))
+    }
+
+    @Test
+    fun `reads every token endpoint auth method the server advertises`() {
+        val discovery = AuthServerDiscovery.fromKnownAuthServer(Uri.of("https://example.com"))
+
+        val result = discovery {
+            serverMetadataResponse("https://example.com", "\"client_secret_post\", \"client_secret_basic\", \"private_key_jwt\", \"none\"")
+        }
+
+        assertThat(
+            (result as Success).value.serverMetadata.token_endpoint_auth_methods_supported,
+            equalTo(listOf(AuthMethod.client_secret_post, client_secret_basic, private_key_jwt, AuthMethod.none))
+        )
+    }
+
+    @Test
+    fun `resolves a relative token endpoint against the server`() {
+        val server = OAuthAuthorizationServer(
+            Uri.of("https://example.com/"),
+            ServerMetadata(
+                "https://example.com", Uri.of("/auth"), Uri.of("/token"),
+                listOf(client_secret_basic), listOf("RS256"), listOf(ResponseType.Code)
+            )
+        )
+
+        assertThat(server.tokenUri, equalTo(Uri.of("https://example.com/token")))
     }
 }

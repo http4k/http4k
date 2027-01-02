@@ -119,4 +119,32 @@ class AutoDiscoveryOAuthTokenTest {
             )
         )
     }
+
+    @Test
+    fun `sends the token request to a token endpoint on another host`() {
+        val app = ClientFilters.AutoDiscoveryOAuthToken(
+            AuthServerDiscovery.fromKnownAuthServer(Uri.of("https://example.com")),
+            clientCredentials = credentials,
+            backend = { request: Request ->
+                when (request.uri.path) {
+                    "/.well-known/oauth-authorization-server" -> backend(request).body(
+                        """
+                        {
+                            "issuer": "https://example.com",
+                            "authorization_endpoint": "https://example.com/custom/auth",
+                            "token_endpoint": "https://tokens.example.com/custom/token",
+                            "token_endpoint_auth_methods_supported": ["client_secret_basic"]
+                        }
+                        """.trimIndent()
+                    )
+
+                    else -> backend(request)
+                }
+            },
+        ).then { Response(OK) }
+
+        app(Request(GET, "https://api.example.com/test"))
+
+        assertThat(requests.last().uri, equalTo(Uri.of("https://tokens.example.com/custom/token")))
+    }
 }
