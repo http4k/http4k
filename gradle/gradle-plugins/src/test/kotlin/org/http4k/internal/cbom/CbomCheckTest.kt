@@ -19,6 +19,14 @@ class CbomCheckTest {
     }
 
     @Test
+    fun `the catalogue knows the JDK names for raw ECDSA, RSASSA-PSS and Ed25519`() {
+        val calls = listOf("SHA256withECDSAinP1363Format", "SHA384withECDSAinP1363Format", "RSASSA-PSS", "Ed25519")
+            .mapIndexed { line, name -> CryptoSite("Signer.kt", line, """Signature.getInstance("$name")""", name) }
+
+        assertThat(cbomProblems(CryptoTable.NONE, calls), equalTo(emptyList()))
+    }
+
+    @Test
     fun `a name the catalogue does not know is a problem`() {
         val unknown = CryptoSite("Rot.kt", 4, """Cipher.getInstance("ROT13")""", "ROT13")
 

@@ -16,6 +16,7 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 - **http4k-core**: [Fix] ContentType.accepted(): match Accept values separated by a comma without a space. H/T @amalsaidov
 - **http4k-core**: [Fix] UriTemplate: extract the right value when a parameter regex has groups or alternatives. H/T @ardazeybek-dev
 - **http4k-security-oauth**: Auth server discovery finds the metadata of an issuer with a path, and falls back to OpenID Connect discovery.
+- **http4k-security-core**: `Signer` signs bytes with RSA, RSA-PSS, ECDSA, Ed25519 or HMAC, or with a function such as a call to a KMS.
 
 ### v6.72.0.0-ee
 - **http4k-***: Upgrade versions
