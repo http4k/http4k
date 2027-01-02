@@ -23,7 +23,7 @@ class AccessTokenFetcher(
     private val api: HttpHandler,
     private val callbackUri: Uri,
     private val providerConfig: OAuthProviderConfig,
-    private val accessTokenFetcherAuthenticator: AccessTokenFetcherAuthenticator,
+    private val accessTokenFetcherAuthenticator: ClientAuthentication,
     private val accessTokenExtractor: AccessTokenExtractor = ContentTypeJsonOrForm()
 ) {
     fun fetch(authCode: String, pkceVerifier: String? = null): Result<AccessTokenDetails, CouldNotFetchAccessToken> =

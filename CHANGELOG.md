@@ -9,6 +9,7 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 
 ### v6.73.0.0-ee (uncut)
 - **http4k-***: Upgrade versions
+- **http4k-security-oauth**: [Break] `ClientAuthentication` (`ClientSecretPost`, `ClientSecretBasic` or `PrivateKeyJwt`) replaces `AccessTokenFetcherAuthenticator`.
 - **http4k-security-oauth**: [Behaviour change] Auth server discovery requires the metadata `issuer` to be identical to the issuer it was fetched for, including its path and any trailing slash.
 - **http4k-security-oauth**: [Fix] `AutoDiscoveryOAuthToken` sends the token request to the token endpoint's own host.
 - **http4k-security-oauth**: [Fix] Auth server metadata reads and writes response types by their wire values, such as `code`, and skips response types and auth methods it does not know.
@@ -17,7 +18,7 @@ Given version `A.B.C.D`, breaking changes are to be expected in version number i
 - **http4k-core**: [Fix] UriTemplate: extract the right value when a parameter regex has groups or alternatives. H/T @ardazeybek-dev
 - **http4k-security-oauth**: Auth server discovery finds the metadata of an issuer with a path, and falls back to OpenID Connect discovery.
 - **http4k-security-core**: `Signer` signs bytes with RSA, RSA-PSS, ECDSA, Ed25519 or HMAC, or with a function such as a call to a KMS.
-- **http4k-security-oauth**: `AuthServerDiscovery.fromProtectedResource` takes an `expectedIssuer`, and `OAuthRefreshToken` can send the secret with `client_secret_basic`.
+- **http4k-security-oauth**: `AuthServerDiscovery.fromProtectedResource` takes an `expectedIssuer`.
 
 ### v6.72.0.0-ee
 - **http4k-***: Upgrade versions

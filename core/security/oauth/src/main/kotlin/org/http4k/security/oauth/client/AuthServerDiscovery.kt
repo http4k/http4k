@@ -6,21 +6,36 @@ import dev.forkhandles.result4k.Success
 import dev.forkhandles.result4k.flatMap
 import dev.forkhandles.result4k.map
 import dev.forkhandles.result4k.resultFrom
+import org.http4k.core.Credentials
 import org.http4k.core.HttpHandler
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
 import org.http4k.core.Uri
 import org.http4k.core.extend
 import org.http4k.core.isSameOrigin
+import org.http4k.security.ClientAuthentication
+import org.http4k.security.ClientSecretBasic
+import org.http4k.security.ClientSecretPost
 import org.http4k.security.oauth.format.OAuthMoshi
+import org.http4k.security.oauth.metadata.AuthMethod.client_secret_basic
 import org.http4k.security.oauth.metadata.ResourceMetadata
 import org.http4k.security.oauth.metadata.ServerMetadata
 
 data class OAuthAuthorizationServer(
     val serverUri: Uri,
     val serverMetadata: ServerMetadata,
-    val resource: Uri? = null,
+    val resource: Uri?,
 ) {
+    constructor(serverUri: Uri, serverMetadata: ServerMetadata) : this(serverUri, serverMetadata, null)
+
+    fun clientSecretAuthentication(credentials: Credentials): ClientAuthentication =
+        when {
+            serverMetadata.token_endpoint_auth_methods_supported.let { it.isEmpty() || client_secret_basic in it } ->
+                ClientSecretBasic(credentials)
+
+            else -> ClientSecretPost(credentials)
+        }
+
     val tokenUri: Uri
         get() = serverMetadata.token_endpoint.takeIf { it.host.isNotEmpty() }
             ?: serverUri.extend(serverMetadata.token_endpoint)

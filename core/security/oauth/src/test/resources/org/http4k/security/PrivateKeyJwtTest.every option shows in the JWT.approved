@@ -1,0 +1,16 @@
+{
+  "header": {
+    "alg": "ES256",
+    "typ": "JWT",
+    "kid": "key-1",
+    "x5t#S256": "thumbprint"
+  },
+  "claims": {
+    "iss": "my-client",
+    "sub": "my-client",
+    "aud": "https://auth.example",
+    "iat": 1798884000,
+    "exp": 1798884300,
+    "jti": "jwt-1"
+  }
+}

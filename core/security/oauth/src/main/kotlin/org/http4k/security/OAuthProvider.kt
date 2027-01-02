@@ -28,7 +28,7 @@ class OAuthProvider(
     private val pkceGenerator: PkceGenerator? = null,
     private val responseType: ResponseType = Code,
     idTokenConsumer: IdTokenConsumer = NoOp,
-    accessTokenFetcherAuthenticator: AccessTokenFetcherAuthenticator = ClientSecretAccessTokenFetcherAuthenticator(providerConfig),
+    accessTokenFetcherAuthenticator: ClientAuthentication = ClientSecretPost(providerConfig.credentials),
     private val jwtRedirectionUriBuilder: (RequestJwts) -> RedirectionUriBuilder = ::uriBuilderWithRequestJwt,
     redirectionUrlBuilder: RedirectionUriBuilder = defaultUriBuilder,
     accessTokenExtractor: AccessTokenExtractor = ContentTypeJsonOrForm(),

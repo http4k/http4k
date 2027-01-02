@@ -8,6 +8,7 @@ import org.http4k.security.signing.SigningAlgorithm.ECDSA_P384_SHA384
 import org.http4k.security.signing.SigningAlgorithm.ED25519
 import org.http4k.security.signing.SigningAlgorithm.HMAC_SHA256
 import org.http4k.security.signing.SigningAlgorithm.RSA_PKCS1_SHA256
+import org.http4k.security.signing.SigningAlgorithm.RSA_PSS_SHA256
 import org.http4k.security.signing.SigningAlgorithm.RSA_PSS_SHA512
 import org.junit.jupiter.api.Test
 import java.security.KeyPair
@@ -33,6 +34,18 @@ class SignerTest {
 
         assertThat(signer.algorithm, equalTo(RSA_PKCS1_SHA256))
         assertThat(verifies(Signature.getInstance("SHA256withRSA"), keys.public, signer(input)), equalTo(true))
+    }
+
+    @Test
+    fun `signs with RSA-PSS and SHA-256`() {
+        val keys = rsaKeys()
+
+        val signer = Signer.RsaPssSha256(keys.private as RSAPrivateKey)
+
+        val verifier = Signature.getInstance("RSASSA-PSS")
+            .apply { setParameter(PSSParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, 32, 1)) }
+        assertThat(signer.algorithm, equalTo(RSA_PSS_SHA256))
+        assertThat(verifies(verifier, keys.public, signer(input)), equalTo(true))
     }
 
     @Test
@@ -103,12 +116,13 @@ class SignerTest {
     }
 
     @Test
-    fun `each algorithm has its JWS and RFC 9421 names`() {
+    fun `each algorithm has its JWS name, and its RFC 9421 name when it has one`() {
         assertThat(
             SigningAlgorithm.entries.associateWith { it.jwsName to it.httpSignatureName },
             equalTo(
                 mapOf(
                     RSA_PKCS1_SHA256 to ("RS256" to "rsa-v1_5-sha256"),
+                    RSA_PSS_SHA256 to ("PS256" to null),
                     RSA_PSS_SHA512 to ("PS512" to "rsa-pss-sha512"),
                     ECDSA_P256_SHA256 to ("ES256" to "ecdsa-p256-sha256"),
                     ECDSA_P384_SHA384 to ("ES384" to "ecdsa-p384-sha384"),

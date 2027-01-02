@@ -1,0 +1,6 @@
+{
+  "alg": "ES256",
+  "typ": "client-authentication+jwt",
+  "kid": "key-1",
+  "x5t#S256": "thumbprint"
+}

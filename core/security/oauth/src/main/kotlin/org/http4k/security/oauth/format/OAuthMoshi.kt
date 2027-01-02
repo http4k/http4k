@@ -23,6 +23,8 @@ object OAuthMoshi : ConfigurableMoshi(
         .add(JsonWebKeySetMoshiAdapter)
         .add(ResourceMetadataMoshiAdapter)
         .add(OpenIdConfigurationMoshiAdapter)
+        .add(JwsHeaderMoshiAdapter)
+        .add(JwtClaimsMoshiAdapter)
         .addLast(MapAdapter)
         .addLast(ListAdapter)
         .addLast(EventAdapter)

@@ -15,6 +15,8 @@ import org.http4k.filter.ClientFilters.BasicAuth
 import org.http4k.lens.WebForm
 import org.http4k.security.AccessToken
 import org.http4k.security.AccessTokenExtractor
+import org.http4k.security.ClientAuthentication
+import org.http4k.security.ClientSecretPost
 import org.http4k.security.ContentTypeJsonOrForm
 import org.http4k.security.CredentialsProvider
 import org.http4k.security.ExpiringCredentials
@@ -30,9 +32,6 @@ import org.http4k.security.OAuthWebForms.scope
 import org.http4k.security.OAuthWebForms.username
 import org.http4k.security.Refreshing
 import org.http4k.security.oauth.core.RefreshToken
-import org.http4k.security.oauth.metadata.AuthMethod
-import org.http4k.security.oauth.metadata.AuthMethod.client_secret_basic
-import org.http4k.security.oauth.metadata.AuthMethod.client_secret_post
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant.MAX
@@ -184,16 +183,23 @@ fun ClientFilters.OAuthClientCredentials(
 ) = OAuthClientCredentials(config.credentials, scopes, resourceUri)
 
 /**
- * OAuth client_credentials grant. [authMethod] says where the secret goes: `client_secret_post` in the form, or
- * `client_secret_basic` in an Authorization header.
+ * OAuth client_credentials grant, with the secret in the form (`client_secret_post`).
  */
 fun ClientFilters.OAuthClientCredentials(
     clientCredentials: Credentials,
     scopes: List<String> = emptyList(),
     resource: Uri? = null,
-    authMethod: AuthMethod = client_secret_post,
+) = OAuthClientCredentials(ClientSecretPost(clientCredentials), scopes, resource)
+
+/**
+ * OAuth client_credentials grant.
+ */
+fun ClientFilters.OAuthClientCredentials(
+    clientAuthentication: ClientAuthentication,
+    scopes: List<String> = emptyList(),
+    resource: Uri? = null,
 ) = clientAuthenticatedTokenRequest(
-    "client_credentials", clientCredentials, authMethod,
+    "client_credentials", clientAuthentication,
     OAuthWebForms.resource of resource,
     scope of scopes.takeIf { scopes -> scopes.isNotEmpty() }?.joinToString(separator = " ")
 )
@@ -229,16 +235,25 @@ fun ClientFilters.OAuthRefreshToken(
 ) = OAuthRefreshToken(config.credentials, token, scopes, resource)
 
 /**
- * OAuth refresh_token grant. [authMethod] says where the secret goes, as for [OAuthClientCredentials].
+ * OAuth refresh_token grant, with the secret in the form (`client_secret_post`).
  */
 fun ClientFilters.OAuthRefreshToken(
     clientCredentials: Credentials,
     token: RefreshToken,
     scopes: List<String> = emptyList(),
     resource: Uri? = null,
-    authMethod: AuthMethod = client_secret_post,
+) = OAuthRefreshToken(ClientSecretPost(clientCredentials), token, scopes, resource)
+
+/**
+ * OAuth refresh_token grant.
+ */
+fun ClientFilters.OAuthRefreshToken(
+    clientAuthentication: ClientAuthentication,
+    token: RefreshToken,
+    scopes: List<String> = emptyList(),
+    resource: Uri? = null,
 ) = clientAuthenticatedTokenRequest(
-    "refresh_token", clientCredentials, authMethod,
+    "refresh_token", clientAuthentication,
     refreshToken of token,
     OAuthWebForms.resource of resource,
     scope of scopes.takeIf { scopes -> scopes.isNotEmpty() }?.joinToString(separator = " ")
@@ -246,29 +261,13 @@ fun ClientFilters.OAuthRefreshToken(
 
 private fun clientAuthenticatedTokenRequest(
     grant: String,
-    clientCredentials: Credentials,
-    authMethod: AuthMethod,
+    clientAuthentication: ClientAuthentication,
     vararg fields: (WebForm) -> WebForm,
-): Filter {
-    require(authMethod == client_secret_post || authMethod == client_secret_basic) {
-        "$grant supports client_secret_post or client_secret_basic, not $authMethod"
+) = Filter { next ->
+    { request ->
+        val authenticated = clientAuthentication.authenticate(request.with(requestForm of WebForm().with(grantType of grant)))
+        next(authenticated.with(requestForm of requestForm(authenticated).with(*fields)))
     }
-    val secretInForm = authMethod == client_secret_post
-    val tokenRequest = Filter { next ->
-        {
-            next(
-                it.with(
-                    requestForm of WebForm().with(
-                        grantType of grant,
-                        clientId of clientCredentials.user.takeIf { secretInForm },
-                        clientSecret of clientCredentials.password.takeIf { secretInForm },
-                        *fields
-                    )
-                )
-            )
-        }
-    }
-    return if (secretInForm) tokenRequest else ClientFilters.BasicAuth(clientCredentials).then(tokenRequest)
 }
 
 fun ClientFilters.OAuthOffline(

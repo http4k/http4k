@@ -6,6 +6,7 @@ import org.http4k.security.signing.SigningAlgorithm.ECDSA_P384_SHA384
 import org.http4k.security.signing.SigningAlgorithm.ED25519
 import org.http4k.security.signing.SigningAlgorithm.HMAC_SHA256
 import org.http4k.security.signing.SigningAlgorithm.RSA_PKCS1_SHA256
+import org.http4k.security.signing.SigningAlgorithm.RSA_PSS_SHA256
 import org.http4k.security.signing.SigningAlgorithm.RSA_PSS_SHA512
 import java.security.AlgorithmParameters
 import java.security.PrivateKey
@@ -16,7 +17,6 @@ import java.security.interfaces.RSAPrivateKey
 import java.security.spec.ECGenParameterSpec
 import java.security.spec.ECParameterSpec
 import java.security.spec.MGF1ParameterSpec
-import java.security.spec.NamedParameterSpec
 import java.security.spec.PSSParameterSpec
 
 /**
@@ -30,6 +30,11 @@ interface Signer {
 
     companion object {
         fun RsaPkcs1Sha256(key: RSAPrivateKey) = jdk(RSA_PKCS1_SHA256, key) { Signature.getInstance("SHA256withRSA") }
+
+        fun RsaPssSha256(key: RSAPrivateKey) = jdk(RSA_PSS_SHA256, key) {
+            Signature.getInstance("RSASSA-PSS")
+                .apply { setParameter(PSSParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, 32, 1)) }
+        }
 
         fun RsaPssSha512(key: RSAPrivateKey) = jdk(RSA_PSS_SHA512, key) {
             Signature.getInstance("RSASSA-PSS")
@@ -46,10 +51,7 @@ interface Signer {
             return jdk(ECDSA_P384_SHA384, key) { Signature.getInstance("SHA384withECDSAinP1363Format") }
         }
 
-        fun Ed25519(key: EdECPrivateKey): Signer {
-            require(key.params.name == NamedParameterSpec.ED25519.name) { "Ed25519 needs an Ed25519 key" }
-            return jdk(ED25519, key) { Signature.getInstance("Ed25519") }
-        }
+        fun Ed25519(key: EdECPrivateKey) = jdk(ED25519, key) { Signature.getInstance("Ed25519") }
 
         fun HmacSha256(secret: ByteArray) = Signer(HMAC_SHA256) { Sha256.hmac(secret, it) }
 
